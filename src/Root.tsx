@@ -1,5 +1,5 @@
 import {Composition, Folder} from 'remotion';
-import {backgroundCatalog, getAsset, getLayoutOf, overlayCatalog} from './catalog';
+import {backgroundCatalog, draftCatalog, getAsset, getLayoutOf, overlayCatalog} from './catalog';
 import {kindPolicies} from './kinds';
 import {getBoxCanvas} from './overlays/shared/box';
 import {getCompositionMetadata, getExportPreset, type BaseBackgroundProps} from './settings';
@@ -44,6 +44,7 @@ const prismaticPop = overlayCatalog.PrismaticPopLoop;
 const safeZoneGuide = overlayCatalog.SafeZoneGuide;
 const liveUiMock = overlayCatalog.LiveUiMock;
 const feedUiMock = overlayCatalog.FeedUiMock;
+const floralDirection = draftCatalog.FloralDirectionDraft;
 const vertical = {...VERTICAL_CANVAS};
 const stickerLoop = overlayCatalog.StickerLoop;
 const looseStamp = overlayCatalog.LooseStampLoop;
@@ -459,6 +460,14 @@ export const RemotionRoot = () => (
     </Folder>
     {/* Vertical overlays: the kind's fixed 1080×1920 screen, passed explicitly (the default is 1920×1080). */}
     <Folder name={kindPolicies.vertical.folder}>
+      <Composition
+        id="FloralDirectionDraft"
+        component={floralDirection.component}
+        schema={floralDirection.schema}
+        defaultProps={floralDirection.defaultProps}
+        {...getCompositionMetadata(floralDirection.defaultProps, vertical)}
+        calculateMetadata={({props}: {props: typeof floralDirection.defaultProps}) => ({...metadataFor(floralDirection.id, floralDirection.schema.parse(props)), ...vertical})}
+      />
       <Composition
         id="LiveFrameLoop"
         component={liveFrame.component}

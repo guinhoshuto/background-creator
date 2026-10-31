@@ -42,6 +42,7 @@ import {prismaticPopCatalogEntry} from './overlays/vertical/PrismaticPopLoop';
 import {
   feedUiMockCatalogEntry, liveFrameCatalogEntry, liveUiMockCatalogEntry, safeZoneGuideCatalogEntry,
 } from './overlays/vertical';
+import {floralDirectionDraftCatalogEntry} from './overlays/vertical/FloralDirectionDraft';
 
 /** The 1920×1080 backgrounds: one registry shared by the Studio, renderer, validation, and documentation. */
 export const backgroundCatalog = {
@@ -300,10 +301,16 @@ export const overlayCatalog = {
   SundayGrooveSticker: sundayGrooveStickerCatalogEntry,
 } as const satisfies Record<string, CatalogEntry>;
 
-/** Every composition of every kind: the backgrounds, then the overlays. */
+/** Temporary, unshipped direction boards; separate from the production overlay registry. */
+export const draftCatalog = {
+  FloralDirectionDraft: floralDirectionDraftCatalogEntry,
+} as const satisfies Record<string, CatalogEntry>;
+
+/** Every composition of every kind, including temporary QA direction boards. */
 export const assetCatalog = {
   ...backgroundCatalog,
   ...overlayCatalog,
+  ...draftCatalog,
 } as const satisfies Record<string, CatalogEntry>;
 
 export type AssetId = keyof typeof assetCatalog;
