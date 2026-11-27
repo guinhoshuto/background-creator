@@ -1,16 +1,21 @@
 import {useLayoutEffect, useRef, useState} from 'react';
 import {cancelRender, continueRender, delayRender, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {zColor} from '@remotion/zod-types';
 import {z} from 'zod';
 import {baseBackgroundSchema} from '../settings';
 import {Canvas} from './Canvas';
 import {createTokyoScene, type TokyoScene} from './tokyo/scene';
+import {TOKYO_BASE} from './tokyo/palette';
 
 export const tokyoFutureLoopSchema = baseBackgroundSchema.extend({
   durationSeconds: baseBackgroundSchema.shape.durationSeconds.default(12),
   seed: baseBackgroundSchema.shape.seed.default(2089),
   transparent: z.literal(false).describe('This city is an opaque scene; choose a different background for alpha').default(false),
   backgroundColor: baseBackgroundSchema.shape.backgroundColor.default('#08131D'),
-  colors: baseBackgroundSchema.shape.colors.default(['#55DDE8', '#FF7665', '#FFCA87']),
+  colors: z.array(zColor().regex(/^#[0-9a-f]{6}$/i, 'Use neon colors in the #RRGGBB format.'))
+    .length(3, 'This street takes exactly three colors: cool neon, hot neon and warm shop light.')
+    .describe('Light palette: cool neon, hot neon and warm shop light; neon signs, street lights, haze, steam, rain light and grade follow it')
+    .default([...TOKYO_BASE]),
   rain: z.number().min(0).max(1).describe('Rain visibility').default(0.55),
   atmosphere: z.number().min(0.2).max(1.5).describe('Depth haze and layered low street fog').default(0.95),
   glow: z.number().min(0).max(1.5).describe('Soft bloom around neon and shop lights').default(0.55),
@@ -29,6 +34,8 @@ export const TokyoFutureLoop = (props: TokyoFutureLoopProps) => {
   const {width, height, durationInFrames} = useVideoConfig();
   const latest = useRef({frame, durationInFrames, props});
   latest.current = {frame, durationInFrames, props};
+  // The joined string, never the array: a new array with the same colors must not reload the city.
+  const colorKey = props.colors.join('|');
   const [handle] = useState(() => delayRender('Loading the Blender Tokyo city', {timeoutInMilliseconds: 180000}));
 
   useLayoutEffect(() => {
@@ -39,7 +46,7 @@ export const TokyoFutureLoop = (props: TokyoFutureLoopProps) => {
       modelUrl: staticFile('tokyo/organic/tokyo-city.glb'),
       signsUrl: staticFile('tokyo/organic/tokyo-signs.json'),
       detailsUrl: staticFile('tokyo/organic/tokyo-props.json'),
-      seed: props.seed,
+      seed: props.seed, colors: colorKey.split('|'),
     }).then((value) => {
       if (disposed) {value.dispose(); return;}
       scene.current = value;
@@ -54,7 +61,7 @@ export const TokyoFutureLoop = (props: TokyoFutureLoopProps) => {
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [width, height, props.seed, handle]);
+  }, [width, height, props.seed, colorKey, handle]);
 
   useLayoutEffect(() => {
     scene.current?.draw(frame, durationInFrames, props);

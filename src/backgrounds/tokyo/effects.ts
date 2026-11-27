@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {tokyoVec3, type TokyoPalette} from './palette';
 
 // Integer hashing keeps procedural detail stable on ANGLE and software WebGL.
 export const tokyoSurfaceNoise = /* glsl */ `
@@ -83,8 +84,18 @@ export const wetRoadShader = {
   `,
 };
 
+/** Low mist runs from the cool neon side to the hot neon side across each sheet. */
+export const tokyoFogTint = ({fogCool, fogWarm}: Pick<TokyoPalette, 'fogCool' | 'fogWarm'>) =>
+  `mix(${tokyoVec3(fogCool)}, ${tokyoVec3(fogWarm)}, fogUv.x * 0.55)`;
+
+/** Cool shadows, then warm highlights: output-referred offsets around the graded colour. */
+export const tokyoFilmGrade = ({gradeShadow, gradeHighlight}: Pick<TokyoPalette, 'gradeShadow' | 'gradeHighlight'>) => /* glsl */ `
+      graded += ${tokyoVec3(gradeShadow)} * (1.0 - smoothstep(0.05, 0.65, luma));
+      graded += ${tokyoVec3(gradeHighlight)} * smoothstep(0.35, 0.9, luma);`;
+
 /** Depth-tested sheets of low mist: buildings occlude it and near facades remain crisp. */
-export const createTokyoFog = (scene: THREE.Scene) => {
+export const createTokyoFog = (scene: THREE.Scene, palette: Pick<TokyoPalette, 'fogCool' | 'fogWarm'>) => {
+  const tint = tokyoFogTint(palette);
   const geometry = new THREE.PlaneGeometry(1, 1);
   const sheets = [-18, -37, -64, -96].map((z, index) => {
     const material = new THREE.ShaderMaterial({
@@ -108,7 +119,7 @@ export const createTokyoFog = (scene: THREE.Scene) => {
           float vertical = smoothstep(0.0, 0.12, fogUv.y) * (1.0 - smoothstep(0.28, 1.0, fogUv.y));
           float sides = smoothstep(0.0, 0.13, fogUv.x) * (1.0 - smoothstep(0.87, 1.0, fogUv.x));
           float alpha = smoothstep(0.18, 0.8, cloud) * vertical * sides * amount * 0.34;
-          vec3 tint = mix(vec3(0.13, 0.29, 0.34), vec3(0.38, 0.24, 0.21), fogUv.x * 0.55);
+          vec3 tint = ${tint};
           gl_FragColor = vec4(tint, alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -132,7 +143,7 @@ export const createTokyoFog = (scene: THREE.Scene) => {
 };
 
 /** Output-referred film treatment, after tone mapping. Grain has no history or clock. */
-export const createTokyoFilmPass = (width: number, height: number) => new ShaderPass({
+export const createTokyoFilmPass = (width: number, height: number, palette: Pick<TokyoPalette, 'gradeShadow' | 'gradeHighlight'>) => new ShaderPass({
   uniforms: {
     tDiffuse: {value: null}, resolution: {value: new THREE.Vector2(width, height)},
     phase: {value: 0}, amount: {value: 0.7}, grain: {value: 0.4},
@@ -161,9 +172,7 @@ export const createTokyoFilmPass = (width: number, height: number) => new Shader
       color.b = texture2D(tDiffuse, vUv - fringe).b;
       float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
       vec3 graded = mix(vec3(luma), color, 1.09);
-      graded = (graded - 0.18) * 1.14 + 0.18;
-      graded += vec3(-0.009, 0.008, 0.019) * (1.0 - smoothstep(0.05, 0.65, luma));
-      graded += vec3(0.026, 0.008, -0.014) * smoothstep(0.35, 0.9, luma);
+      graded = (graded - 0.18) * 1.14 + 0.18;${tokyoFilmGrade(palette)}
       color = mix(color, graded, amount);
       vec3 scatter = highlightScatter(vec2(3.5, 0.0)) + highlightScatter(vec2(-3.5, 0.0))
         + highlightScatter(vec2(0.0, 3.5)) + highlightScatter(vec2(0.0, -3.5));

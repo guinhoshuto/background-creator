@@ -1,9 +1,21 @@
 import * as THREE from 'three';
 import {createTokyoRain, getTokyoDropState, getTokyoImpactState} from './motion';
 import {tokyoPuddleMask, tokyoSurfaceNoise} from './effects';
+import {tokyoVec3, type TokyoPalette} from './palette';
+
+/** Rain is seen mostly where the street lighting catches it. No luminous white overlay. */
+export const tokyoRainLight = ([cool, hot, warm]: TokyoPalette['rainTints']) => /* glsl */ `
+    vec3 rainLight(vec3 p) {
+      float cyan = exp(-distance(p, vec3(-7.8, 4.8, 0.0)) * 0.12);
+      float coral = exp(-distance(p, vec3(7.8, 4.8, -4.0)) * 0.12);
+      float amber = exp(-distance(p, vec3(-7.8, 4.8, -27.0)) * 0.15);
+      return vec3(0.16, 0.22, 0.28) + cyan * ${tokyoVec3(cool)}
+        + coral * ${tokyoVec3(hot)} + amber * ${tokyoVec3(warm)};
+    }
+  `;
 
 /** Soft, metre-sized streaks: distant rain gets thinner instead of staying one pixel wide. */
-export const createTokyoRainField = (scene: THREE.Scene, seed: number, height: number) => {
+export const createTokyoRainField = (scene: THREE.Scene, seed: number, height: number, tints: TokyoPalette['rainTints']) => {
   const drops = createTokyoRain(seed);
   const centers = new Float32Array(drops.length * 3);
   const tails = new Float32Array(drops.length * 2);
@@ -27,16 +39,7 @@ export const createTokyoRainField = (scene: THREE.Scene, seed: number, height: n
   geometry.setAttribute('dropAlpha', new THREE.InstancedBufferAttribute(alphas, 1).setUsage(THREE.DynamicDrawUsage));
   geometry.setAttribute('dropWidth', new THREE.InstancedBufferAttribute(new Float32Array(drops.map((drop) => drop.width)), 1));
 
-  // Rain is seen mostly where the street lighting catches it. No luminous white overlay.
-  const light = /* glsl */ `
-    vec3 rainLight(vec3 p) {
-      float cyan = exp(-distance(p, vec3(-7.8, 4.8, 0.0)) * 0.12);
-      float coral = exp(-distance(p, vec3(7.8, 4.8, -4.0)) * 0.12);
-      float amber = exp(-distance(p, vec3(-7.8, 4.8, -27.0)) * 0.15);
-      return vec3(0.16, 0.22, 0.28) + cyan * vec3(0.08, 0.38, 0.48)
-        + coral * vec3(0.44, 0.17, 0.10) + amber * vec3(0.32, 0.23, 0.12);
-    }
-  `;
+  const light = tokyoRainLight(tints);
   const material = new THREE.ShaderMaterial({
     uniforms: {amount: {value: 0.55}, viewportHeight: {value: height}, fogDensity: {value: 0.011}},
     transparent: true, depthWrite: false, side: THREE.DoubleSide,

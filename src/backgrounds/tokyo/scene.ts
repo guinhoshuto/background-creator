@@ -16,6 +16,7 @@ import {createTokyoSignRain} from './sign-rain';
 import {addTokyoPropSurfaces} from './prop-art';
 import {addTokyoPaperLanterns} from './lanterns';
 import {applyTokyoWeathering} from './weathering';
+import {getTokyoPalette, getTokyoSignColor, retintTokyoMaterial} from './palette';
 
 const signSchema = z.object({
   position: z.tuple([z.number(), z.number(), z.number()]),
@@ -43,14 +44,17 @@ export type TokyoScene = {
   dispose: () => void;
 };
 
-export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUrl, detailsUrl, seed}: {
+export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUrl, detailsUrl, seed, colors}: {
   canvas: HTMLCanvasElement; width: number; height: number;
-  modelUrl: string; signsUrl: string; detailsUrl: string; seed: number;
+  modelUrl: string; signsUrl: string; detailsUrl: string; seed: number; colors: readonly string[];
 }): Promise<TokyoScene> => {
+  // Light colours come from the palette roles; a refused palette fails before any loading.
+  const palette = getTokyoPalette(colors);
   // Asset loading happens before GPU allocation, so a missing build cannot leak a renderer.
   const [gltf, signResponse, detailResponse] = await Promise.all([new GLTFLoader().loadAsync(modelUrl), fetch(signsUrl), fetch(detailsUrl)]);
   if (!signResponse.ok) throw new Error(`Sign anchors returned HTTP ${signResponse.status}.`);
-  const signs = z.array(signSchema).parse(await signResponse.json());
+  const signs = z.array(signSchema).parse(await signResponse.json())
+    .map((sign) => ({...sign, color: getTokyoSignColor(palette, sign.color)}));
   if (!detailResponse.ok) throw new Error(`Street details returned HTTP ${detailResponse.status}.`);
   const details = z.array(propSurfaceSchema).parse(await detailResponse.json());
   await document.fonts.ready;
@@ -62,14 +66,14 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
   renderer.debug.onShaderError = (gl, program) => {throw new Error(gl.getProgramInfoLog(program) || 'Tokyo shader compilation failed.');};
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#08131D');
-  scene.fog = new THREE.FogExp2('#233B49', 0.011);
+  scene.fog = new THREE.FogExp2(palette.fog, 0.011);
   const camera = new THREE.PerspectiveCamera(52, width / height, 0.15, 420);
   scene.add(gltf.scene);
   const weathering = applyTokyoWeathering(gltf.scene);
   addTokyoStreetDebris(scene, seed);
   addTokyoPropSurfaces(scene, details);
   addTokyoPaperLanterns(scene);
-  const fog = createTokyoFog(scene);
+  const fog = createTokyoFog(scene, palette);
   scene.add(new THREE.HemisphereLight('#8DAAC8', '#25303B', 1.8));
   const moonlight = new THREE.DirectionalLight('#85AACA', 2.4);
   moonlight.position.set(-30, 65, 25); scene.add(moonlight);
@@ -77,18 +81,30 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
   fill.position.set(20, 16, -75); scene.add(fill);
 
   const emissives: {material: THREE.MeshStandardMaterial; value: number}[] = [];
+  const neonMaterials = new Set<string>();
   gltf.scene.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     for (const material of materials) {
       if (material instanceof THREE.MeshStandardMaterial && !emissives.some((item) => item.material === material)) {
         material.roughness = Math.max(0.4, material.roughness);
+        // Neon tubes move with their role; on the base palette the baked colours stay untouched.
+        const emissive = retintTokyoMaterial(palette, material.name, [material.emissive.r, material.emissive.g, material.emissive.b]);
+        const body = retintTokyoMaterial(palette, material.name, [material.color.r, material.color.g, material.color.b]);
+        if (emissive && body) {
+          material.emissive.setRGB(emissive[0], emissive[1], emissive[2], THREE.LinearSRGBColorSpace);
+          material.color.setRGB(body[0], body[1], body[2], THREE.LinearSRGBColorSpace);
+          neonMaterials.add(material.name);
+        }
         if (material.emissiveIntensity > 0 && material.emissive.getHex() !== 0) {
           emissives.push({material, value: material.emissiveIntensity});
         }
       }
     }
   });
+  for (const name of Object.keys(palette.emissives)) {
+    if (!neonMaterials.has(name)) throw new Error(`The city model has no ${name} material. Run npm run build:tokyo.`);
+  }
 
   const signRain: ReturnType<typeof createTokyoSignRain>[] = [];
   signs.forEach((sign, i) => {
@@ -99,10 +115,10 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
     scene.add(panel);
     if (sign.position[2] > -30) signRain.push(createTokyoSignRain(panel, sign, seed + i * 71));
   });
-  for (const [x, z, color] of [[-7.8, 0, '#27B9DD'], [7.8, -4, '#FF6451'], [-7.8, -27, '#EFAD62'], [7.8, -48, '#28B5C2']] as const) {
-    const light = new THREE.PointLight(color, 145, 26, 2);
+  ([[-7.8, 0], [7.8, -4], [-7.8, -27], [7.8, -48]] as const).forEach(([x, z], i) => {
+    const light = new THREE.PointLight(palette.lights[i], 145, 26, 2);
     light.position.set(x, 4.8, z); scene.add(light);
-  }
+  });
 
   const road = new Reflector(new THREE.PlaneGeometry(90, 310), {
     textureWidth: width, textureHeight: height, clipBias: 0.003, multisample: 4,
@@ -112,11 +128,11 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
   scene.add(road);
   const roadMaterial = road.material as THREE.ShaderMaterial;
 
-  const rain = createTokyoRainField(scene, seed, height);
+  const rain = createTokyoRainField(scene, seed, height, palette.rainTints);
 
   const steamMap = vaporTexture();
   const steam = Array.from({length: 12}, (_, i) => {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: steamMap, color: i < 6 ? '#53A4AF' : '#C39A88', transparent: true, depthWrite: false}));
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: steamMap, color: palette.steam[i < 6 ? 0 : 1], transparent: true, depthWrite: false}));
     scene.add(sprite); return sprite;
   });
 
@@ -125,7 +141,7 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
   const renderPass = new RenderPass(scene, camera);
   const bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 0.62, 0.7, 1.0);
   const output = new OutputPass();
-  const film = createTokyoFilmPass(width, height);
+  const film = createTokyoFilmPass(width, height, palette);
   composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(output); composer.addPass(film);
   return {
     draw(frame, duration, props) {

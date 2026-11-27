@@ -64,7 +64,15 @@ npm run render:mp4 -- TokyoFutureLoop --props presets/tokyo-after-rain.json
   soft highlight scatter, a vignette, restrained lens fringe and periodic film grain.
 - Every animated value derives from the requested frame. Camera, neon, water and steam preserve the loop seam.
 - `rain`, `atmosphere`, `glow`, `cameraMotion`, `weathering`, `cinematic` and `filmGrain` control the scene. `seed` changes the rain distribution.
-  Architecture uses its fixed generation seed. The inherited `colors` field is reserved; it does not recolor the asset.
+  Architecture uses its fixed generation seed.
+- `colors` takes exactly three `#RRGGBB` light colours: cool neon, hot neon and warm shop light. The default and the
+  preset are the colours baked into the asset (`TOKYO_BASE` in `src/backgrounds/tokyo/palette.ts`), which draw the
+  scene exactly as built. Another triple moves each role by its hue, saturation and lightness relative to that base
+  and recolours only light: the three emissive neon materials of the model, the tubes, pictograms and tiles of the
+  neon, wayfinding and tile signs, the water tint on every sign, the four street lights, the distance haze, the low
+  fog sheets, the steam, the light caught by the rain and the shadow and highlight offsets of the grade. Painted
+  enamel and lightbox faces, lantern paper and lantern light, prints, `glass_*` window glass, moonlight, concrete
+  and metal keep their colours (the far towers' amber neon window panels follow the warm light). A light colour added to the scene takes a role from `palette.ts`, never a new hex literal.
 - The composition uses ANGLE, linear HDR postprocessing and a restrained bloom before output tone mapping. The film treatment runs after tone mapping; its grain is seeded spatially and varies on a closed cycle, with no frame history.
 
 ## Provenance
