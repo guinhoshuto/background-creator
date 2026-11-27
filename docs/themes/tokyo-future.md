@@ -50,7 +50,10 @@ npm run render:mp4 -- TokyoFutureLoop --props presets/tokyo-after-rain.json
   before GPU upload; scene and review use the same validated prop anchors.
 - Seven rounded paper lanterns have ribbed envelopes, printed fibres, dark collars, hanging cords
   and wall-mounted brackets. Cream, vermilion and amber finishes share three original textures.
-- A real planar reflection with periodic ripple distortion and irregular puddles, asphalt grain, cracks and tire wear. Rain uses soft, metre-sized streaks with varied fall speeds, exposure lengths, wind drift and depth attenuation. Small roadway impact rings stay at their contact points; every drop completes an integer number of falls per loop.
+- A real planar reflection of wet asphalt, rendered at half the frame per side: each light smears down the screen toward
+  the viewer, long and faint on rough asphalt and short on the irregular puddles, where three crossing ripples move in
+  whole cycles per loop and fade before they get finer than three pixels; the far road mirrors more (Fresnel). The sums
+  live in `src/backgrounds/tokyo/road.ts`. Asphalt patches and cracks use turned, bent noise; grain and tire wear remain. Rain uses soft, metre-sized streaks with varied fall speeds, exposure lengths, wind drift and depth attenuation. Small roadway impact rings stay at their contact points; every drop completes an integer number of falls per loop.
 - TK-07 raises the preset rain from 0.55 to 0.66 while preserving those trajectories. Short impacts
   vary with drop size and use the reflection's exact world-space puddle mask, keeping dry asphalt quiet.
   Sparse beads run down nearby sign margins, with one occasional lower-edge drip per panel. The water

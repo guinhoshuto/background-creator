@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {tokyoVec3, type TokyoPalette} from './palette';
+import {tokyoAsphaltGlsl, tokyoRoadFresnelGlsl, tokyoRoadReflectionGlsl, tokyoRoadRippleGlsl} from './road';
 
 // Integer hashing keeps procedural detail stable on ANGLE and software WebGL.
 export const tokyoSurfaceNoise = /* glsl */ `
@@ -33,7 +34,11 @@ float tokyoPuddle(vec2 p) {
 `;
 const noise = tokyoSurfaceNoise;
 
-/** Standing water occupies irregular patches, with rough asphalt between them. */
+/**
+ * Standing water occupies irregular patches, with rough asphalt between them. The mirror image is
+ * smeared down the screen by the roughness (`road.ts`): one coherent sine across the road read as a
+ * zigzag, and three diagonal samples tripled every edge instead of blurring it.
+ */
 export const wetRoadShader = {
   uniforms: {
     color: {value: new THREE.Color('#111A23')}, tDiffuse: {value: null},
@@ -57,26 +62,21 @@ export const wetRoadShader = {
     varying vec3 worldPosition;
     ${noise}
     ${tokyoPuddleMask}
+    ${tokyoAsphaltGlsl()}
     void main() {
       vec2 p = worldPosition.xz;
       vec2 uv = reflectionUv.xy / reflectionUv.w;
-      float ripple = sin(p.y * 17.0 + sin(p.x * 2.0) + phase * 4.0);
-      float fine = sin(p.y * 44.0 - phase * 6.0) * sin(p.x * 31.0 + phase * 2.0);
-      uv += vec2(ripple * 0.0008, fine * 0.00035);
-      float pool = tokyoPuddle(p);
-      vec2 blur = vec2(0.001, 0.0028) * mix(2.4, 0.65, pool);
-      vec3 reflection = texture2D(tDiffuse, uv).rgb * 0.4;
-      reflection += texture2D(tDiffuse, uv + blur).rgb * 0.3;
-      reflection += texture2D(tDiffuse, uv - blur).rgb * 0.3;
+      float pool = tokyoPuddle(p);${tokyoRoadRippleGlsl()}${tokyoRoadReflectionGlsl()}
       float stone = tokyoNoise(p * 73.0);
       float grit = (stone - 0.5) * (1.0 - smoothstep(0.3, 2.0, length(fwidth(p * 73.0))));
-      float patches = tokyoFbm(p * 1.4);
-      float fracture = 1.0 - smoothstep(0.013, 0.045, abs(tokyoFbm(p * 2.1) - 0.48));
+      vec2 worn = tokyoAsphaltWarp(p);
+      float patches = tokyoAsphaltFbm(worn * 1.4);
+      float fracture = 1.0 - smoothstep(0.013, 0.045, abs(tokyoAsphaltFbm(worn * 2.1) - 0.48));
       float track = exp(-pow((abs(p.x) - 2.4) * 2.8, 2.0));
       vec3 asphalt = vec3(0.018, 0.025, 0.031) * (0.6 + patches * 0.95);
       asphalt += grit * 0.012 * weathering;
       asphalt *= 1.0 - (fracture * 0.48 + track * 0.15) * weathering;
-      float wetness = mix(0.44, 0.14 + pool * 0.53, weathering);
+      float wetness = mix(0.44, 0.14 + pool * 0.53, weathering);${tokyoRoadFresnelGlsl()}
       gl_FragColor = vec4(mix(asphalt, reflection, wetness), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

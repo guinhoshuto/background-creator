@@ -10,6 +10,7 @@ import type {TokyoFutureLoopProps} from '../TokyoFutureLoop';
 import {getTokyoMotion} from './motion';
 import {createTokyoRainField} from './rain';
 import {createTokyoFilmPass, createTokyoFog, wetRoadShader} from './effects';
+import {tokyoReflectionTargetSize} from './road';
 import {addTokyoStreetDebris} from './details';
 import {createTokyoSignFace} from './signs';
 import {createTokyoSignRain} from './sign-rain';
@@ -120,8 +121,9 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
     light.position.set(x, 4.8, z); scene.add(light);
   });
 
+  const mirror = tokyoReflectionTargetSize(width, height);
   const road = new Reflector(new THREE.PlaneGeometry(90, 310), {
-    textureWidth: width, textureHeight: height, clipBias: 0.003, multisample: 4,
+    textureWidth: mirror.width, textureHeight: mirror.height, clipBias: 0.003, multisample: 4,
     shader: wetRoadShader,
   });
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0.012, -100);
