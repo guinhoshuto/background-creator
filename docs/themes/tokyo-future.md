@@ -58,6 +58,16 @@ npm run render:mp4 -- TokyoFutureLoop --props presets/tokyo-after-rain.json
   live in `src/backgrounds/tokyo/road.ts`. Asphalt patches and cracks use turned, bent noise; grain and tire wear remain. Rain uses soft, metre-sized streaks with varied fall speeds, exposure lengths, wind drift and depth attenuation. Small roadway impact rings stay at their contact points; every drop completes an integer number of falls per loop.
 - TK-07 raises the preset rain from 0.55 to 0.66 while preserving those trajectories. Short impacts
   vary with drop size and use the reflection's exact world-space puddle mask, keeping dry asphalt quiet.
+- The rain is drawn to hold in a single frame without a curtain in front of the lens. Each depth layer has its own
+  shutter, never shorter than 1/60 s, so a streak covers the fall to its next frame, and a longer streak gives up alpha
+  with the square root of its exposure. Near streaks get a wider, softer raster footprint and catch more of the street
+  lights; rain away from the signs stays as dark as it was. 32 defocused hero streaks, 6 to 15 m from the lens, come
+  last in the layer list (`TOKYO_RAIN_HERO_COUNT`, the first number to lower), so the 1800 drops before them keep
+  their seed and trajectory. A contact throws a short upright crown anywhere on the roadway, at 40% of its strength on
+  asphalt without standing water; rings stay on the water, larger and with a stroke measured in screen pixels. The
+  numbers live in `TOKYO_RAIN_LAYERS`, `TOKYO_STREAK`, `TOKYO_CROWN` and `TOKYO_RING`
+  (`src/backgrounds/tokyo/motion.ts`); the shaders in `rain.ts` are built from them, next to their pure twins. Fall
+  speeds are tuned for the 12 s loop (`TOKYO_LOOP_SECONDS`).
   Sparse beads run down nearby sign margins, with one occasional lower-edge drip per panel. The water
   inherits each actual panel transform, preserves its runoff velocity when gravity takes over, and stays
   depth-tested. Lettering, lighting, atmosphere, camera and film treatment remain unchanged.

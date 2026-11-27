@@ -19,7 +19,9 @@ test('Tokyo surface impacts grow from the actual contact and finish before the n
     close(first.x, later.x);
     close(first.z, falling.z);
     assert.ok(later.radius > first.radius);
-    assert.equal(getTokyoImpactState(drop, contact + 0.6 * TAU / 12).opacity, 0);
+    // The longest ring lives 0.7 s; the fastest drop comes back 2 s after its contact.
+    assert.equal(getTokyoImpactState(drop, contact + 0.7 * TAU / 12).opacity, 0);
+    assert.ok(getTokyoImpactState(drop, contact + 0.45 * TAU / 12).opacity > 0 || first.opacity === 0);
     if (Math.abs(first.x) >= 5.8 || first.z <= -62 || first.z >= 11) assert.equal(first.opacity, 0);
     else assert.ok(first.opacity > 0, 'road contacts remain visible during their short response');
     for (const phase of [0, 0.8, 3.4, 6.1]) {
