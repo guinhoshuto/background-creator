@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {TW_CHIP_FIELD_GLSL, TW_CHIPS_GLSL, TW_PATCH_GLSL, TW_WASH_GLSL} from './weather-noise';
 
 /** Static, code-authored surface ageing in metres; no UVs, textures or clock. */
 export type TokyoWeathering = {
@@ -74,7 +75,7 @@ float twFilteredNoise(vec3 p) {
   float resolved = 1.0 - smoothstep(0.22, 0.85, footprint);
   return mix(0.5, twNoise(p), resolved);
 }
-
+${TW_PATCH_GLSL}
 float twPanelJoint(vec2 p, vec2 size) {
   vec2 distanceToEdge = (0.5 - abs(fract(p / size) - 0.5)) * size;
   vec2 footprint = max(fwidth(p), vec2(0.001));
@@ -106,9 +107,12 @@ if (uTokyoWeatherAmount > 0.0) {
   float wall = 1.0 - smoothstep(0.15, 0.8, surfaceAxis.y);
 
   // Metre-scale wash, decimetre irregularity and millimetre aggregate use
-  // independent offsets; nothing wraps at the edge of a texture tile.
-  float wash = twFilteredNoise(p * vec3(0.36, 0.23, 0.31) + vec3(13.2, 4.8, 31.7));
-  float mottling = twFilteredNoise(p * 2.7 + vec3(43.1, 19.6, 8.2));
+  // independent offsets; nothing wraps at the edge of a texture tile. Every field
+  // that meets a threshold is patch noise (turned and bent), or it would draw
+  // squares along the street; the wash, the runoff and the glass trails keep the
+  // world axes, where vertical is the point.
+  float wash = ${TW_WASH_GLSL};
+  float mottling = twPatchNoise(p * 2.7 + vec3(43.1, 19.6, 8.2));
   float grain = twFilteredNoise(p * 24.0 + vec3(5.9, 81.3, 2.8));
   vec3 streakDomain = p * vec3(5.8, 0.16, 5.8);
   streakDomain.xz += vec2(wash - 0.5, mottling - 0.5) * 0.35;
@@ -130,7 +134,7 @@ if (uTokyoWeatherAmount > 0.0) {
     joints *= smoothstep(0.20, 0.50, mottling) * 0.65;
     // Old render exposes aggregate in irregular patches; pale mineral edges
     // and darker repairs read at street scale, before the fine grain resolves.
-    float plaster = twFilteredNoise(p * 1.16 + vec3(9.4, 56.2, 13.1));
+    float plaster = twPatchNoise(p * 1.16 + vec3(9.4, 56.2, 13.1));
     float erosionField = plaster * 0.66 + mottling * 0.24 + grain * 0.10;
     float erosion = smoothstep(0.56, 0.70, erosionField);
     float flakeEdge = smoothstep(0.51, 0.57, erosionField) * (1.0 - erosion);
@@ -154,8 +158,8 @@ if (uTokyoWeatherAmount > 0.0) {
   } else if (uTokyoWeatherProfile.x < 1.5) {
     // Oxidation sits in irregular islands with a smaller chipped edge. The
     // underlying metal stays visible; rust loses metalness and gains roughness.
-    float patches = twFilteredNoise(p * 1.45 + vec3(17.7, 9.2, 64.8));
-    float edge = twFilteredNoise(p * 14.0 + vec3(21.3, 43.6, 7.8));
+    float patches = twPatchNoise(p * 1.45 + vec3(17.7, 9.2, 64.8));
+    float edge = twPatchNoise(p * 14.0 + vec3(21.3, 43.6, 7.8));
     float corrosion = smoothstep(0.59, 0.76, patches * 0.78 + edge * 0.22 + dampBase * 0.06);
     float chipped = smoothstep(0.55, 0.68, patches) * smoothstep(0.57, 0.76, edge);
     vec3 rust = mix(vec3(0.068, 0.025, 0.012), vec3(0.19, 0.074, 0.028), mottling);
@@ -169,8 +173,8 @@ if (uTokyoWeatherAmount > 0.0) {
   } else if (uTokyoWeatherProfile.x < 2.5) {
     // Road paint and tactile strips retain their shape and alpha: dark chips
     // expose a substrate colour rather than opening holes in the mesh.
-    float chipField = twFilteredNoise(p * 11.5 + vec3(5.4, 72.6, 91.7));
-    float chips = smoothstep(0.58, 0.74, chipField * 0.7 + wash * 0.3);
+    float chipField = ${TW_CHIP_FIELD_GLSL};
+    float chips = ${TW_CHIPS_GLSL};
     vec3 aged = originalColor * (0.74 + 0.29 * mottling - grime * 0.16);
     aged = mix(aged, vec3(0.025, 0.035, 0.041), chips * 0.75);
     diffuseColor.rgb = mix(originalColor, aged, amount);
@@ -182,8 +186,8 @@ if (uTokyoWeatherAmount > 0.0) {
     // adding transparent sorting artifacts or a second reflective surface.
     float trails = twFilteredNoise(p * vec3(19.0, 0.85, 19.0) + vec3(81.4, 4.9, 17.2));
     float residue = smoothstep(0.45, 0.72, trails) * (0.35 + 0.65 * wash);
-    float haze = twFilteredNoise(p * vec3(2.8, 1.8, 2.8) + vec3(31.2, 12.9, 43.7));
-    float roomShade = twFilteredNoise(p * vec3(1.2, 0.55, 1.2) + vec3(2.7, 8.1, 5.3));
+    float haze = twPatchNoise(p * vec3(2.8, 1.8, 2.8) + vec3(31.2, 12.9, 43.7));
+    float roomShade = twPatchNoise(p * vec3(1.2, 0.55, 1.2) + vec3(2.7, 8.1, 5.3));
     vec3 aged = originalColor * (0.49 + roomShade * 0.56);
     aged = mix(aged, originalColor * vec3(0.58, 0.65, 0.60), residue * 0.50);
     aged += vec3(0.010, 0.012, 0.011) * smoothstep(0.56, 0.78, haze);
@@ -194,6 +198,12 @@ if (uTokyoWeatherAmount > 0.0) {
   }
 }
 `;
+
+/** Bumped with the shader text, or a live preview keeps the program it already compiled. */
+export const TOKYO_WEATHERING_KEY = 'tokyo-weathering-v3';
+
+/** The injected GLSL, for the tests that read it as text. */
+export const tokyoWeatheringShader = {functions: SURFACE_FUNCTIONS, fragment: SURFACE_FRAGMENT} as const;
 
 const replaceChunk = (source: string, chunk: string, replacement: string): string => {
   if (!source.includes(chunk) || source.indexOf(chunk) !== source.lastIndexOf(chunk)) {
@@ -242,7 +252,7 @@ export const applyTokyoWeathering = (root: THREE.Object3D): TokyoWeathering => {
         shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           totalEmissiveRadiance *= twGlassTransmission;`);
       };
-      const cacheKey = () => `${baseKey}|tokyo-weathering-v2`;
+      const cacheKey = () => `${baseKey}|${TOKYO_WEATHERING_KEY}`;
       material.onBeforeCompile = compile;
       material.customProgramCacheKey = cacheKey;
       material.needsUpdate = true;

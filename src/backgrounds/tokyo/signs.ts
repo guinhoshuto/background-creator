@@ -13,6 +13,19 @@ const captions: Record<string, string> = {
   ラーメン: 'RAMEN', 修理: 'REPAIR', 茶房: 'TEA ROOM', レコード: 'RECORDS', 雑貨: 'GENERAL STORE', カラオケ: 'KARAOKE',
 };
 
+/** Canvas widths in texels: tall blades, horizontal boards, and boards wider than `wideAbove` metres. */
+export const SIGN_CANVAS = {vertical: 256, horizontal: 1024, wide: 2048, wideAbove: 4} as const;
+
+/**
+ * Canvas of a panel, with its true aspect ratio. A board 5 to 8 m wide is under a metre tall:
+ * at 1024 texels its caption is about 12 texels high, so those get twice the width.
+ */
+export const signCanvasSize = (sign: Pick<SignFace, 'vertical' | 'width' | 'height'>): {width: number; height: number} => {
+  const width = sign.vertical ? SIGN_CANVAS.vertical
+    : sign.width > SIGN_CANVAS.wideAbove ? SIGN_CANVAS.wide : SIGN_CANVAS.horizontal;
+  return {width, height: Math.round(width * sign.height / sign.width)};
+};
+
 /** Independent shop identities on the existing mounted panels, with their true aspect ratios. */
 export const createTokyoSignFace = (sign: SignFace, index: number) => {
   const random = createSeededRandom(index * 53 + 1709);
@@ -21,8 +34,9 @@ export const createTokyoSignFace = (sign: SignFace, index: number) => {
     : /電子|電波|光|修理|カラオケ/.test(sign.text) ? 'neon'
     : sign.text === '未来' ? 'tiles' : 'lightbox';
   const canvas = document.createElement('canvas');
-  canvas.width = sign.vertical ? 256 : 1024;
-  canvas.height = Math.round(canvas.width * sign.height / sign.width);
+  const canvasSize = signCanvasSize(sign);
+  canvas.width = canvasSize.width;
+  canvas.height = canvasSize.height;
   // Rasterize static lettering on the CPU before uploading it to the scene texture.
   const ctx = canvas.getContext('2d', {willReadFrequently: true});
   if (!ctx) throw new Error('The city signs need a 2D canvas.');
@@ -112,7 +126,7 @@ export const createTokyoSignFace = (sign: SignFace, index: number) => {
     ctx.fillStyle = '#b5ab85'; ctx.fillRect(-short * 0.13, -short * 0.055, short * 0.26, short * 0.11);
     ctx.fillStyle = '#32413a'; ctx.font = `600 ${short * 0.055}px monospace`; ctx.fillText('24H', 0, 0); ctx.restore();
   }
-  ageTokyoSign(ctx, w, h, index);
+  ageTokyoSign(ctx, w, h, index, w / sign.width);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;

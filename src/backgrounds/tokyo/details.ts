@@ -1,19 +1,50 @@
 import * as THREE from 'three';
 import {createSeededRandom} from '../../loop';
 
-/** Printed acrylic signs collect scratches, rain trails and dirt around their fasteners. */
-export const ageTokyoSign = (ctx: CanvasRenderingContext2D, width: number, height: number, seed: number) => {
+/**
+ * Sign wear in metres, so a mark is the same size on every panel whatever its canvas: rain
+ * trails 2 to 12 mm wide and 2 to 25 cm long, scratches 4 to 8 mm wide that drop up to 3 cm,
+ * and fasteners 6 cm in from each corner.
+ */
+export const SIGN_WEAR = {
+  streaks: 150,
+  streakWidth: [0.002, 0.012],
+  streakHeight: [0.02, 0.25],
+  streakPeak: 0.25,
+  scratches: 22,
+  scratchWidth: [0.004, 0.008],
+  scratchDrop: 0.03,
+  boltInset: 0.06,
+  boltRadius: 0.016,
+} as const;
+
+/**
+ * Printed acrylic signs collect scratches, rain trails and dirt around their fasteners.
+ * `texelsPerMetre` is the canvas width over the panel width. Each trail fades in from its top
+ * and out to its tail: flat rectangles in fixed texels read as bricks on the tall blades.
+ * The seeded draws keep their order (position, opacity, width, length), so a trail stays where
+ * it was on each sign.
+ */
+export const ageTokyoSign = (ctx: CanvasRenderingContext2D, width: number, height: number, seed: number, texelsPerMetre: number) => {
   const random = createSeededRandom(seed + 8053);
-  for (let i = 0; i < 150; i++) {
+  const texels = (range: readonly [number, number], t: number) => (range[0] + (range[1] - range[0]) * t) * texelsPerMetre;
+  for (let i = 0; i < SIGN_WEAR.streaks; i++) {
     const x = random() * width, y = random() * height;
-    ctx.fillStyle = `rgba(2,9,13,${0.07 + random() * 0.19})`;
-    ctx.fillRect(x, y, 1 + random() * 4, 3 + random() * height * 0.08);
+    const alpha = 0.07 + random() * 0.19;
+    const streakWidth = texels(SIGN_WEAR.streakWidth, random());
+    const streakHeight = texels(SIGN_WEAR.streakHeight, random());
+    const trail = ctx.createLinearGradient(0, y, 0, y + streakHeight);
+    trail.addColorStop(0, 'rgba(2,9,13,0)');
+    trail.addColorStop(SIGN_WEAR.streakPeak, `rgba(2,9,13,${alpha})`);
+    trail.addColorStop(1, 'rgba(2,9,13,0)');
+    ctx.fillStyle = trail;
+    ctx.fillRect(x, y, streakWidth, streakHeight);
   }
-  for (let i = 0; i < 22; i++) {
-    const x = random() * width, y = random() * height;
+  for (let i = 0; i < SIGN_WEAR.scratches; i++) {
+    const startX = random() * width, startY = random() * height;
     ctx.strokeStyle = i % 3 ? '#020a1048' : '#b1c0b22c';
-    ctx.lineWidth = 1 + random(); ctx.beginPath(); ctx.moveTo(x, y);
-    ctx.lineTo(x + (random() - 0.5) * width * 0.18, y + random() * 7); ctx.stroke();
+    ctx.lineWidth = texels(SIGN_WEAR.scratchWidth, random()); ctx.beginPath(); ctx.moveTo(startX, startY);
+    ctx.lineTo(startX + (random() - 0.5) * width * 0.18, startY + random() * SIGN_WEAR.scratchDrop * texelsPerMetre); ctx.stroke();
   }
   const edge = Math.min(width, height) * 0.13;
   for (const [x, y] of [[0, 0], [width, 0], [0, height], [width, height]]) {
@@ -21,10 +52,11 @@ export const ageTokyoSign = (ctx: CanvasRenderingContext2D, width: number, heigh
     grime.addColorStop(0, '#080907bf'); grime.addColorStop(1, '#08090700');
     ctx.fillStyle = grime; ctx.fillRect(0, 0, width, height);
   }
-  for (const x of [22, width - 22]) for (const y of [22, height - 22]) {
-    ctx.fillStyle = '#1b2627'; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#7c8780'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.lineTo(x + 3, y); ctx.stroke();
+  const inset = SIGN_WEAR.boltInset * texelsPerMetre, radius = SIGN_WEAR.boltRadius * texelsPerMetre;
+  for (const x of [inset, width - inset]) for (const y of [inset, height - inset]) {
+    ctx.fillStyle = '#1b2627'; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#7c8780'; ctx.lineWidth = radius * 0.3;
+    ctx.beginPath(); ctx.moveTo(x - radius * 0.6, y); ctx.lineTo(x + radius * 0.6, y); ctx.stroke();
   }
 };
 

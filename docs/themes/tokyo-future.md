@@ -44,11 +44,13 @@ npm run render:mp4 -- TokyoFutureLoop --props presets/tokyo-after-rain.json
   The avenue remains open overhead; the former central footbridge was removed in TK-06.
 - 46 original Japanese shop signs, rendered as canvas textures on the anchored model panels.
   Tall blades, short painted plaques and upper storefront signs vary in height, width and finish.
+  Canvases are 256 texels wide for a blade, 1024 for a board and 2048 for a board wider than 4 m (`signCanvasSize`).
 - Distinct drinks, coffee and locker cabinets, with selection panels, pickup bays, feet and power cables.
   Sloped fabric awnings, divided door curtains, printed notices, grounded crates, planters and menu stands
   give the shops different silhouettes and signs of use. Original print textures are rasterized on the CPU
   before GPU upload; scene and review use the same validated prop anchors.
-- Seven rounded paper lanterns have ribbed envelopes, printed fibres, dark collars, hanging cords
+- Seven rounded paper lanterns have ribbed envelopes (the ribs are the folds of the paper and a soft band per rib in
+  its texture, `ribProfile`; separate thin rings dotted at street distance), printed fibres, dark collars, hanging cords
   and wall-mounted brackets. Cream, vermilion and amber finishes share three original textures.
 - A real planar reflection of wet asphalt, rendered at half the frame per side: each light smears down the screen toward
   the viewer, long and faint on rough asphalt and short on the irregular puddles, where three crossing ripples move in
@@ -61,6 +63,10 @@ npm run render:mp4 -- TokyoFutureLoop --props presets/tokyo-after-rain.json
   depth-tested. Lettering, lighting, atmosphere, camera and film treatment remain unchanged.
 - World-space procedural concrete stains, worn plaster edges, mineral deposits, ledge runoff,
   sparse cracks, oxidized metal and chipped paint, plus scratched signs and gutter debris.
+  Every mask that meets a threshold (chips, plaster, rust, mottling, glass haze and room shade) uses patch noise,
+  turned off the street's axes and bent, so worn patches are not squares; runoff and glass trails stay vertical.
+  Its TypeScript twin and constants live in `src/backgrounds/tokyo/weather-noise.ts`. Sign wear is sized in metres
+  (`SIGN_WEAR`), with rain trails that fade in and out.
   Near windows vary in blinds, curtains, mullions and repairs. Static glass haze and water trails
   modulate both the surface and interior light; shop signs retain their separate illumination.
 - Depth-tested low fog layers, cool shadows, warm highlights, saturated wet-road colour,

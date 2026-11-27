@@ -13,7 +13,11 @@ type Lantern = {
 };
 
 const TAU = Math.PI * 2;
-const RIB_COUNT = 16;
+export const RIB_COUNT = 16;
+/** Darkest the paper gets under a rib. The texture also gates emission, so more than this costs light. */
+export const RIB_PEAK = 0.1;
+/** Narrows the cosine to a band about a third of the rib spacing wide. */
+export const RIB_SHARPNESS = 3;
 const COLLAR_HEIGHT = 0.055;
 const COLLAR_OVERLAP = 0.0075;
 const BRACKET_Y = 3.97;
@@ -30,7 +34,19 @@ const lanterns: readonly Lantern[] = [
 ];
 
 /** The neck stays open until its dark collar overlaps the paper at either end. */
-const paperRadius = (t: number) => 0.42 + 0.58 * Math.pow(Math.sin(Math.PI * t), 0.7);
+export const paperRadius = (t: number) => 0.42 + 0.58 * Math.pow(Math.sin(Math.PI * t), 0.7);
+
+/**
+ * How much a rib darkens the paper at `v` along the envelope (0 and 1 are the collars): one soft
+ * band per rib, zero halfway between two ribs. The ribs were thin rings, a third of a pixel thick
+ * and under three pixels apart from the street, which rendered as rows of dots; a smooth profile
+ * averages to an even tone at any distance. The two end ribs sit under the collars and are left out.
+ */
+export const ribProfile = (v: number): number => {
+  const turns = v * RIB_COUNT;
+  if (!(turns > 0.5 && turns < RIB_COUNT - 0.5)) return 0;
+  return RIB_PEAK * (0.5 + 0.5 * Math.cos(TAU * turns)) ** RIB_SHARPNESS;
+};
 
 const paperTexture = (finish: PaperFinish): THREE.CanvasTexture => {
   const style = {
@@ -64,12 +80,13 @@ const paperTexture = (finish: PaperFinish): THREE.CanvasTexture => {
     ctx.lineTo(x + 1 + random() * 5, y + (random() - 0.5) * 3);
     ctx.stroke();
   }
-  for (let i = 1; i < RIB_COUNT; i++) {
-    const y = h * i / RIB_COUNT;
-    ctx.fillStyle = '#3d2a1914';
-    ctx.fillRect(0, y - 2.1, w, 4.2);
-    ctx.fillStyle = '#f2d8aa0d';
-    ctx.fillRect(0, y + 2.1, w, 1.2);
+  // One texel row at a time, after the fibres and without the seeded generator, so the fibres
+  // and the lettering keep their draws.
+  for (let row = 0; row < h; row++) {
+    const shade = ribProfile((row + 0.5) / h);
+    if (shade < 0.0005) continue;
+    ctx.fillStyle = `rgba(61,42,25,${shade.toFixed(4)})`;
+    ctx.fillRect(0, row, w, 1);
   }
 
   // Three original vertical shop labels wrap around the envelope, away from its seam.
@@ -102,7 +119,7 @@ const paperTexture = (finish: PaperFinish): THREE.CanvasTexture => {
   const texture = new THREE.CanvasTexture(canvas);
   texture.name = `tokyo-lantern-${finish}-paper`;
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return texture;
 };
 
@@ -116,12 +133,10 @@ export const addTokyoPaperLanterns = (scene: THREE.Scene): void => {
     return new THREE.Vector2(paperRadius(t) + fold, t - 0.5);
   });
   const paperGeometry = new THREE.LatheGeometry(points, 48);
-  const ribGeometry = new THREE.TorusGeometry(1, 0.013, 5, 48);
   const cylinderGeometry = new THREE.CylinderGeometry(1, 1, 1, 24);
   const rodGeometry = new THREE.CylinderGeometry(1, 1, 1, 8);
   const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
   const iron = new THREE.MeshStandardMaterial({color: '#293b3a', roughness: 0.82, metalness: 0.32});
-  const ribs = new THREE.MeshStandardMaterial({color: '#614733', roughness: 0.96});
   const collars = new THREE.MeshStandardMaterial({color: '#352a24', roughness: 0.83, metalness: 0.08});
   const cord = new THREE.MeshStandardMaterial({color: '#4b4031', roughness: 1});
   const finishes = {} as Record<PaperFinish, THREE.MeshStandardMaterial>;
@@ -175,15 +190,7 @@ export const addTokyoPaperLanterns = (scene: THREE.Scene): void => {
     paper.rotation.y = Math.atan2(1.3 - x, 19 - z) - TAU / 6;
     group.add(paper);
 
-    for (let i = 1; i < RIB_COUNT; i++) {
-      const t = i / RIB_COUNT;
-      const rib = new THREE.Mesh(ribGeometry, ribs);
-      rib.name = `${prefix}-rib-${i}`;
-      rib.rotation.x = Math.PI / 2;
-      rib.position.set(x, y + height * (t - 0.5), z);
-      rib.scale.setScalar(radius * paperRadius(t) + 0.001);
-      group.add(rib);
-    }
+    // The ribs are the folds of the lathe profile and a soft band in the paper texture.
     const collarOffset = height / 2 + COLLAR_HEIGHT / 2 - COLLAR_OVERLAP;
     for (const end of [-1, 1]) {
       const collar = new THREE.Mesh(cylinderGeometry, collars);
