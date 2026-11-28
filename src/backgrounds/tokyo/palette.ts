@@ -54,6 +54,16 @@ export const TOKYO_RAIN_WARM = {site: [0.32, 0.23, 0.12], role: 2} as const;
 export const TOKYO_GRADE_SHADOW = {site: [-0.009, 0.008, 0.019], role: 0} as const;
 export const TOKYO_GRADE_HIGHLIGHT = {site: [0.026, 0.008, -0.014], role: 2} as const;
 
+/**
+ * Roles of the art-direction studies (`directions/`, QA only): the cold white of an LED screen and of
+ * a floodlight, the cobalt of a lit night sky and the red of an aircraft warning light.
+ */
+export const TOKYO_SCREEN_WHITE = {site: '#DCEBFF', role: 0} as const;
+export const TOKYO_SKY_COBALT = {site: '#1D3F96', role: 0} as const;
+export const TOKYO_BEACON = {site: '#FF3B2F', role: 1} as const;
+/** The violet a lit city gives the lower night sky (study d02). */
+export const TOKYO_SKY_VIOLET = {site: '#4A2F9E', role: 1} as const;
+
 /** Mid grey that carries a grade offset through the hue and saturation move. */
 export const TOKYO_GRADE_CARRIER = 0.5;
 
@@ -219,6 +229,10 @@ export const getTokyoPalette = (colors: readonly string[]): TokyoPalette => {
     ],
   };
 };
+
+/** One role site moved with its role: for the sites that are not part of `TokyoPalette` (the direction studies). */
+export const tokyoRoleColor = (palette: Pick<TokyoPalette, 'colors'>, {site, role}: {site: string; role: TokyoRole}): string =>
+  retint(site, TOKYO_BASE[role], palette.colors[role]);
 
 /** The colour a sign draws with. A colour the generator never wrote is refused, never guessed. */
 export const getTokyoSignColor = (palette: TokyoPalette, color: string): string => {

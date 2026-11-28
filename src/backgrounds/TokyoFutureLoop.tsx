@@ -6,6 +6,7 @@ import {baseBackgroundSchema} from '../settings';
 import {Canvas} from './Canvas';
 import {createTokyoScene, type TokyoScene} from './tokyo/scene';
 import {TOKYO_BASE} from './tokyo/palette';
+import {TOKYO_DIRECTIONS} from './tokyo/directions/index';
 
 export const tokyoFutureLoopSchema = baseBackgroundSchema.extend({
   durationSeconds: baseBackgroundSchema.shape.durationSeconds.default(12),
@@ -26,6 +27,7 @@ export const tokyoFutureLoopSchema = baseBackgroundSchema.extend({
   signFlicker: z.number().min(0).max(1).describe('Slow breathing of the lit signs and short failures of a few nearby neon tubes; zero holds every sign steady').default(0.5),
   wind: z.number().min(0).max(1).describe('Sway of the paper lanterns and the overhead cables; zero holds them still').default(0.5),
   litWindows: z.number().min(0).max(1).describe('Share of the upper windows with a room light on; zero leaves the facades as dark as the model').default(0.3),
+  direction: z.enum(TOKYO_DIRECTIONS).describe('QA only: art-direction study drawn over the street; none leaves every pixel as it is').default('none'),
 });
 
 export type TokyoFutureLoopProps = z.infer<typeof tokyoFutureLoopSchema>;

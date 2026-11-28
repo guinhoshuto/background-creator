@@ -25,6 +25,7 @@ import {
   getTokyoStreetLightLevel, linearRole, pickTokyoSignHalos, TOKYO_AMBIENT, TOKYO_NEON_BODY, TOKYO_SIGN_HALO, TOKYO_STREET_LIGHT,
   tokyoLightSign, tokyoShaderLights, tokyoSignHaloOpacity, tokyoSignHaloTexels, tokyoStreetLightColors, tokyoStreetLights,
 } from './lights';
+import {createTokyoDirections} from './directions/index';
 
 const signSchema = z.object({
   position: z.tuple([z.number(), z.number(), z.number()]),
@@ -66,7 +67,8 @@ const replaceOnce = (source: string, chunk: string, replacement: string) => {
 };
 
 export type TokyoScene = {
-  draw: (frame: number, duration: number, props: Pick<TokyoFutureLoopProps, 'rain' | 'atmosphere' | 'glow' | 'cameraMotion' | 'backgroundColor' | 'weathering' | 'cinematic' | 'filmGrain' | 'signFlicker' | 'wind' | 'litWindows'>) => void;
+  // `direction` is QA only and never in a preset: the offline preview sends none, and a missing value is `none`.
+  draw: (frame: number, duration: number, props: Partial<Pick<TokyoFutureLoopProps, 'direction'>> & Pick<TokyoFutureLoopProps, 'rain' | 'atmosphere' | 'glow' | 'cameraMotion' | 'backgroundColor' | 'weathering' | 'cinematic' | 'filmGrain' | 'signFlicker' | 'wind' | 'litWindows'>) => void;
   dispose: () => void;
 };
 
@@ -246,6 +248,8 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
   const output = new OutputPass();
   const film = createTokyoFilmPass(width, height, palette);
   composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(output); composer.addPass(film);
+  // Art-direction studies (QA only): nothing is built until a frame asks for a direction other than none.
+  const directions = createTokyoDirections({scene, city: gltf.scene, camera, palette});
   return {
     draw(frame, duration, props) {
       const motion = getTokyoMotion(frame, duration, props.cameraMotion);
@@ -289,10 +293,12 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
         sprite.scale.set(state.scale, state.scale, 1);
         sprite.material.opacity = state.opacity * props.atmosphere;
       });
+      directions.draw(props.direction ?? 'none', {phase: motion.phase, backgroundColor: props.backgroundColor});
       // Fixed delta: there is no clock, accumulation, temporal blur or frame history.
       composer.render(0);
     },
     dispose() {
+      directions.dispose();
       const textures = new Set<THREE.Texture>();
       const materials = new Set<THREE.Material>();
       scene.traverse((object) => {
