@@ -225,9 +225,9 @@ test('Tokyo scene takes every light colour from the palette', () => {
     // Cool, hot, warm, cool: the first three positions are the ones the rain light names.
     '([[-7.8, 0], [7.8, -4], [-7.8, -27], [7.8, -48]] as const).forEach(([x, z], i) => {',
     'new THREE.PointLight(palette.lights[i], 145, 26, 2);',
-    'createTokyoRainField(scene, seed, height, palette.rainTints);',
-    // The six sprites on the left are the cool steam.
-    'color: palette.steam[i < 6 ? 0 : 1],',
+    'createTokyoRainField(scene, seed, height, palette.rainTints, loopSeconds);',
+    // Each steam source names its role: the manholes and the left vent are cool, the right vent warm.
+    'color: new THREE.Color(palette.steam[puff.tint]).multiplyScalar(TOKYO_STEAM.gain),',
     'createTokyoFilmPass(width, height, palette);',
   ]) assert.ok(scene.includes(line), line);
   // The literals the palette replaced are gone from the scene and its shaders.
@@ -243,7 +243,7 @@ test('Tokyo composition and offline preview both hand the scene their colors', (
   const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   // The scene has two callers, and createTokyoScene has no default to fall back on.
   const scene = read('src/backgrounds/tokyo/scene.ts');
-  assert.ok(scene.includes('async ({canvas, width, height, modelUrl, signsUrl, detailsUrl, seed, colors}: {'));
+  assert.ok(scene.includes('async ({canvas, width, height, modelUrl, signsUrl, detailsUrl, seed, colors, loopSeconds = TOKYO_LOOP_SECONDS}: {'));
   assert.ok(scene.includes('seed: number; colors: readonly string[];'));
   const loop = read('src/backgrounds/TokyoFutureLoop.tsx');
   for (const line of [
@@ -251,7 +251,7 @@ test('Tokyo composition and offline preview both hand the scene their colors', (
     "const colorKey = props.colors.join('|');",
     "seed: props.seed, colors: colorKey.split('|'),",
     // The shaders carry the palette as text: another colour rebuilds the city.
-    '}, [width, height, props.seed, colorKey, handle]);',
+    '}, [width, height, durationInFrames, fps, props.seed, colorKey, handle]);',
   ]) assert.ok(loop.includes(line), line);
   const preview = read('scripts/tokyo-preview.ts');
   for (const line of [
@@ -259,6 +259,6 @@ test('Tokyo composition and offline preview both hand the scene their colors', (
     "readFile(path.join(root, 'presets/tokyo-after-rain.json'), 'utf8'),",
     'const [model, signs, details, preset] = await Promise.all([',
     'const props = ${preset};',
-    'createTokyoScene({canvas,width:1920,height:1080,modelUrl,signsUrl,detailsUrl,seed:props.seed,colors:props.colors}).then(',
+    'createTokyoScene({canvas,width:1920,height:1080,modelUrl,signsUrl,detailsUrl,seed:props.seed,colors:props.colors,loopSeconds:duration/60}).then(',
   ]) assert.ok(preview.includes(line), line);
 });

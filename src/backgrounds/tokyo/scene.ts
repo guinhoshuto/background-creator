@@ -7,12 +7,15 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 import {z} from 'zod';
 import type {TokyoFutureLoopProps} from '../TokyoFutureLoop';
-import {getTokyoMotion} from './motion';
+import {
+  createTokyoSignLife, createTokyoSteam, getTokyoCableSway, getTokyoMotion, getTokyoSignLevel, getTokyoSteamState,
+  TOKYO_CABLE_VERTEX, TOKYO_CABLES, TOKYO_LOOP_SECONDS, TOKYO_STEAM, tokyoSignFrameIndex,
+} from './motion';
 import {createTokyoRainField} from './rain';
 import {createTokyoFilmPass, createTokyoFog, wetRoadShader} from './effects';
 import {tokyoReflectionTargetSize} from './road';
 import {addTokyoStreetDebris} from './details';
-import {createTokyoSignFace} from './signs';
+import {createTokyoSignFace, tokyoSignFinish} from './signs';
 import {createTokyoSignRain} from './sign-rain';
 import {addTokyoPropSurfaces} from './prop-art';
 import {addTokyoPaperLanterns} from './lanterns';
@@ -40,14 +43,34 @@ const vaporTexture = () => {
   return new THREE.CanvasTexture(canvas);
 };
 
+/** Adds a patch to a material's shader after any hook it already has (the weathering), with its own program key. */
+const hookTokyoMaterial = (
+  material: THREE.Material, key: string, patch: (shader: Parameters<THREE.Material['onBeforeCompile']>[0]) => void,
+) => {
+  const previousCompile = material.onBeforeCompile;
+  const baseKey = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    previousCompile.call(material, shader, renderer);
+    patch(shader);
+  };
+  material.customProgramCacheKey = () => `${baseKey}|${key}`;
+  material.needsUpdate = true;
+};
+const replaceOnce = (source: string, chunk: string, replacement: string) => {
+  if (source.split(chunk).length !== 2) throw new Error(`Tokyo street motion expected one ${chunk} in the shader.`);
+  return source.replace(chunk, replacement);
+};
+
 export type TokyoScene = {
-  draw: (frame: number, duration: number, props: Pick<TokyoFutureLoopProps, 'rain' | 'atmosphere' | 'glow' | 'cameraMotion' | 'backgroundColor' | 'weathering' | 'cinematic' | 'filmGrain'>) => void;
+  draw: (frame: number, duration: number, props: Pick<TokyoFutureLoopProps, 'rain' | 'atmosphere' | 'glow' | 'cameraMotion' | 'backgroundColor' | 'weathering' | 'cinematic' | 'filmGrain' | 'signFlicker' | 'wind'>) => void;
   dispose: () => void;
 };
 
-export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUrl, detailsUrl, seed, colors}: {
+export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUrl, detailsUrl, seed, colors, loopSeconds = TOKYO_LOOP_SECONDS}: {
   canvas: HTMLCanvasElement; width: number; height: number;
   modelUrl: string; signsUrl: string; detailsUrl: string; seed: number; colors: readonly string[];
+  /** Length of the loop the scene is drawn for: frames divided by fps. */
+  loopSeconds?: number;
 }): Promise<TokyoScene> => {
   // Light colours come from the palette roles; a refused palette fails before any loading.
   const palette = getTokyoPalette(colors);
@@ -73,7 +96,7 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
   const weathering = applyTokyoWeathering(gltf.scene);
   addTokyoStreetDebris(scene, seed);
   addTokyoPropSurfaces(scene, details);
-  addTokyoPaperLanterns(scene);
+  const lanterns = addTokyoPaperLanterns(scene, loopSeconds);
   const fog = createTokyoFog(scene, palette);
   scene.add(new THREE.HemisphereLight('#8DAAC8', '#25303B', 1.8));
   const moonlight = new THREE.DirectionalLight('#85AACA', 2.4);
@@ -107,14 +130,57 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
     if (!neonMaterials.has(name)) throw new Error(`The city model has no ${name} material. Run npm run build:tokyo.`);
   }
 
+  // The luminous frame of a sign is part of a neon batch of the city model, not of its panel: tag the frame
+  // vertices with their sign, so a frame breathes and fails with the face it surrounds.
+  const signLevels = {value: signs.map(() => 1)};
+  const cableSway = {value: TOKYO_CABLES.bundles.map(() => new THREE.Vector2())};
+  let framedSigns = 0;
+  let cableBatches = 0;
+  gltf.scene.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
+    if (object.material.name.startsWith('emit_')) {
+      const position = object.geometry.getAttribute('position');
+      const tags = new Float32Array(position.count);
+      const tagged = new Set<number>();
+      for (let vertex = 0; vertex < position.count; vertex++) {
+        tags[vertex] = tokyoSignFrameIndex([position.getX(vertex), position.getY(vertex), position.getZ(vertex)], signs);
+        if (tags[vertex]! >= 0) tagged.add(tags[vertex]!);
+      }
+      framedSigns += tagged.size;
+      object.geometry.setAttribute('tokyoSign', new THREE.BufferAttribute(tags, 1));
+      hookTokyoMaterial(object.material, 'tokyo-sign-frame', (shader) => {
+        shader.uniforms.uTokyoSignLevel = signLevels;
+        shader.vertexShader = replaceOnce(shader.vertexShader, '#include <common>', '#include <common>\nattribute float tokyoSign;\nvarying float vTokyoSign;');
+        shader.vertexShader = replaceOnce(shader.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvTokyoSign = tokyoSign;');
+        shader.fragmentShader = replaceOnce(shader.fragmentShader, '#include <common>', `#include <common>\nuniform float uTokyoSignLevel[${signs.length}];\nvarying float vTokyoSign;`);
+        shader.fragmentShader = replaceOnce(shader.fragmentShader, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          if (vTokyoSign > -0.5) totalEmissiveRadiance *= uTokyoSignLevel[int(vTokyoSign + 0.5)];`);
+      });
+    }
+    if (object.material.name === 'metal') {
+      // The overhead cables are the only metal inside their boxes (counted in the model): sway them in place.
+      cableBatches++;
+      hookTokyoMaterial(object.material, 'tokyo-cable-sway', (shader) => {
+        shader.uniforms.uTokyoCableSway = cableSway;
+        shader.vertexShader = replaceOnce(shader.vertexShader, '#include <common>', `#include <common>\n${TOKYO_CABLE_VERTEX}`);
+        shader.vertexShader = replaceOnce(shader.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\ntransformed += tokyoCableOffset(position);');
+      });
+    }
+  });
+  if (framedSigns === 0 || cableBatches !== 1) throw new Error('The city model has no sign frames or no metal batch for the cables. Run npm run build:tokyo.');
+
   const signRain: ReturnType<typeof createTokyoSignRain>[] = [];
-  signs.forEach((sign, i) => {
+  const signLife = createTokyoSignLife(
+    signs.map((sign) => ({z: sign.position[2], finish: tokyoSignFinish(sign.text)})), seed, loopSeconds,
+  );
+  const panels = signs.map((sign, i) => {
     const face = createTokyoSignFace(sign, i);
     const material = new THREE.MeshBasicMaterial({map: face.texture, color: new THREE.Color().setScalar(face.brightness)});
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(sign.width, sign.height), material);
     panel.position.fromArray(sign.position); panel.rotation.y = sign.rotationY ?? 0;
     scene.add(panel);
     if (sign.position[2] > -30) signRain.push(createTokyoSignRain(panel, sign, seed + i * 71));
+    return {material, brightness: face.brightness};
   });
   ([[-7.8, 0], [7.8, -4], [-7.8, -27], [7.8, -48]] as const).forEach(([x, z], i) => {
     const light = new THREE.PointLight(palette.lights[i], 145, 26, 2);
@@ -130,12 +196,14 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
   scene.add(road);
   const roadMaterial = road.material as THREE.ShaderMaterial;
 
-  const rain = createTokyoRainField(scene, seed, height, palette.rainTints);
+  const rain = createTokyoRainField(scene, seed, height, palette.rainTints, loopSeconds);
 
   const steamMap = vaporTexture();
-  const steam = Array.from({length: 12}, (_, i) => {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: steamMap, color: palette.steam[i < 6 ? 0 : 1], transparent: true, depthWrite: false}));
-    scene.add(sprite); return sprite;
+  const steam = createTokyoSteam(seed).map((puff) => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: steamMap, color: new THREE.Color(palette.steam[puff.tint]).multiplyScalar(TOKYO_STEAM.gain), transparent: true, depthWrite: false,
+    }));
+    scene.add(sprite); return {puff, sprite};
   });
 
   const target = new THREE.WebGLRenderTarget(width, height, {type: THREE.HalfFloatType, samples: 4});
@@ -163,12 +231,21 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
       rain.draw(motion.phase, props.rain, props.atmosphere);
       signRain.forEach((surface) => surface.draw(motion.phase, props.rain, props.atmosphere));
       emissives.forEach(({material, value}) => {material.emissiveIntensity = value * motion.neon;});
-      steam.forEach((sprite, i) => {
-        const p = motion.phase + i * Math.PI / 3;
-        const side = i < 6 ? -1 : 1;
-        sprite.position.set(side * (6.7 + Math.sin(p) * 0.25), 0.65 + (i % 6) * 0.23 + Math.sin(p) * 0.18, (side < 0 ? -8 : -31) + Math.cos(p) * 0.6);
-        sprite.scale.set(2.1 + Math.sin(p) * 0.15, 1.9 + (i % 3) * 0.3, 1);
-        sprite.material.opacity = (0.19 + 0.05 * Math.cos(p)) * props.atmosphere;
+      signLife.forEach((life, i) => {
+        const level = getTokyoSignLevel(life, motion.phase, props.signFlicker);
+        signLevels.value[i] = level;
+        panels[i]!.material.color.setScalar(panels[i]!.brightness * level);
+      });
+      lanterns.draw(motion.phase, props.wind);
+      cableSway.value.forEach((uniform, bundle) => {
+        const sway = getTokyoCableSway(bundle, motion.phase, props.wind);
+        uniform.set(sway.z, sway.y);
+      });
+      steam.forEach(({puff, sprite}) => {
+        const state = getTokyoSteamState(puff, motion.phase);
+        sprite.position.set(state.x, state.y, state.z);
+        sprite.scale.set(state.scale, state.scale, 1);
+        sprite.material.opacity = state.opacity * props.atmosphere;
       });
       // Fixed delta: there is no clock, accumulation, temporal blur or frame history.
       composer.render(0);

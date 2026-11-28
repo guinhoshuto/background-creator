@@ -23,6 +23,8 @@ export const tokyoFutureLoopSchema = baseBackgroundSchema.extend({
   weathering: z.number().min(0).max(1).describe('Concrete grime, aged metal and broken asphalt reflections').default(0.9),
   cinematic: z.number().min(0).max(1).describe('Cool shadows, warm highlights, lens fringe and vignette').default(0.7),
   filmGrain: z.number().min(0).max(1).describe('Subtle deterministic film grain').default(0.4),
+  signFlicker: z.number().min(0).max(1).describe('Slow breathing of the lit signs and short failures of a few nearby neon tubes; zero holds every sign steady').default(0.5),
+  wind: z.number().min(0).max(1).describe('Sway of the paper lanterns and the overhead cables; zero holds them still').default(0.5),
 });
 
 export type TokyoFutureLoopProps = z.infer<typeof tokyoFutureLoopSchema>;
@@ -31,7 +33,7 @@ export const TokyoFutureLoop = (props: TokyoFutureLoopProps) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<TokyoScene | null>(null);
   const frame = useCurrentFrame();
-  const {width, height, durationInFrames} = useVideoConfig();
+  const {width, height, durationInFrames, fps} = useVideoConfig();
   const latest = useRef({frame, durationInFrames, props});
   latest.current = {frame, durationInFrames, props};
   // The joined string, never the array: a new array with the same colors must not reload the city.
@@ -47,6 +49,8 @@ export const TokyoFutureLoop = (props: TokyoFutureLoopProps) => {
       signsUrl: staticFile('tokyo/organic/tokyo-signs.json'),
       detailsUrl: staticFile('tokyo/organic/tokyo-props.json'),
       seed: props.seed, colors: colorKey.split('|'),
+      // Fall speeds, flicker steps and pendulum periods are in seconds: the scene needs the length of the loop.
+      loopSeconds: durationInFrames / fps,
     }).then((value) => {
       if (disposed) {value.dispose(); return;}
       scene.current = value;
@@ -61,7 +65,7 @@ export const TokyoFutureLoop = (props: TokyoFutureLoopProps) => {
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [width, height, props.seed, colorKey, handle]);
+  }, [width, height, durationInFrames, fps, props.seed, colorKey, handle]);
 
   useLayoutEffect(() => {
     scene.current?.draw(frame, durationInFrames, props);

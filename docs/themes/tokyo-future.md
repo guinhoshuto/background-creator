@@ -81,8 +81,20 @@ npm run render:mp4 -- TokyoFutureLoop --props presets/tokyo-after-rain.json
   modulate both the surface and interior light; shop signs retain their separate illumination.
 - Depth-tested low fog layers, cool shadows, warm highlights, saturated wet-road colour,
   soft highlight scatter, a vignette, restrained lens fringe and periodic film grain.
-- Every animated value derives from the requested frame. Camera, neon, water and steam preserve the loop seam.
-- `rain`, `atmosphere`, `glow`, `cameraMotion`, `weathering`, `cinematic` and `filmGrain` control the scene. `seed` changes the rain distribution.
+- The street moves on its own, apart from the camera. Lit signs (neon and lightbox) breathe a few percent in whole
+  turns per loop, and three of the nearby neon signs fail in one or two short bursts of 24 steps a second, each burst
+  kept away from the loop seam; a failed sign dims and never goes dark, and its luminous frame in the city model
+  follows the panel. Paper, collars, cord and light of each lantern hang from a pivot where the cord meets the
+  bracket and swing in whole swings per loop, neighbours out of step. The two bundles of overhead cables sway in the
+  vertex shader of the metal batch, inside the boxes that hold only cables, with a weight that is zero where the box
+  ends. Steam leaves the three manhole covers and a shop vent on each side in puffs that rise, widen and fade, and
+  start again at zero opacity; the eight puffs of a source start an eighth of a rise apart, and their colour is the
+  palette's steam role times `TOKYO_STEAM.gain`. `signFlicker` scales the signs and `wind` the lanterns and cables; at 0 they stand as
+  they did before. The numbers live in `TOKYO_SIGN_LIFE`, `TOKYO_LANTERN_SWAY`, `TOKYO_CABLES` and `TOKYO_STEAM`
+  (`src/backgrounds/tokyo/motion.ts`); bursts and pendulum periods are in seconds, so both callers of the scene pass
+  the loop length (`loopSeconds`: frames divided by fps), which the rain uses too.
+- Every animated value derives from the requested frame. Camera, neon, signs, lanterns, cables, water and steam preserve the loop seam.
+- `rain`, `atmosphere`, `glow`, `cameraMotion`, `weathering`, `cinematic`, `filmGrain`, `signFlicker` and `wind` control the scene. `seed` changes the rain distribution, which signs fail and the steam.
   Architecture uses its fixed generation seed.
 - `colors` takes exactly three `#RRGGBB` light colours: cool neon, hot neon and warm shop light. The default and the
   preset are the colours baked into the asset (`TOKYO_BASE` in `src/backgrounds/tokyo/palette.ts`), which draw the

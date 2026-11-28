@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {createSeededRandom} from '../../loop';
+import {getTokyoLanternSway, TOKYO_LOOP_SECONDS} from './motion';
 
 type PaperFinish = 'cream' | 'vermilion' | 'amber';
 type Lantern = {
@@ -123,10 +124,16 @@ const paperTexture = (finish: PaperFinish): THREE.CanvasTexture => {
   return texture;
 };
 
-/** Static lanterns hang outside the awning edge; every support meets its attachment. */
-export const addTokyoPaperLanterns = (scene: THREE.Scene): void => {
+/**
+ * Lanterns hang outside the awning edge; every support meets its attachment. Paper, collars, cord and light
+ * hang from a pivot where the cord meets the bracket, so the wind swings them without leaving the bracket.
+ */
+export const addTokyoPaperLanterns = (
+  scene: THREE.Scene, loopSeconds = TOKYO_LOOP_SECONDS,
+): {draw: (phase: number, wind: number) => void} => {
   const group = new THREE.Group();
   group.name = 'tokyo-paper-lanterns';
+  const pivots: THREE.Group[] = [];
   const points = Array.from({length: 129}, (_, i) => {
     const t = i / 128;
     const fold = 0.007 * (1 - Math.cos(t * TAU * RIB_COUNT));
@@ -149,14 +156,17 @@ export const addTokyoPaperLanterns = (scene: THREE.Scene): void => {
     });
   }
 
-  const rod = (name: string, from: THREE.Vector3, to: THREE.Vector3, radius: number, material: THREE.Material) => {
+  const rod = (
+    name: string, from: THREE.Vector3, to: THREE.Vector3, radius: number, material: THREE.Material,
+    parent: THREE.Object3D = group,
+  ) => {
     const mesh = new THREE.Mesh(rodGeometry, material);
     mesh.name = name;
     mesh.position.copy(from).add(to).multiplyScalar(0.5);
     const direction = to.clone().sub(from);
     mesh.scale.set(radius, direction.length(), radius);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
-    group.add(mesh);
+    parent.add(mesh);
   };
 
   lanterns.forEach((lantern, index) => {
@@ -182,31 +192,47 @@ export const addTokyoPaperLanterns = (scene: THREE.Scene): void => {
       group.add(bolt);
     }
 
+    // Everything below hangs from the end of the bracket, where the cord is tied.
+    const pivot = new THREE.Group();
+    pivot.name = `${prefix}-pivot`;
+    pivot.position.set(x, BRACKET_Y, z);
+    group.add(pivot);
+    pivots.push(pivot);
+    const drop = y - BRACKET_Y;
+
     const paper = new THREE.Mesh(paperGeometry, finishes[finish]);
     paper.name = `${prefix}-${finish}-paper`;
-    paper.position.set(x, y, z);
+    paper.position.set(0, drop, 0);
     paper.scale.set(radius, height, radius);
     // Face the first printed column toward the initial camera; no per-frame state.
     paper.rotation.y = Math.atan2(1.3 - x, 19 - z) - TAU / 6;
-    group.add(paper);
+    pivot.add(paper);
 
     // The ribs are the folds of the lathe profile and a soft band in the paper texture.
     const collarOffset = height / 2 + COLLAR_HEIGHT / 2 - COLLAR_OVERLAP;
     for (const end of [-1, 1]) {
       const collar = new THREE.Mesh(cylinderGeometry, collars);
       collar.name = `${prefix}-${end < 0 ? 'bottom' : 'top'}-collar`;
-      collar.position.set(x, y + end * collarOffset, z);
+      collar.position.set(0, drop + end * collarOffset, 0);
       collar.scale.set(radius * 0.445, COLLAR_HEIGHT, radius * 0.445);
-      group.add(collar);
+      pivot.add(collar);
     }
-    rod(`${prefix}-cord`, new THREE.Vector3(x, y + collarOffset, z), new THREE.Vector3(x, BRACKET_Y, z), 0.009, cord);
+    rod(`${prefix}-cord`, new THREE.Vector3(0, drop + collarOffset, 0), new THREE.Vector3(0, 0, 0), 0.009, cord, pivot);
 
     if (lantern.light !== undefined) {
       const light = new THREE.PointLight('#ffc17d', lantern.light, 3.6, 2);
       light.name = `${prefix}-warm-spill`;
-      light.position.set(x, y, z);
-      group.add(light);
+      light.position.set(0, drop, 0);
+      pivot.add(light);
     }
   });
   scene.add(group);
+  return {
+    draw(phase, wind) {
+      pivots.forEach((pivot, index) => {
+        const sway = getTokyoLanternSway(index, phase, wind, loopSeconds);
+        pivot.rotation.set(sway.pitch, 0, sway.roll);
+      });
+    },
+  };
 };

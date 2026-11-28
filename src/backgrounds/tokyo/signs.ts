@@ -1,9 +1,14 @@
 import * as THREE from 'three';
 import {createSeededRandom} from '../../loop';
 import {ageTokyoSign} from './details';
+import type {TokyoSignFinish} from './motion';
 
 type SignFace = {text: string; color: string; vertical: boolean; width: number; height: number};
-type Finish = 'paint' | 'neon' | 'lightbox' | 'tiles' | 'wayfinding';
+/** How a shop made its sign, from its lettering. Neon tubes and lightboxes give off light; the rest are lit boards. */
+export const tokyoSignFinish = (text: string): TokyoSignFinish => /珈琲|喫茶|食堂|東京|茶房|雑貨/.test(text) ? 'paint'
+  : text === '地下鉄' ? 'wayfinding'
+  : /電子|電波|光|修理|カラオケ/.test(text) ? 'neon'
+  : text === '未来' ? 'tiles' : 'lightbox';
 const sans = '"Hiragino Sans", "Noto Sans CJK JP", sans-serif';
 const serif = '"Hiragino Mincho ProN", "YuMincho", serif';
 const captions: Record<string, string> = {
@@ -29,10 +34,7 @@ export const signCanvasSize = (sign: Pick<SignFace, 'vertical' | 'width' | 'heig
 /** Independent shop identities on the existing mounted panels, with their true aspect ratios. */
 export const createTokyoSignFace = (sign: SignFace, index: number) => {
   const random = createSeededRandom(index * 53 + 1709);
-  const finish: Finish = /珈琲|喫茶|食堂|東京|茶房|雑貨/.test(sign.text) ? 'paint'
-    : sign.text === '地下鉄' ? 'wayfinding'
-    : /電子|電波|光|修理|カラオケ/.test(sign.text) ? 'neon'
-    : sign.text === '未来' ? 'tiles' : 'lightbox';
+  const finish = tokyoSignFinish(sign.text);
   const canvas = document.createElement('canvas');
   const canvasSize = signCanvasSize(sign);
   canvas.width = canvasSize.width;
