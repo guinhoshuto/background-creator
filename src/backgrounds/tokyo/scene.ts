@@ -68,7 +68,7 @@ const replaceOnce = (source: string, chunk: string, replacement: string) => {
 };
 
 export type TokyoScene = {
-  // `direction` is QA only and never in a preset: the offline preview sends none, and a missing value is `none`.
+  // `direction` (the look) is in no preset yet: the offline preview sends none, and a missing value is `none`.
   draw: (frame: number, duration: number, props: Partial<Pick<TokyoFutureLoopProps, 'direction'>> & Pick<TokyoFutureLoopProps, 'rain' | 'atmosphere' | 'glow' | 'cameraMotion' | 'backgroundColor' | 'weathering' | 'cinematic' | 'filmGrain' | 'signFlicker' | 'wind' | 'litWindows'>) => void;
   dispose: () => void;
 };
@@ -262,7 +262,7 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
   const output = new OutputPass();
   const film = createTokyoFilmPass(width, height, palette);
   composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(output); composer.addPass(film);
-  // Art-direction studies (QA only): nothing is built until a frame asks for a direction other than none.
+  // Looks (`direction`): nothing is built until a frame asks for a direction other than none.
   const directions = createTokyoDirections({scene, city: gltf.scene, camera, palette});
   return {
     draw(frame, duration, props) {

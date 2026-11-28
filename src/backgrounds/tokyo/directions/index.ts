@@ -1,6 +1,6 @@
-// Art-direction studies for the Tokyo street (QA only). Each study is one raw file drawn over the finished
-// scene, picked by the `direction` prop, so the owner can compare directions on one frame before any polish.
-// `none` builds nothing and changes no pixel. A study is created on the first frame that asks for it.
+// Looks of the Tokyo street, picked by the `direction` prop: each one is a file drawn over the finished scene
+// (what two looks share lives in `shared.ts`). `none` builds nothing and changes no pixel. A look is created on
+// the first frame that asks for it. d01 is a finished look; d02 and d03 are still the raw direction studies.
 import type * as THREE from 'three';
 import type {TokyoPalette} from '../palette';
 import {createTokyoDirectionD01} from './d01';
