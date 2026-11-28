@@ -23,7 +23,7 @@ import {applyTokyoWeathering} from './weathering';
 import {getTokyoPalette, getTokyoSignColor, retintTokyoMaterial} from './palette';
 import {
   getTokyoStreetLightLevel, linearRole, pickTokyoSignHalos, TOKYO_AMBIENT, TOKYO_SIGN_HALO, TOKYO_STREET_LIGHT,
-  tokyoLightSign, tokyoShaderLights, tokyoSignHaloOpacity, tokyoSignHaloTexels, tokyoStreetLightColors, tokyoStreetLights,
+  tokyoLightSign, tokyoNeonBody, tokyoShaderLights, tokyoSignHaloOpacity, tokyoSignHaloTexels, tokyoStreetLightColors, tokyoStreetLights,
 } from './lights';
 
 const signSchema = z.object({
@@ -131,6 +131,8 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
         if (emissive && body) {
           material.emissive.setRGB(emissive[0], emissive[1], emissive[2], THREE.LinearSRGBColorSpace);
           material.color.setRGB(body[0], body[1], body[2], THREE.LinearSRGBColorSpace);
+          // A tube gives light and returns next to none of the street light: its body keeps a small share of that colour.
+          material.color.fromArray(tokyoNeonBody(body));
           neonMaterials.add(material.name);
         }
         if (material.emissiveIntensity > 0 && material.emissive.getHex() !== 0) {

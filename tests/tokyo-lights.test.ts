@@ -8,6 +8,7 @@ import {
   TOKYO_STREET_FILL, TOKYO_STREET_LIGHT_TOTAL, tokyoFillLights, tokyoStreetLightColors, tokyoStreetLights,
   TOKYO_SIGN_GLOW, TOKYO_SIGN_HALO, TOKYO_STREET_LIGHT, tokyoFogSpill, tokyoLightSign, tokyoRainSpill, tokyoRoadSpill, tokyoShaderLights,
   tokyoSignHaloMask, tokyoSignHaloOpacity, tokyoSignHaloTexels, tokyoSignLightWeight, tokyoStreetIrradiance, tokyoStreetLightColor, tokyoStreetLightGlsl,
+  TOKYO_NEON_BODY, tokyoNeonBody,
   type TokyoLightSign,
 } from '../src/backgrounds/tokyo/lights';
 import {createTokyoSignLife, getTokyoSignLevel, type TokyoSignFinish} from '../src/backgrounds/tokyo/motion';
@@ -417,7 +418,7 @@ test('Tokyo sign haze sits around the luminous signs near the camera', () => {
 
 // FILL-BEGIN
 const FILL_INTENSITY = 125;
-const FILL_GAINS = [1, 0.18, 0.15, 0.15];
+const FILL_GAINS = [1, 0.24, 0.5, 0.15];
 const FILL_SPILL = 0.15;
 // FILL-END
 
@@ -448,10 +449,13 @@ test('Tokyo street fill keeps the cool left and the warm right under the sign li
     assert.equal(getTokyoStreetLightLevel(light, SIGNS.map(() => 0)), 1);
     assert.equal(getTokyoStreetLightLevel(light, SIGNS.map(() => 0.3)), 1);
   });
-  // The cool fill is the strong one; the hot fill stays far under the tube light beside it, so that wall still dims with the tube.
+  // The cool fill is the strong one; the hot fill stays well under the tube light beside it, so that wall still dims with the tube.
   const signLights = pickTokyoStreetLights(SIGNS);
-  assert.ok(fills[1]!.intensity < 0.25 * signLights[0]!.intensity, `${fills[1]!.intensity} against ${signLights[0]!.intensity}`);
-  assert.ok(fills[0]!.intensity > 4 * fills[1]!.intensity);
+  assert.ok(fills[1]!.intensity < 0.4 * signLights[0]!.intensity, `${fills[1]!.intensity} against ${signLights[0]!.intensity}`);
+  assert.ok(fills[0]!.intensity > 3 * fills[1]!.intensity);
+  // The warm fill of the mid left is the amber glare of that stretch: over the hot one and the far one, under the leading cool one.
+  assert.ok(fills[2]!.intensity > 1.5 * fills[1]!.intensity && fills[2]!.intensity > 3 * fills[3]!.intensity);
+  assert.ok(fills[2]!.intensity <= 0.5 * fills[0]!.intensity);
   for (const light of signLights) { assert.equal(light.range, 9); assert.equal(light.fill, undefined); }
 
   // Twelve lights, always: the eight of the signs, then the four fills.
@@ -487,4 +491,31 @@ test('Tokyo street fill keeps the cool left and the warm right under the sign li
   assert.ok(streak.includes(`d = distance(p, vec3(7.8, 4.8, -4.0)); sum += ${tinted([0.44, 0.17, 0.1], power(1))} * (uTokyoStreetLevel[9] * (0.8 * exp(-d * 0.12)));`));
   assert.ok(streak.includes(`d = distance(p, vec3(-7.8, 4.8, -27.0)); sum += ${tinted([0.32, 0.23, 0.12], power(2))} * (uTokyoStreetLevel[10] * (0.8 * exp(-d * 0.12)));`));
   assert.ok(streak.includes(`d = distance(p, vec3(7.8, 4.8, -48.0)); sum += ${tinted([0.08, 0.38, 0.48], power(3))} * (uTokyoStreetLevel[11] * (0.8 * exp(-d * 0.12)));`));
+});
+
+test('Tokyo neon tubes return a small share of the street light', () => {
+  assert.equal(TOKYO_NEON_BODY, 0.08);
+  // The baked coral body of the city model in linear RGB, by hand.
+  const coral: [number, number, number] = [1, 0.141, 0.093];
+  const body = tokyoNeonBody(coral);
+  near(body[0], 0.08); near(body[1], 0.141 * 0.08); near(body[2], 0.093 * 0.08);
+  assert.ok(body[0] > body[1] && body[1] > body[2], 'the body keeps its hue');
+  assert.deepEqual(tokyoNeonBody([0, 0, 0]), [0, 0, 0]);
+  // The street-side edge of the frame of the tube sign (index 23) faces the light of its own group 1.243 m off
+  // (the frame is 0.1 m wider than the face on each side). By hand: 92 / 1.243^2 = 59.5 of irradiance, and a
+  // diffuse body returns 1 / pi of it. At its full body colour that was 18.9 in linear red, a burn; now it is
+  // 1.5, about what the tube itself gives off (1.1 in the city model), and the frame keeps the colour of its role.
+  const light = pickTokyoStreetLights(SIGNS)[0]!;
+  const edge = SIGNS[23]!.position[0] - SIGNS[23]!.width / 2 - 0.1 - light.position[0];
+  near(edge, 1.2433, 1e-3);
+  const returned = (tokyoStreetIrradiance(edge) / Math.PI) * body[0];
+  assert.ok(tokyoStreetIrradiance(edge) / Math.PI > 16, 'the full body burned out');
+  assert.ok(returned > 0 && returned < 2, `${returned}`);
+
+  // The scene dims the body after the palette moved it, on the neon materials only.
+  const scene = source('src/backgrounds/tokyo/scene.ts');
+  const moved = scene.indexOf('material.color.setRGB(body[0], body[1], body[2], THREE.LinearSRGBColorSpace);');
+  const dimmed = scene.indexOf('material.color.fromArray(tokyoNeonBody(body));');
+  const closed = scene.indexOf('neonMaterials.add(material.name);');
+  assert.ok(moved > 0 && dimmed > moved && closed > dimmed, 'the body is dimmed inside the neon branch, after the retint');
 });

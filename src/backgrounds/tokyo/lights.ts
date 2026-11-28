@@ -62,12 +62,13 @@ export const TOKYO_STREET_FILL = {
    * Where each hangs (x and z, in metres) and its share of `intensity`, in the order of `TOKYO_LIGHTS` in
    * `palette.ts`, which gives each its colour and its role. The front left one leads: no luminous sign lights
    * that front. The front right one stays low, since the tube sign beside it lights that wall and the wall has
-   * to dim when the tube fails; the two deeper ones stay low under the sign lights of their stretch.
+   * to dim when the tube fails. The warm one of the mid left runs at half: the wall beside it passes the bloom
+   * threshold again, the amber glare of that stretch. The far one stays low under the sign lights of its stretch.
    */
   sites: [
     {x: -7.8, z: 0, gain: 1},
-    {x: 7.8, z: -4, gain: 0.18},
-    {x: -7.8, z: -27, gain: 0.15},
+    {x: 7.8, z: -4, gain: 0.24},
+    {x: -7.8, z: -27, gain: 0.5},
     {x: 7.8, z: -48, gain: 0.15},
   ],
   /** Height of the four, in metres. */
@@ -77,6 +78,16 @@ export const TOKYO_STREET_FILL = {
   /** What a fill light at gain 1 hands to rain, asphalt and mist, against a sign light at full power. */
   spill: 0.15,
 } as const;
+
+/**
+ * Share of its baked body colour that a neon material keeps under the street lights. A lit tube gives light and
+ * returns next to none: at its full body colour the frame of a sign took the point light of its own group, little
+ * over a metre off, as a white wall would, and its street-side edge burned out to white over the panel.
+ */
+export const TOKYO_NEON_BODY = 0.08;
+
+/** The body colour of a neon material (linear RGB) as the street lights find it. */
+export const tokyoNeonBody = (body: Rgb): Rgb => [body[0] * TOKYO_NEON_BODY, body[1] * TOKYO_NEON_BODY, body[2] * TOKYO_NEON_BODY];
 
 /** Lights the scene makes and the shaders compile: the sign lights and the fill lights. */
 export const TOKYO_STREET_LIGHT_TOTAL = 12;
