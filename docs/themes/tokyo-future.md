@@ -100,10 +100,12 @@ npm run render:mp4 -- TokyoFutureLoop --props presets/tokyo-after-rain.json
   preset are the colours baked into the asset (`TOKYO_BASE` in `src/backgrounds/tokyo/palette.ts`), which draw the
   scene exactly as built. Another triple moves each role by its hue, saturation and lightness relative to that base
   and recolours only light: the three emissive neon materials of the model, the tubes, pictograms and tiles of the
-  neon, wayfinding and tile signs, the water tint on every sign, the four street lights, the distance haze, the low
+  neon, wayfinding and tile signs, the water tint on every sign, the street lights of the signs, the distance haze, the low
   fog sheets, the steam, the light caught by the rain and the shadow and highlight offsets of the grade. Painted
   enamel and lightbox faces, lantern paper and lantern light, prints, `glass_*` window glass, moonlight, concrete
   and metal keep their colours (the far towers' amber neon window panels follow the warm light). A light colour added to the scene takes a role from `palette.ts`, never a new hex literal.
+- Street light comes from the signs (`src/backgrounds/tokyo/lights.ts`, `pickTokyoStreetLights`): the luminous signs in front of z -50 (neon, lightbox and tile faces; painted and wayfinding boards give none) group by side of the street and by 15 m of depth into eight point lights, each weighted by face area, brightness and finish, coloured by the palette roles of its signs (the shares cubed, so the strongest role of a group keeps its colour where a plain mean turns brown) and hung by their wall: 2 m off its signs towards the road, never from behind the facade line, no higher than 4.8 m, in front of the faces. Sky and moon sit 15% under their old level (`TOKYO_AMBIENT`) so that colour shows on the walls. The same list tints the dry asphalt, the low fog sheets and the falling rain, and a soft haze sprite in normal blending sits around each luminous sign in front of z -30, with the face masked out of it so the panel keeps its black. All of them follow the level of their signs: a wall dims while its tube sign fails. The number of lights is fixed; only the intensity changes. Neon faces draw at 3.2 times their texture (`TOKYO_SIGN_BRIGHTNESS`), so the three tube colours pass the bloom threshold.
+- Steam draws with the body of its steam role (`steamBody` in `palette.ts`: 80% of the saturation gone, 35% of the way to white), and the three manholes in the middle of the road peak at 0.35 of the shop vents.
 - The composition uses ANGLE, linear HDR postprocessing and a restrained bloom before output tone mapping. The film treatment runs after tone mapping; its grain is seeded spatially and varies on a closed cycle, with no frame history.
 
 ## Provenance

@@ -4,7 +4,8 @@ import {
   TOKYO_CROWN, TOKYO_LOOP_SECONDS, TOKYO_RING, TOKYO_STREAK,
 } from './motion';
 import {tokyoPuddleMask, tokyoSurfaceNoise} from './effects';
-import {tokyoVec3, type TokyoPalette} from './palette';
+import {tokyoShaderLights, tokyoStreetLightColor, tokyoStreetLightGlsl, type TokyoStreetLight} from './lights';
+import type {TokyoPalette} from './palette';
 
 const RAIN_BASE = 'vec3(0.16, 0.22, 0.28)';
 /** A GLSL float literal: always with a decimal point, without binary rounding tails. */
@@ -13,14 +14,14 @@ const f = (value: number) => {
   return Number.isInteger(rounded) ? rounded.toFixed(1) : String(rounded);
 };
 
-/** Rain is seen mostly where the street lighting catches it. No luminous white overlay. */
-export const tokyoRainLight = ([cool, hot, warm]: TokyoPalette['rainTints']) => /* glsl */ `
+/**
+ * Rain is seen mostly where the street lighting catches it. No luminous white overlay. The lights are
+ * the street lights of the signs (`lights.ts`), each with the rain tints of its palette roles.
+ */
+export const tokyoRainLight = (tints: TokyoPalette['rainTints'], lights: readonly TokyoStreetLight[] = []) => /* glsl */ `${
+  tokyoStreetLightGlsl('tokyoStreetRain', tokyoShaderLights(lights, lights.map((light) => tokyoStreetLightColor(light, tints))), 'rain')}
     vec3 rainLight(vec3 p) {
-      float cyan = exp(-distance(p, vec3(-7.8, 4.8, 0.0)) * 0.12);
-      float coral = exp(-distance(p, vec3(7.8, 4.8, -4.0)) * 0.12);
-      float amber = exp(-distance(p, vec3(-7.8, 4.8, -27.0)) * 0.15);
-      return ${RAIN_BASE} + cyan * ${tokyoVec3(cool)}
-        + coral * ${tokyoVec3(hot)} + amber * ${tokyoVec3(warm)};
+      return ${RAIN_BASE} + tokyoStreetRain(p);
     }
     // Only what the street lights add: a gain on it leaves rain away from the signs as dark as it was.
     vec3 rainGlow(vec3 p) {
@@ -32,8 +33,8 @@ export const tokyoRainLight = ([cool, hot, warm]: TokyoPalette['rainTints']) => 
  * The three rain shaders. Their numbers come from TOKYO_STREAK, TOKYO_RING and TOKYO_CROWN in motion.ts,
  * where tokyoStreakFootprint, tokyoRingCoverage, tokyoRingGain and tokyoCrownWetness repeat the arithmetic.
  */
-export const tokyoRainShaders = (tints: TokyoPalette['rainTints']) => {
-  const light = tokyoRainLight(tints);
+export const tokyoRainShaders = (tints: TokyoPalette['rainTints'], lights: readonly TokyoStreetLight[] = []) => {
+  const light = tokyoRainLight(tints, lights);
   const ringLine = (radius: string) =>
     `(1.0 - smoothstep(${f((TOKYO_RING.strokePx - 1) / 2)}, ${f((TOKYO_RING.strokePx + 1) / 2)}, abs(r - ${radius}) / slope))`;
   return {
@@ -185,6 +186,7 @@ export const tokyoRainShaders = (tints: TokyoPalette['rainTints']) => {
 /** Soft, metre-sized streaks: distant rain gets thinner instead of staying one pixel wide. */
 export const createTokyoRainField = (
   scene: THREE.Scene, seed: number, height: number, tints: TokyoPalette['rainTints'], loopSeconds = TOKYO_LOOP_SECONDS,
+  street: {lights: readonly TokyoStreetLight[]; levels: {value: number[]}} = {lights: [], levels: {value: []}},
 ) => {
   const drops = createTokyoRain(seed, loopSeconds);
   // The alpha a longer exposure costs is a property of the drop, not of the frame.
@@ -209,7 +211,7 @@ export const createTokyoRainField = (
   };
   const dynamic = (array: Float32Array, itemSize: number) =>
     new THREE.InstancedBufferAttribute(array, itemSize).setUsage(THREE.DynamicDrawUsage);
-  const shaders = tokyoRainShaders(tints);
+  const shaders = tokyoRainShaders(tints, street.lights);
   const add = (name: string, geometry: THREE.InstancedBufferGeometry, material: THREE.ShaderMaterial) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
@@ -223,7 +225,7 @@ export const createTokyoRainField = (
   geometry.setAttribute('dropAlpha', dynamic(alphas, 1));
   geometry.setAttribute('dropWidth', new THREE.InstancedBufferAttribute(new Float32Array(drops.map((drop) => drop.width)), 1));
   const material = new THREE.ShaderMaterial({
-    uniforms: {amount: {value: 0.55}, viewportHeight: {value: height}, fogDensity: {value: 0.011}},
+    uniforms: {amount: {value: 0.55}, viewportHeight: {value: height}, fogDensity: {value: 0.011}, uTokyoStreetLevel: street.levels},
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: shaders.streakVertex, fragmentShader: shaders.streakFragment,
   });
@@ -235,7 +237,7 @@ export const createTokyoRainField = (
   impactGeometry.setAttribute('impactAlpha', dynamic(impactAlphas, 1));
   impactGeometry.setAttribute('impactAge', dynamic(ages, 1));
   const impactMaterial = new THREE.ShaderMaterial({
-    uniforms: {amount: {value: 0.55}, fogDensity: {value: 0.011}},
+    uniforms: {amount: {value: 0.55}, fogDensity: {value: 0.011}, uTokyoStreetLevel: street.levels},
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: shaders.ringVertex, fragmentShader: shaders.ringFragment,
   });
@@ -246,7 +248,7 @@ export const createTokyoRainField = (
   crownGeometry.setAttribute('crownSize', dynamic(crownSizes, 2));
   crownGeometry.setAttribute('crownAlpha', dynamic(crownAlphas, 1));
   const crownMaterial = new THREE.ShaderMaterial({
-    uniforms: {amount: {value: 0.55}, fogDensity: {value: 0.011}},
+    uniforms: {amount: {value: 0.55}, fogDensity: {value: 0.011}, uTokyoStreetLevel: street.levels},
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: shaders.crownVertex, fragmentShader: shaders.crownFragment,
   });

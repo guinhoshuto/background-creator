@@ -12,7 +12,7 @@ import {
   TOKYO_CABLE_VERTEX, TOKYO_CABLES, TOKYO_LOOP_SECONDS, TOKYO_STEAM, tokyoSignFrameIndex,
 } from './motion';
 import {createTokyoRainField} from './rain';
-import {createTokyoFilmPass, createTokyoFog, wetRoadShader} from './effects';
+import {createTokyoFilmPass, createTokyoFog, createWetRoadShader} from './effects';
 import {tokyoReflectionTargetSize} from './road';
 import {addTokyoStreetDebris} from './details';
 import {createTokyoSignFace, tokyoSignFinish} from './signs';
@@ -21,6 +21,10 @@ import {addTokyoPropSurfaces} from './prop-art';
 import {addTokyoPaperLanterns} from './lanterns';
 import {applyTokyoWeathering} from './weathering';
 import {getTokyoPalette, getTokyoSignColor, retintTokyoMaterial} from './palette';
+import {
+  getTokyoStreetLightLevel, linearRole, pickTokyoSignHalos, pickTokyoStreetLights, TOKYO_AMBIENT, TOKYO_SIGN_HALO, TOKYO_STREET_LIGHT,
+  tokyoLightSign, tokyoShaderLights, tokyoSignHaloOpacity, tokyoSignHaloTexels, tokyoStreetLightColor,
+} from './lights';
 
 const signSchema = z.object({
   position: z.tuple([z.number(), z.number(), z.number()]),
@@ -77,10 +81,18 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
   // Asset loading happens before GPU allocation, so a missing build cannot leak a renderer.
   const [gltf, signResponse, detailResponse] = await Promise.all([new GLTFLoader().loadAsync(modelUrl), fetch(signsUrl), fetch(detailsUrl)]);
   if (!signResponse.ok) throw new Error(`Sign anchors returned HTTP ${signResponse.status}.`);
-  const signs = z.array(signSchema).parse(await signResponse.json())
+  const anchors = z.array(signSchema).parse(await signResponse.json());
+  const signs = anchors
     .map((sign) => ({...sign, color: getTokyoSignColor(palette, sign.color)}));
   if (!detailResponse.ok) throw new Error(`Street details returned HTTP ${detailResponse.status}.`);
   const details = z.array(propSurfaceSchema).parse(await detailResponse.json());
+  // The luminous signs are the street's coloured light: one list feeds walls, rain, asphalt, mist and haze.
+  const lightSigns = anchors.map((anchor) => tokyoLightSign(anchor, tokyoSignFinish(anchor.text)));
+  const streetLights = pickTokyoStreetLights(lightSigns);
+  const streetLevels = {value: streetLights.map(() => 1)};
+  const roleColors = [linearRole(palette.colors[0]), linearRole(palette.colors[1]), linearRole(palette.colors[2])] as const;
+  const streetColors = streetLights.map((light) => tokyoStreetLightColor(light, roleColors));
+  const streetSpill = {lights: tokyoShaderLights(streetLights, streetColors), levels: streetLevels};
   await document.fonts.ready;
   const renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: false, preserveDrawingBuffer: true});
   renderer.setPixelRatio(1); renderer.setSize(width, height, false);
@@ -97,9 +109,9 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
   addTokyoStreetDebris(scene, seed);
   addTokyoPropSurfaces(scene, details);
   const lanterns = addTokyoPaperLanterns(scene, loopSeconds);
-  const fog = createTokyoFog(scene, palette);
-  scene.add(new THREE.HemisphereLight('#8DAAC8', '#25303B', 1.8));
-  const moonlight = new THREE.DirectionalLight('#85AACA', 2.4);
+  const fog = createTokyoFog(scene, palette, streetSpill);
+  scene.add(new THREE.HemisphereLight('#8DAAC8', '#25303B', TOKYO_AMBIENT.sky));
+  const moonlight = new THREE.DirectionalLight('#85AACA', TOKYO_AMBIENT.moon);
   moonlight.position.set(-30, 65, 25); scene.add(moonlight);
   const fill = new THREE.DirectionalLight('#5C919D', 0.8);
   fill.position.set(20, 16, -75); scene.add(fill);
@@ -182,28 +194,45 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
     if (sign.position[2] > -30) signRain.push(createTokyoSignRain(panel, sign, seed + i * 71));
     return {material, brightness: face.brightness};
   });
-  ([[-7.8, 0], [7.8, -4], [-7.8, -27], [7.8, -48]] as const).forEach(([x, z], i) => {
-    const light = new THREE.PointLight(palette.lights[i], 145, 26, 2);
-    light.position.set(x, 4.8, z); scene.add(light);
+  // One point light per group of luminous signs. The count never changes: a failing sign dims its light.
+  const pointLights = streetLights.map((street, i) => {
+    const color = new THREE.Color().setRGB(streetColors[i]![0], streetColors[i]![1], streetColors[i]![2], THREE.LinearSRGBColorSpace);
+    const light = new THREE.PointLight(color, street.intensity, TOKYO_STREET_LIGHT.range, TOKYO_STREET_LIGHT.decay);
+    light.position.fromArray(street.position); scene.add(light);
+    return light;
   });
 
   const mirror = tokyoReflectionTargetSize(width, height);
   const road = new Reflector(new THREE.PlaneGeometry(90, 310), {
     textureWidth: mirror.width, textureHeight: mirror.height, clipBias: 0.003, multisample: 4,
-    shader: wetRoadShader,
+    shader: createWetRoadShader(streetSpill.lights),
   });
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0.012, -100);
   scene.add(road);
   const roadMaterial = road.material as THREE.ShaderMaterial;
+  // The Reflector clones its uniforms: hand it the array the scene writes.
+  roadMaterial.uniforms.uTokyoStreetLevel = streetLevels;
 
-  const rain = createTokyoRainField(scene, seed, height, palette.rainTints, loopSeconds);
+  const rain = createTokyoRainField(scene, seed, height, palette.rainTints, loopSeconds, {lights: streetLights, levels: streetLevels});
 
   const steamMap = vaporTexture();
   const steam = createTokyoSteam(seed).map((puff) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: steamMap, color: new THREE.Color(palette.steam[puff.tint]).multiplyScalar(TOKYO_STEAM.gain), transparent: true, depthWrite: false,
+      map: steamMap, color: new THREE.Color(palette.steamBody[puff.tint]).multiplyScalar(TOKYO_STEAM.gain), transparent: true, depthWrite: false,
     }));
     scene.add(sprite); return {puff, sprite};
+  });
+  // Haze around the luminous signs near the camera: the same soft sprite, in the sign colour, in normal blending.
+  // A mask cuts the face out of it: the haze shows past the frame and the panel keeps its black.
+  const halos = pickTokyoSignHalos(lightSigns).map((halo) => {
+    const mask = new THREE.DataTexture(tokyoSignHaloTexels(halo), TOKYO_SIGN_HALO.mask, TOKYO_SIGN_HALO.mask);
+    mask.magFilter = THREE.LinearFilter; mask.minFilter = THREE.LinearFilter; mask.needsUpdate = true;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: steamMap, color: new THREE.Color(signs[halo.index]!.color).multiplyScalar(TOKYO_SIGN_HALO.gain), transparent: true, depthWrite: false,
+      alphaMap: mask,
+    }));
+    sprite.position.fromArray(halo.position); sprite.scale.set(halo.width, halo.height, 1);
+    scene.add(sprite); return {halo, sprite};
   });
 
   const target = new THREE.WebGLRenderTarget(width, height, {type: THREE.HalfFloatType, samples: 4});
@@ -235,6 +264,14 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
         const level = getTokyoSignLevel(life, motion.phase, props.signFlicker);
         signLevels.value[i] = level;
         panels[i]!.material.color.setScalar(panels[i]!.brightness * level);
+      });
+      streetLights.forEach((street, i) => {
+        const level = getTokyoStreetLightLevel(street, signLevels.value);
+        streetLevels.value[i] = level;
+        pointLights[i]!.intensity = street.intensity * level;
+      });
+      halos.forEach(({halo, sprite}) => {
+        sprite.material.opacity = tokyoSignHaloOpacity(props.atmosphere, signLevels.value[halo.index]!);
       });
       lanterns.draw(motion.phase, props.wind);
       cableSway.value.forEach((uniform, bundle) => {

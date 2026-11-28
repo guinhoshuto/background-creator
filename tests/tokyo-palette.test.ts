@@ -4,7 +4,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import {
   TOKYO_BASE, getTokyoPalette, getTokyoSignColor, retint, retintLinear, retintOffset, retintTokyoMaterial,
-  tokyoVec3, type Rgb, type TokyoPalette,
+  TOKYO_STEAM_BODY, tokyoSteamBody, tokyoVec3, type Rgb, type TokyoPalette,
 } from '../src/backgrounds/tokyo/palette';
 import {createTokyoFilmPass, createTokyoFog, tokyoFilmGrade, tokyoFogTint} from '../src/backgrounds/tokyo/effects';
 import {createTokyoRainField, tokyoRainLight} from '../src/backgrounds/tokyo/rain';
@@ -21,6 +21,8 @@ const TODAY = {
   fogCool: [0.13, 0.29, 0.34],
   fogWarm: [0.38, 0.24, 0.21],
   steam: ['#53A4AF', '#C39A88'],
+  // Derived, not a literal of the old scene: each steam role with 80% of its HSL saturation gone and 35% of the way to white.
+  steamBody: ['#a7b2b3', '#c9c3c1'],
   rainTints: [[0.08, 0.38, 0.48], [0.44, 0.17, 0.10], [0.32, 0.23, 0.12]],
   gradeShadow: [-0.009, 0.008, 0.019],
   gradeHighlight: [0.026, 0.008, -0.014],
@@ -94,8 +96,8 @@ test('Tokyo retint works in sRGB for linear sites and around grey for grade offs
 });
 
 test('each Tokyo color moves its own role and nothing else', () => {
-  const cool = ['fog', 'fogCool', 'gradeShadow', 'emissives.emit_cyan', 'lights.0', 'lights.3', 'rainTints.0', 'signs.#46d9eb', 'steam.0'].sort();
-  const hot = ['emissives.emit_coral', 'fogWarm', 'lights.1', 'rainTints.1', 'signs.#ff6956', 'steam.1'].sort();
+  const cool = ['fog', 'fogCool', 'gradeShadow', 'emissives.emit_cyan', 'lights.0', 'lights.3', 'rainTints.0', 'signs.#46d9eb', 'steam.0', 'steamBody.0'].sort();
+  const hot = ['emissives.emit_coral', 'fogWarm', 'lights.1', 'rainTints.1', 'signs.#ff6956', 'steam.1', 'steamBody.1'].sort();
   const warm = ['emissives.emit_amber', 'gradeHighlight', 'lights.2', 'rainTints.2', 'signs.#ffc274'].sort();
   assert.deepEqual(changedLeaves(getTokyoPalette(['#EB46D9', '#FF6956', '#FFC274'])), cool);
   assert.deepEqual(changedLeaves(getTokyoPalette(['#46D9EB', '#56FF69', '#FFC274'])), hot);
@@ -152,12 +154,14 @@ test('Tokyo shaders are assembled from the palette, in the order the scene draws
   const grade = tokyoFilmGrade(base);
   assert.ok(grade.includes('graded += vec3(-0.009, 0.008, 0.019) * (1.0 - smoothstep(0.05, 0.65, luma));'));
   assert.ok(grade.includes('graded += vec3(0.026, 0.008, -0.014) * smoothstep(0.35, 0.9, luma);'));
-  const light = tokyoRainLight(base.rainTints);
-  assert.ok(light.includes('float cyan = exp(-distance(p, vec3(-7.8, 4.8, 0.0)) * 0.12);'));
-  assert.ok(light.includes('float coral = exp(-distance(p, vec3(7.8, 4.8, -4.0)) * 0.12);'));
-  assert.ok(light.includes('float amber = exp(-distance(p, vec3(-7.8, 4.8, -27.0)) * 0.15);'));
-  assert.ok(light.includes('return vec3(0.16, 0.22, 0.28) + cyan * vec3(0.08, 0.38, 0.48)'));
-  assert.ok(light.includes('+ coral * vec3(0.44, 0.17, 0.1) + amber * vec3(0.32, 0.23, 0.12);'));
+  // A street light hands the rain the tints of its roles, by share, times its power: here half hot and half warm, at half power.
+  const street = {position: [7, 6, 4], weight: 2, power: 0.5, intensity: 50, shares: [0, 0.5, 0.5], members: []} as const;
+  const light = tokyoRainLight(base.rainTints, [street]);
+  assert.ok(light.includes('uniform float uTokyoStreetLevel[1];'));
+  assert.ok(light.includes('d = distance(p, vec3(7.0, 6.0, 4.0)); sum += vec3(0.19, 0.1, 0.055) * (uTokyoStreetLevel[0] * (0.8 * exp(-d * 0.12)));'));
+  assert.ok(light.includes('return vec3(0.16, 0.22, 0.28) + tokyoStreetRain(p);'));
+  // Without street lights the rain keeps its base and the shader declares no level.
+  assert.ok(!tokyoRainLight(base.rainTints).includes('uTokyoStreetLevel'));
 
   // Marker colours prove that the shaders the scene compiles carry the palette it was given.
   const marked = {
@@ -181,7 +185,8 @@ test('Tokyo shaders are assembled from the palette, in the order the scene draws
   film.dispose();
 
   const rainScene = new THREE.Scene();
-  createTokyoRainField(rainScene, 2089, 1080, marked.rainTints);
+  const levels = {value: [1]};
+  createTokyoRainField(rainScene, 2089, 1080, marked.rainTints, 12, {lights: [{...street, power: 1, shares: [1, 0, 0]}], levels});
   const shaders: string[] = [];
   rainScene.traverse((child) => {
     if (child instanceof THREE.Mesh && child.material instanceof THREE.ShaderMaterial) shaders.push(child.material.vertexShader);
@@ -189,9 +194,34 @@ test('Tokyo shaders are assembled from the palette, in the order the scene draws
   const lit = shaders.filter((shader) => shader.includes('rainLight(vec3 p)'));
   assert.ok(lit.length >= 1);
   for (const shader of lit) {
-    assert.ok(shader.includes('cyan * vec3(0.5, 0.25, 0.75)'));
-    assert.ok(shader.includes('+ coral * vec3(0.125, 0.625, 0.375) + amber * vec3(0.875, 0.0625, 0.4375);'));
+    assert.ok(shader.includes('sum += vec3(0.5, 0.25, 0.75) * (uTokyoStreetLevel[0] * (0.8 * exp(-d * 0.12)));'));
   }
+});
+
+test('Tokyo steam body is its steam role near neutral and lighter', () => {
+  assert.deepEqual(TOKYO_STEAM_BODY, {desaturate: 0.8, lighten: 0.35});
+  // HSL by hand: saturation (max - min) / (1 - |max + min - 1|), lightness (max + min) / 2.
+  const channels = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255);
+  const saturation = (hex: string) => {
+    const [high, low] = [Math.max(...channels(hex)), Math.min(...channels(hex))];
+    return (high - low) / (1 - Math.abs(high + low - 1));
+  };
+  const lightness = (hex: string) => (Math.max(...channels(hex)) + Math.min(...channels(hex))) / 2;
+  const order = (hex: string) => channels(hex).map((value, index) => [value, index] as const).sort((a, b) => a[0] - b[0]).map(([, index]) => index);
+  for (const [role, body] of [['#53A4AF', '#a7b2b3'], ['#C39A88', '#c9c3c1']] as const) {
+    assert.equal(tokyoSteamBody(role), body);
+    assert.ok(saturation(body) <= 0.3 * saturation(role), `${body} keeps at most 30% of the saturation of ${role}`);
+    assert.ok(saturation(body) >= 0.1 * saturation(role), `${body} still leans to its side of the street`);
+    assert.ok(lightness(body) > lightness(role) + 0.1, `${body} is lighter than ${role}`);
+    assert.deepEqual(order(body), order(role), 'the hue stays on its side');
+  }
+  // Pure red and mid grey, by hand: s 1 -> 0.2 and l 0.5 -> 0.675; grey has no hue to keep.
+  assert.equal(tokyoSteamBody('#ff0000'), '#bd9c9c');
+  assert.equal(tokyoSteamBody('#808080'), '#acacac');
+  // The body follows its role when the palette moves.
+  const moved = getTokyoPalette(['#EB46D9', '#56FF69', '#74B1FF']);
+  assert.deepEqual(moved.steamBody, [tokyoSteamBody(moved.steam[0]), tokyoSteamBody(moved.steam[1])]);
+  assert.notDeepEqual(moved.steamBody, ['#a7b2b3', '#c9c3c1']);
 });
 
 test('Tokyo schema and preset carry the asset colors and refuse what the palette cannot take', () => {
@@ -213,7 +243,7 @@ test('Tokyo scene takes every light colour from the palette', () => {
     'const palette = getTokyoPalette(colors);',
     '.map((sign) => ({...sign, color: getTokyoSignColor(palette, sign.color)}));',
     'scene.fog = new THREE.FogExp2(palette.fog, 0.011);',
-    'createTokyoFog(scene, palette);',
+    'createTokyoFog(scene, palette, streetSpill);',
     'retintTokyoMaterial(palette, material.name, [material.emissive.r, material.emissive.g, material.emissive.b]);',
     'retintTokyoMaterial(palette, material.name, [material.color.r, material.color.g, material.color.b]);',
     'material.emissive.setRGB(emissive[0], emissive[1], emissive[2], THREE.LinearSRGBColorSpace);',
@@ -222,18 +252,21 @@ test('Tokyo scene takes every light colour from the palette', () => {
     'neonMaterials.add(material.name);',
     'for (const name of Object.keys(palette.emissives)) {',
     'if (!neonMaterials.has(name)) throw new Error(`The city model has no ${name} material. Run npm run build:tokyo.`);',
-    // Cool, hot, warm, cool: the first three positions are the ones the rain light names.
-    '([[-7.8, 0], [7.8, -4], [-7.8, -27], [7.8, -48]] as const).forEach(([x, z], i) => {',
-    'new THREE.PointLight(palette.lights[i], 145, 26, 2);',
-    'createTokyoRainField(scene, seed, height, palette.rainTints, loopSeconds);',
-    // Each steam source names its role: the manholes and the left vent are cool, the right vent warm.
-    'color: new THREE.Color(palette.steam[puff.tint]).multiplyScalar(TOKYO_STEAM.gain),',
+    // The street lights are the luminous signs: the role colours by share, and the rain tints of the same roles.
+    'const roleColors = [linearRole(palette.colors[0]), linearRole(palette.colors[1]), linearRole(palette.colors[2])] as const;',
+    'const streetColors = streetLights.map((light) => tokyoStreetLightColor(light, roleColors));',
+    'const streetSpill = {lights: tokyoShaderLights(streetLights, streetColors), levels: streetLevels};',
+    'createTokyoRainField(scene, seed, height, palette.rainTints, loopSeconds, {lights: streetLights, levels: streetLevels});',
+    // Each steam source names its role: the manholes and the left vent are cool, the right vent warm. A puff draws with the body of its role.
+    'color: new THREE.Color(palette.steamBody[puff.tint]).multiplyScalar(TOKYO_STEAM.gain),',
+    // A halo takes the colour its sign draws with.
+    'map: steamMap, color: new THREE.Color(signs[halo.index]!.color).multiplyScalar(TOKYO_SIGN_HALO.gain), transparent: true, depthWrite: false,',
     'createTokyoFilmPass(width, height, palette);',
   ]) assert.ok(scene.includes(line), line);
   // The literals the palette replaced are gone from the scene and its shaders.
   const sources = scene + read('effects.ts') + read('rain.ts');
   for (const retired of [
-    '#27B9DD', '#FF6451', '#EFAD62', '#28B5C2', '#233B49', '#53A4AF', '#C39A88',
+    '#27B9DD', '#FF6451', '#EFAD62', '#28B5C2', '#233B49', '#53A4AF', '#C39A88', 'palette.lights', 'palette.steam[', 'vec3(-7.8, 4.8',
     'vec3(0.13, 0.29, 0.34)', 'vec3(0.38, 0.24, 0.21)', 'vec3(0.08, 0.38, 0.48)', 'vec3(0.44, 0.17, 0.10)',
     'vec3(0.32, 0.23, 0.12)', 'vec3(-0.009, 0.008, 0.019)', 'vec3(0.026, 0.008, -0.014)',
   ]) assert.ok(!sources.toLowerCase().includes(retired.toLowerCase()), retired);

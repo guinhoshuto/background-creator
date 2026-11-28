@@ -262,7 +262,8 @@ test('Tokyo cable vertex chunk is built from the tested boxes', () => {
   ]) assert.ok(TOKYO_CABLE_VERTEX.includes(text), `the chunk lacks: ${text}`);
 });
 
-const SOURCES = [[2.8, 0.05, 0, 0], [2.8, 0.05, -21, 0], [2.8, 0.05, -58, 0], [-6.7, 0.65, -8, 0], [6.7, 0.65, -31, 1]] as const;
+// x, y, z, steam role and strength: the three manholes in the middle of the road stay discreet.
+const SOURCES = [[2.8, 0.05, 0, 0, 0.35], [2.8, 0.05, -21, 0, 0.35], [2.8, 0.05, -58, 0, 0.35], [-6.7, 0.65, -8, 0, 1], [6.7, 0.65, -31, 1, 1]] as const;
 
 test('Tokyo steam is seeded and leaves the manholes and the shop vents', () => {
   assert.deepEqual(createTokyoSteam(2089), createTokyoSteam(2089));
@@ -271,12 +272,14 @@ test('Tokyo steam is seeded and leaves the manholes and the shop vents', () => {
   const rises: number[] = [];
   const drifts: number[] = [];
   const peaks: number[] = [];
+  const manholePeaks: number[] = [];
+  const ventPeaks: number[] = [];
   const slotShares: number[] = [];
   for (const seed of SEEDS) {
     const puffs = createTokyoSteam(seed);
     assert.equal(puffs.length, 40);
     puffs.forEach((puff, index) => {
-      const [x, y, z, tint] = SOURCES[Math.floor(index / 8)]!;
+      const [x, y, z, tint, strength] = SOURCES[Math.floor(index / 8)]!;
       assert.ok(Math.abs(puff.x - x) <= 0.15 && Math.abs(puff.z - z) <= 0.15, 'a puff starts at its source');
       assert.equal(puff.y, y);
       assert.equal(puff.tint, tint);
@@ -288,15 +291,20 @@ test('Tokyo steam is seeded and leaves the manholes and the shop vents', () => {
       turns.add(puff.turns);
       rises.push(puff.rise);
       drifts.push(puff.drift);
-      peaks.push(puff.peak);
+      peaks.push(puff.peak / strength);
+      (y < 0.1 ? manholePeaks : ventPeaks).push(puff.peak);
     });
   }
   assert.deepEqual([...turns].sort(), [2, 3, 4]);
   assert.ok(Math.min(...rises) >= 3 && Math.min(...rises) < 3.1 && Math.max(...rises) > 4.4 && Math.max(...rises) <= 4.5, 'rise');
   assert.ok(Math.min(...drifts) >= -0.5 && Math.min(...drifts) < -0.45 && Math.max(...drifts) > 0.45 && Math.max(...drifts) <= 0.5, 'drift');
-  assert.ok(Math.min(...peaks) >= 0.75 && Math.min(...peaks) < 0.76 && Math.max(...peaks) > 0.94 && Math.max(...peaks) <= 0.95, 'peak');
+  assert.ok(Math.min(...peaks) >= 0.5 - 1e-9 && Math.min(...peaks) < 0.51 && Math.max(...peaks) > 0.69 && Math.max(...peaks) <= 0.7 + 1e-9, 'peak');
+  // The middle of the frame is where the streamer is: no manhole puff reaches half the peak of any shop vent puff.
+  assert.equal(manholePeaks.length, 3 * 8 * SEEDS.length);
+  assert.ok(Math.max(...manholePeaks) <= 0.5 * Math.min(...ventPeaks), 'manhole steam is discreet');
+  assert.ok(Math.max(...manholePeaks) > 0.2, 'manhole steam is still there');
   assert.ok(Math.min(...slotShares) < 0.05 && Math.max(...slotShares) > 0.95, 'puffs are scattered inside their eighth');
-  assert.equal(TOKYO_STEAM.gain, 1.6, 'steam brightness over its palette role');
+  assert.equal(TOKYO_STEAM.gain, 1.1, 'steam brightness over its body colour');
 });
 
 test('Tokyo steam rises, widens, fades and starts again from nothing', () => {
@@ -332,7 +340,7 @@ test('Tokyo steam rises, widens, fades and starts again from nothing', () => {
 test('Tokyo street motion is wired to the scene, the props and the loop length', () => {
   const scene = source('src/backgrounds/tokyo/scene.ts');
   for (const text of [
-    'createTokyoRainField(scene, seed, height, palette.rainTints, loopSeconds)',
+    'createTokyoRainField(scene, seed, height, palette.rainTints, loopSeconds, {lights: streetLights, levels: streetLevels})',
     'addTokyoPaperLanterns(scene, loopSeconds)',
     "signs.map((sign) => ({z: sign.position[2], finish: tokyoSignFinish(sign.text)})), seed, loopSeconds,",
     'getTokyoSignLevel(life, motion.phase, props.signFlicker)',
@@ -357,7 +365,7 @@ test('Tokyo street motion is wired to the scene, the props and the loop length',
     'sprite.position.set(state.x, state.y, state.z);',
     'sprite.scale.set(state.scale, state.scale, 1);',
     'createTokyoSteam(seed).map((puff) => {',
-    'color: new THREE.Color(palette.steam[puff.tint]).multiplyScalar(TOKYO_STEAM.gain),',
+    'color: new THREE.Color(palette.steamBody[puff.tint]).multiplyScalar(TOKYO_STEAM.gain),',
   ]) assert.ok(scene.includes(text), `scene.ts lacks: ${text}`);
   const lanterns = source('src/backgrounds/tokyo/lanterns.ts');
   assert.ok(lanterns.includes('getTokyoLanternSway(index, phase, wind, loopSeconds)'));

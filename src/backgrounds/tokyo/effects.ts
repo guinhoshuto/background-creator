@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {tokyoVec3, type TokyoPalette} from './palette';
+import {tokyoStreetLightGlsl, type TokyoShaderLight, type TokyoStreetSpill} from './lights';
 import {tokyoAsphaltGlsl, tokyoRoadFresnelGlsl, tokyoRoadReflectionGlsl, tokyoRoadRippleGlsl} from './road';
 
 // Integer hashing keeps procedural detail stable on ANGLE and software WebGL.
@@ -39,8 +40,9 @@ const noise = tokyoSurfaceNoise;
  * smeared down the screen by the roughness (`road.ts`): one coherent sine across the road read as a
  * zigzag, and three diagonal samples tripled every edge instead of blurring it.
  */
-export const wetRoadShader = {
+export const createWetRoadShader = (street: readonly TokyoShaderLight[] = []) => ({
   uniforms: {
+    uTokyoStreetLevel: {value: street.map(() => 1)},
     color: {value: new THREE.Color('#111A23')}, tDiffuse: {value: null},
     textureMatrix: {value: new THREE.Matrix4()}, phase: {value: 0}, weathering: {value: 0.85},
   },
@@ -62,7 +64,7 @@ export const wetRoadShader = {
     varying vec3 worldPosition;
     ${noise}
     ${tokyoPuddleMask}
-    ${tokyoAsphaltGlsl()}
+    ${tokyoAsphaltGlsl()}${tokyoStreetLightGlsl('tokyoStreetRoad', street, 'road')}
     void main() {
       vec2 p = worldPosition.xz;
       vec2 uv = reflectionUv.xy / reflectionUv.w;
@@ -76,13 +78,17 @@ export const wetRoadShader = {
       vec3 asphalt = vec3(0.018, 0.025, 0.031) * (0.6 + patches * 0.95);
       asphalt += grit * 0.012 * weathering;
       asphalt *= 1.0 - (fracture * 0.48 + track * 0.15) * weathering;
+      // The dry asphalt takes the colour of the signs above it; the mirror already carries their image.
+      asphalt += tokyoStreetRoad(worldPosition) * (0.6 + patches);
       float wetness = mix(0.44, 0.14 + pool * 0.53, weathering);${tokyoRoadFresnelGlsl()}
       gl_FragColor = vec4(mix(asphalt, reflection, wetness), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }
   `,
-};
+});
+/** The road with no street light: what the node tests read. */
+export const wetRoadShader = createWetRoadShader();
 
 /** Low mist runs from the cool neon side to the hot neon side across each sheet. */
 export const tokyoFogTint = ({fogCool, fogWarm}: Pick<TokyoPalette, 'fogCool' | 'fogWarm'>) =>
@@ -94,24 +100,29 @@ export const tokyoFilmGrade = ({gradeShadow, gradeHighlight}: Pick<TokyoPalette,
       graded += ${tokyoVec3(gradeHighlight)} * smoothstep(0.35, 0.9, luma);`;
 
 /** Depth-tested sheets of low mist: buildings occlude it and near facades remain crisp. */
-export const createTokyoFog = (scene: THREE.Scene, palette: Pick<TokyoPalette, 'fogCool' | 'fogWarm'>) => {
+export const createTokyoFog = (
+  scene: THREE.Scene, palette: Pick<TokyoPalette, 'fogCool' | 'fogWarm'>, street: TokyoStreetSpill = {lights: [], levels: {value: []}},
+) => {
   const tint = tokyoFogTint(palette);
   const geometry = new THREE.PlaneGeometry(1, 1);
   const sheets = [-18, -37, -64, -96].map((z, index) => {
     const material = new THREE.ShaderMaterial({
-      uniforms: {phase: {value: 0}, amount: {value: 1}, layer: {value: index}},
+      uniforms: {phase: {value: 0}, amount: {value: 1}, layer: {value: index}, uTokyoStreetLevel: street.levels},
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: /* glsl */ `
         varying vec2 fogUv;
+        varying vec3 fogWorld;
         void main() {
           fogUv = uv;
+          fogWorld = (modelMatrix * vec4(position, 1.0)).xyz;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
       `,
       fragmentShader: /* glsl */ `
         uniform float phase, amount, layer;
         varying vec2 fogUv;
-        ${noise}
+        varying vec3 fogWorld;
+        ${noise}${tokyoStreetLightGlsl('tokyoStreetFog', street.lights, 'fog')}
         void main() {
           vec2 drift = vec2(cos(phase + layer), sin(phase + layer)) * 0.38;
           vec2 p = fogUv * vec2(5.8, 2.8) + vec2(layer * 11.3, layer * 3.7);
@@ -120,6 +131,7 @@ export const createTokyoFog = (scene: THREE.Scene, palette: Pick<TokyoPalette, '
           float sides = smoothstep(0.0, 0.13, fogUv.x) * (1.0 - smoothstep(0.87, 1.0, fogUv.x));
           float alpha = smoothstep(0.18, 0.8, cloud) * vertical * sides * amount * 0.34;
           vec3 tint = ${tint};
+          tint += tokyoStreetFog(fogWorld);
           gl_FragColor = vec4(tint, alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

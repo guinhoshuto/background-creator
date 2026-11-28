@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {createSeededRandom} from '../../loop';
 import {ageTokyoSign} from './details';
+import {TOKYO_SIGN_BRIGHTNESS} from './lights';
 import type {TokyoSignFinish} from './motion';
 
 type SignFace = {text: string; color: string; vertical: boolean; width: number; height: number};
@@ -132,6 +133,6 @@ export const createTokyoSignFace = (sign: SignFace, index: number) => {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
-  const brightness = finish === 'neon' ? 1.6 : finish === 'lightbox' ? 0.85 : finish === 'paint' ? 0.85 : 1.05;
+  const brightness = TOKYO_SIGN_BRIGHTNESS[finish];
   return {texture, brightness};
 };

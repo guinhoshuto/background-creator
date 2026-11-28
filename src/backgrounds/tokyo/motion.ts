@@ -382,10 +382,13 @@ ${TOKYO_CABLES.bundles.map((box, bundle) => `  if (p.y > ${metres(box.y[0])} && 
 }`;
 
 export const TOKYO_STEAM = {
-  /** Where the street already vents: three manhole covers, then a shop vent on each side. `tint` picks the steam role. */
+  /**
+   * Where the street already vents: three manhole covers, then a shop vent on each side. `tint` picks the steam role.
+   * `strength` scales the peak: the manholes sit in the middle of the frame, where the streamer is, and stay discreet.
+   */
   sources: [
-    {x: 2.8, y: 0.05, z: 0, tint: 0}, {x: 2.8, y: 0.05, z: -21, tint: 0}, {x: 2.8, y: 0.05, z: -58, tint: 0},
-    {x: -6.7, y: 0.65, z: -8, tint: 0}, {x: 6.7, y: 0.65, z: -31, tint: 1},
+    {x: 2.8, y: 0.05, z: 0, tint: 0, strength: 0.35}, {x: 2.8, y: 0.05, z: -21, tint: 0, strength: 0.35}, {x: 2.8, y: 0.05, z: -58, tint: 0, strength: 0.35},
+    {x: -6.7, y: 0.65, z: -8, tint: 0, strength: 1}, {x: 6.7, y: 0.65, z: -31, tint: 1, strength: 1},
   ],
   /** Puffs per source, each starting in its own share of the rise so a source never puffs all at once. */
   puffs: 8,
@@ -398,9 +401,9 @@ export const TOKYO_STEAM = {
   /** Sprite size in metres, from the source to the top. */
   scaleFrom: 1, scaleTo: 3.4,
   /** Opacity: peak * smoothstep(progress / attack) * (1 - progress) ** fade, times `atmosphere` in the scene. */
-  attack: 0.3, fade: 2, peak: 0.75, peakSpread: 0.2,
-  /** Brightness of a puff over its palette role: the role alone sits at the luma of the wet road behind it. */
-  gain: 1.6,
+  attack: 0.3, fade: 2, peak: 0.5, peakSpread: 0.2,
+  /** Brightness of a puff over its body colour (the palette's `steamBody`), which is already lifted towards white. */
+  gain: 1.1,
 } as const;
 
 export type TokyoSteamPuff = {
@@ -420,7 +423,7 @@ export const createTokyoSteam = (seed: number): TokyoSteamPuff[] => {
     rise: TOKYO_STEAM.rise + random() * TOKYO_STEAM.riseSpread,
     drift: (random() - 0.5) * 2 * TOKYO_STEAM.drift,
     swayPhase: random() * TAU,
-    peak: TOKYO_STEAM.peak + random() * TOKYO_STEAM.peakSpread,
+    peak: (TOKYO_STEAM.peak + random() * TOKYO_STEAM.peakSpread) * source.strength,
   })));
 };
 

@@ -39,7 +39,13 @@ export const TOKYO_FOG_WARM = {site: [0.38, 0.24, 0.21], role: 1} as const;
 export const TOKYO_STEAM_COOL = {site: '#53A4AF', role: 0} as const;
 export const TOKYO_STEAM_WARM = {site: '#C39A88', role: 1} as const;
 
-/** Light caught by falling rain near the first three street lights (linear RGB). */
+/**
+ * The body of a steam puff, from its role: most of the saturation gone and lifted towards white, so a
+ * puff reads as vapour lit by its side of the street, never as coloured smoke.
+ */
+export const TOKYO_STEAM_BODY = {desaturate: 0.8, lighten: 0.35} as const;
+
+/** Light caught by falling rain, by the role of the signs that light it (linear RGB). */
 export const TOKYO_RAIN_COOL = {site: [0.08, 0.38, 0.48], role: 0} as const;
 export const TOKYO_RAIN_HOT = {site: [0.44, 0.17, 0.1], role: 1} as const;
 export const TOKYO_RAIN_WARM = {site: [0.32, 0.23, 0.12], role: 2} as const;
@@ -87,6 +93,12 @@ const hslToRgb = ([hue, saturation, lightness]: Rgb): Rgb => {
     return lightness - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1));
   };
   return [channel(0), channel(8), channel(4)];
+};
+
+/** A steam role as the body of a puff: same hue, `desaturate` of the saturation gone, `lighten` of the way to white. */
+export const tokyoSteamBody = (role: string): string => {
+  const [hue, saturation, lightness] = rgbToHsl(hexToRgb(role));
+  return rgbToHex(hslToRgb([hue, saturation * (1 - TOKYO_STEAM_BODY.desaturate), lightness + (1 - lightness) * TOKYO_STEAM_BODY.lighten]));
 };
 
 type Shift = {hue: number; saturation: number; lightness: number};
@@ -150,6 +162,8 @@ export type TokyoPalette = {
   fogCool: Rgb;
   fogWarm: Rgb;
   steam: readonly [string, string];
+  /** What a steam puff draws with: each steam role, near neutral and lighter. */
+  steamBody: readonly [string, string];
   rainTints: readonly [Rgb, Rgb, Rgb];
   gradeShadow: Rgb;
   gradeHighlight: Rgb;
@@ -175,6 +189,7 @@ export const getTokyoPalette = (colors: readonly string[]): TokyoPalette => {
     fogCool: linear(TOKYO_FOG_COOL),
     fogWarm: linear(TOKYO_FOG_WARM),
     steam: [hex(TOKYO_STEAM_COOL), hex(TOKYO_STEAM_WARM)],
+    steamBody: [tokyoSteamBody(hex(TOKYO_STEAM_COOL)), tokyoSteamBody(hex(TOKYO_STEAM_WARM))],
     rainTints: [linear(TOKYO_RAIN_COOL), linear(TOKYO_RAIN_HOT), linear(TOKYO_RAIN_WARM)],
     gradeShadow: offset(TOKYO_GRADE_SHADOW),
     gradeHighlight: offset(TOKYO_GRADE_HIGHLIGHT),
