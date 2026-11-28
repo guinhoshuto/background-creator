@@ -22,8 +22,9 @@ import {addTokyoPaperLanterns} from './lanterns';
 import {applyTokyoWeathering} from './weathering';
 import {getTokyoPalette, getTokyoSignColor, retintTokyoMaterial} from './palette';
 import {
-  getTokyoStreetLightLevel, linearRole, pickTokyoSignHalos, TOKYO_AMBIENT, TOKYO_NEON_BODY, TOKYO_SIGN_HALO, TOKYO_STREET_LIGHT,
-  tokyoLightSign, tokyoShaderLights, tokyoSignHaloOpacity, tokyoSignHaloTexels, tokyoStreetLightColors, tokyoStreetLights,
+  getTokyoStreetLightLevel, linearRole, pickTokyoSignHalos, TOKYO_AMBIENT, TOKYO_LAMP_HALO, TOKYO_NEON_BODY, TOKYO_SIGN_HALO, TOKYO_STREET_LIGHT,
+  tokyoLampHaloOpacity, tokyoLampHalos, tokyoLampHaloTexels, tokyoLightSign, tokyoShaderLights, tokyoSignHaloOpacity, tokyoSignHaloTexels,
+  tokyoStreetLightColors, tokyoStreetLights,
 } from './lights';
 import {createTokyoDirections} from './directions/index';
 
@@ -229,16 +230,29 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
     scene.add(sprite); return {puff, sprite};
   });
   // Haze around the luminous signs near the camera: the same soft sprite, in the sign colour, in normal blending.
-  // A mask cuts the face out of it: the haze shows past the frame and the panel keeps its black.
+  // A mask cuts the face out of it: the haze shows past the frame and the panel keeps its black. The haze of a tube
+  // sign sits towards the road and is dense enough to wash the wall beside the sign in its colour.
   const halos = pickTokyoSignHalos(lightSigns).map((halo) => {
     const mask = new THREE.DataTexture(tokyoSignHaloTexels(halo), TOKYO_SIGN_HALO.mask, TOKYO_SIGN_HALO.mask);
     mask.magFilter = THREE.LinearFilter; mask.minFilter = THREE.LinearFilter; mask.needsUpdate = true;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: steamMap, color: new THREE.Color(signs[halo.index]!.color).multiplyScalar(TOKYO_SIGN_HALO.gain), transparent: true, depthWrite: false,
+      map: steamMap, color: new THREE.Color(signs[halo.index]!.color).multiplyScalar(halo.gain), transparent: true, depthWrite: false,
       alphaMap: mask,
     }));
     sprite.position.fromArray(halo.position); sprite.scale.set(halo.width, halo.height, 1);
     scene.add(sprite); return {halo, sprite};
+  });
+  // Glare of the street luminaires: a soft disc by each, in the colour of its fill light, in normal blending. It veils
+  // the picture as the bloom it replaces did, so it takes no depth test and no wall cuts an edge into it; the faces of
+  // the signs in its disc are cut out of its texture instead, and those signs stay legible.
+  const lampHalos = tokyoLampHalos(lightSigns).map((halo) => {
+    const lampMap = new THREE.DataTexture(tokyoLampHaloTexels(halo), TOKYO_LAMP_HALO.mask, TOKYO_LAMP_HALO.mask);
+    lampMap.magFilter = THREE.LinearFilter; lampMap.minFilter = THREE.LinearFilter; lampMap.needsUpdate = true;
+    const glare = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: lampMap, color: new THREE.Color().setRGB(...fillColors[halo.fill]!, THREE.LinearSRGBColorSpace).multiplyScalar(halo.gain), transparent: true, depthWrite: false, depthTest: false,
+    }));
+    glare.position.fromArray(halo.position); glare.scale.set(halo.size, halo.size, 1);
+    scene.add(glare); return {halo, glare};
   });
 
   const target = new THREE.WebGLRenderTarget(width, height, {type: THREE.HalfFloatType, samples: 4});
@@ -280,8 +294,9 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
         pointLights[i]!.intensity = street.intensity * level;
       });
       halos.forEach(({halo, sprite}) => {
-        sprite.material.opacity = tokyoSignHaloOpacity(props.atmosphere, signLevels.value[halo.index]!);
+        sprite.material.opacity = tokyoSignHaloOpacity(halo, props.atmosphere, signLevels.value[halo.index]!);
       });
+      lampHalos.forEach(({halo, glare}) => {glare.material.opacity = tokyoLampHaloOpacity(halo, props.atmosphere);});
       lanterns.draw(motion.phase, props.wind);
       cableSway.value.forEach((uniform, bundle) => {
         const sway = getTokyoCableSway(bundle, motion.phase, props.wind);

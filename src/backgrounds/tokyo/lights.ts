@@ -108,18 +108,68 @@ export const TOKYO_LIGHT_SPILL = {
   rainGain: 0.8, rainFalloff: 0.12,
 } as const;
 
-/** Haze around a luminous sign near the camera: a soft sprite in the sign colour, in normal blending. */
+/** The finishes that give off light, and so have a haze. */
+export type TokyoHaloFinish = 'neon' | 'lightbox' | 'tiles';
+
+/**
+ * Haze around a luminous sign near the camera: a soft sprite in the sign colour, in normal blending, by finish.
+ * The haze of a tube sign is the wash of its colour on the wall beside it: it reaches further, is denser and
+ * moves off the face towards the road, which is where the camera sees that wall. That wash used to be the bloom
+ * of the sign frame burning out; the haze follows the sign level and never lifts the frame. A lightbox and a
+ * tile sign keep a thin haze around the face.
+ */
 export const TOKYO_SIGN_HALO = {
   /** Only signs in front of this z get one. */
   nearZ: -30,
   /** The sprite passes the face by this share of its short side, on every side. */
-  reach: 0.9,
+  reach: {neon: 1.4, lightbox: 0.9, tiles: 0.9},
+  /**
+   * Share of that margin by which the sprite moves off the sign towards the road axis: the dense centre of the
+   * sprite lands on the wall beside the sign instead of under the masked face.
+   */
+  aside: {neon: 0.8, lightbox: 0, tiles: 0},
   /** Metres in front of the face. */
   offset: 0.3,
   /** Sprite opacity at atmosphere 1 and sign level 1, and the gain on the sign colour. */
-  opacity: 0.2, gain: 1.5,
-  /** The haze leaves the face alone: it comes back over `cut` metres outside it, on a mask of `mask` texels a side. */
-  cut: 0.12, mask: 64,
+  opacity: {neon: 0.42, lightbox: 0.2, tiles: 0.2},
+  gain: {neon: 2, lightbox: 1.5, tiles: 1.5},
+  /**
+   * The haze leaves the face alone: it comes back over `cut` metres outside it, wider on a tube sign, whose
+   * luminous frame it must not lift. The mask has `mask` texels a side.
+   */
+  cut: {neon: 0.3, lightbox: 0.12, tiles: 0.12},
+  mask: 64,
+} as const;
+
+/**
+ * Glare of the two street luminaires the frame shows: a soft disc of lit air by the warm fill light of the mid
+ * left and by the hot one of the front right, each in the colour of its fill light, in normal blending. The old
+ * glare was the bloom of a sign frame burning out beside the light; this one has a source of its own and no
+ * burnt core: at its densest it adds `opacity` x `gain` of the light colour, under the bloom threshold. It is
+ * light on the picture, not a board in front of it: it is thin, and a sign in its disc keeps its face clear.
+ */
+export const TOKYO_LAMP_HALO = {
+  /**
+   * Per glare: its fill light (the index in `TOKYO_STREET_FILL.sites`, which gives the place and the palette
+   * light), where it sits from that light in metres (x, y, z), its diameter in metres, its opacity at
+   * atmosphere 1 and the gain on the light colour.
+   */
+  lamps: [
+    {fill: 2, offset: [-1.05, -0.25, 0], size: 4.3, opacity: 0.7, gain: 0.95},
+    {fill: 1, offset: [1.5, 0.2, 1.2], size: 2.4, opacity: 0.3, gain: 2},
+  ],
+  /** Falloff of the disc: 1 - r² to this power, with r from 0 at the centre to 1 at the rim. */
+  soft: 1.5,
+  /** Texels a side of its texture. */
+  mask: 64,
+  /**
+   * A glare takes no depth test, so it spares the signs itself: the face of each sign within `near` metres of
+   * its depth that its disc reaches, as the camera sees it from its resting place (`eye`, the centre of the sway
+   * in `motion.ts`). None of the glare shows over such a face and all of it from `cut` metres outside it.
+   */
+  eye: [1.3, 5, 19],
+  near: 5,
+  cut: 0.12,
 } as const;
 
 export type TokyoLightSign = {
@@ -309,43 +359,130 @@ export const tokyoShaderLights = (lights: readonly TokyoStreetLight[], colors: r
     color: [colors[index]![0] * light.power, colors[index]![1] * light.power, colors[index]![2] * light.power],
   }));
 
-/** A haze sprite: its box, and the `margin` by which it passes the face on every side. */
-export type TokyoSignHalo = {index: number; position: Vec3; width: number; height: number; margin: number};
+/**
+ * A haze sprite: its box, the `margin` by which it passes the face on every side, and where the centre of the
+ * face sits on it (`face`, metres from the sprite centre along x). By the finish of its sign: its opacity at
+ * atmosphere 1 and level 1, the gain on the sign colour and the width of the mask edge in metres.
+ */
+export type TokyoSignHalo = {
+  index: number; position: Vec3; width: number; height: number; margin: number; face: number;
+  opacity: number; gain: number; cut: number;
+};
 
-/** The haze sprites: one per luminous sign near the camera, wider than the face by `reach` short sides. */
+/**
+ * The haze sprites: one per luminous sign near the camera, wider than the face by `reach` short sides and
+ * `aside` of that margin off the sign towards the road axis.
+ */
 export const pickTokyoSignHalos = (signs: readonly TokyoLightSign[]): TokyoSignHalo[] => signs.flatMap((sign, index) => {
   if (TOKYO_SIGN_GLOW[sign.finish] <= 0 || sign.position[2] <= TOKYO_SIGN_HALO.nearZ) return [];
-  const margin = Math.min(sign.width, sign.height) * TOKYO_SIGN_HALO.reach;
+  const finish = sign.finish as TokyoHaloFinish;
+  const margin = Math.min(sign.width, sign.height) * TOKYO_SIGN_HALO.reach[finish];
+  const wall = Math.sign(sign.position[0]) || 1;
+  const face = wall * margin * TOKYO_SIGN_HALO.aside[finish];
   return [{
     index,
-    position: [sign.position[0], sign.position[1], sign.position[2] + TOKYO_SIGN_HALO.offset],
-    width: sign.width + 2 * margin, height: sign.height + 2 * margin, margin,
+    position: [sign.position[0] - face, sign.position[1], sign.position[2] + TOKYO_SIGN_HALO.offset],
+    width: sign.width + 2 * margin, height: sign.height + 2 * margin, margin, face,
+    opacity: TOKYO_SIGN_HALO.opacity[finish], gain: TOKYO_SIGN_HALO.gain[finish], cut: TOKYO_SIGN_HALO.cut[finish],
   }];
 });
 
 /** Opacity of a halo: it follows the air and the level of its sign. */
-export const tokyoSignHaloOpacity = (atmosphere: number, level: number) => TOKYO_SIGN_HALO.opacity * atmosphere * level;
+export const tokyoSignHaloOpacity = (halo: Pick<TokyoSignHalo, 'opacity'>, atmosphere: number, level: number) =>
+  halo.opacity * atmosphere * level;
+
+type TokyoSignHaloBox = Pick<TokyoSignHalo, 'width' | 'height' | 'margin' | 'face' | 'cut'>;
 
 /**
- * How much of the haze shows at a point of its sprite, in metres from the sign centre: none over the face,
+ * How much of the haze shows at a point of its sprite, in metres from the sprite centre: none over the face,
  * so the panel keeps its black, and all of it from `cut` metres outside the face.
  */
-export const tokyoSignHaloMask = (halo: Pick<TokyoSignHalo, 'width' | 'height' | 'margin'>, x: number, y: number) => {
+export const tokyoSignHaloMask = (halo: TokyoSignHaloBox, x: number, y: number) => {
   const outside = Math.hypot(
-    Math.max(0, Math.abs(x) - (halo.width / 2 - halo.margin)), Math.max(0, Math.abs(y) - (halo.height / 2 - halo.margin)),
+    Math.max(0, Math.abs(x - halo.face) - (halo.width / 2 - halo.margin)), Math.max(0, Math.abs(y) - (halo.height / 2 - halo.margin)),
   );
-  const t = Math.min(1, outside / TOKYO_SIGN_HALO.cut);
+  const t = Math.min(1, outside / halo.cut);
   return t * t * (3 - 2 * t);
 };
 
 /** The mask as the RGBA texels of a `mask` by `mask` texture: row by row from the bottom left, each read at its centre. */
-export const tokyoSignHaloTexels = (halo: Pick<TokyoSignHalo, 'width' | 'height' | 'margin'>) => {
+export const tokyoSignHaloTexels = (halo: TokyoSignHaloBox) => {
   const size = TOKYO_SIGN_HALO.mask;
   const texels = new Uint8Array(size * size * 4);
   for (let row = 0; row < size; row++) {
     for (let column = 0; column < size; column++) {
       const value = Math.round(255 * tokyoSignHaloMask(halo, ((column + 0.5) / size - 0.5) * halo.width, ((row + 0.5) / size - 0.5) * halo.height));
       texels.set([value, value, value, 255], (row * size + column) * 4);
+    }
+  }
+  return texels;
+};
+
+/** A sign face on the plane of a glare disc: its centre in metres from the disc centre, and its size there. */
+export type TokyoLampHaloFace = {x: number; y: number; width: number; height: number};
+
+/**
+ * A glare disc of a street luminaire: its fill light, its centre, its diameter in metres, its opacity at
+ * atmosphere 1, its gain and the sign faces it spares.
+ */
+export type TokyoLampHalo = {fill: number; position: Vec3; size: number; opacity: number; gain: number; spared: TokyoLampHaloFace[]};
+
+/**
+ * The sign faces a glare disc spares: each sign within `near` metres of the depth of the disc, projected from the
+ * eye onto the plane of the disc (the z of its centre), and kept when the disc reaches it.
+ */
+export const tokyoLampHaloFaces = (
+  position: Vec3, size: number, signs: readonly Pick<TokyoLightSign, 'position' | 'width' | 'height'>[],
+): TokyoLampHaloFace[] => signs.flatMap((sign) => {
+  if (Math.abs(sign.position[2] - position[2]) > TOKYO_LAMP_HALO.near) return [];
+  const [eyeX, eyeY, eyeZ] = TOKYO_LAMP_HALO.eye;
+  const t = (position[2] - eyeZ) / (sign.position[2] - eyeZ);
+  const face = {
+    x: eyeX + (sign.position[0] - eyeX) * t - position[0], y: eyeY + (sign.position[1] - eyeY) * t - position[1],
+    width: sign.width * t, height: sign.height * t,
+  };
+  const reach = Math.hypot(Math.max(0, Math.abs(face.x) - face.width / 2), Math.max(0, Math.abs(face.y) - face.height / 2));
+  return reach < size / 2 ? [face] : [];
+});
+
+/** The glare discs: each by its fill light, at the height of the fill lights, moved by its own offset, with the sign faces it spares. */
+export const tokyoLampHalos = (signs: readonly Pick<TokyoLightSign, 'position' | 'width' | 'height'>[]): TokyoLampHalo[] => TOKYO_LAMP_HALO.lamps.map((lamp) => {
+  const site = TOKYO_STREET_FILL.sites[lamp.fill];
+  const position: Vec3 = [site.x + lamp.offset[0], TOKYO_STREET_FILL.height + lamp.offset[1], site.z + lamp.offset[2]];
+  return {
+    fill: lamp.fill, position,
+    size: lamp.size, opacity: lamp.opacity, gain: lamp.gain, spared: tokyoLampHaloFaces(position, lamp.size, signs),
+  };
+});
+
+/** Opacity of a glare disc: it follows the air. A street luminaire is steady. */
+export const tokyoLampHaloOpacity = (halo: Pick<TokyoLampHalo, 'opacity'>, atmosphere: number) => halo.opacity * atmosphere;
+
+/** How much of the glare shows at `r` of its radius: whole at the centre, none from the rim on, with no step between. */
+export const tokyoLampHaloProfile = (r: number) => Math.max(0, 1 - r * r) ** TOKYO_LAMP_HALO.soft;
+
+/**
+ * How much of a glare shows at a point of its disc, in metres from the disc centre, past the faces it spares:
+ * none over a face, all of it from `cut` metres outside every face.
+ */
+export const tokyoLampHaloMask = (halo: Pick<TokyoLampHalo, 'spared'>, x: number, y: number) => halo.spared.reduce((shown, face) => {
+  const outside = Math.hypot(Math.max(0, Math.abs(x - face.x) - face.width / 2), Math.max(0, Math.abs(y - face.y) - face.height / 2));
+  const t = Math.min(1, outside / TOKYO_LAMP_HALO.cut);
+  return shown * t * t * (3 - 2 * t);
+}, 1);
+
+/**
+ * A disc as the RGBA texels of a `mask` by `mask` texture: white, with the profile times the mask of its spared
+ * faces as alpha, row by row from the bottom left, each texel read at its centre.
+ */
+export const tokyoLampHaloTexels = (halo: Pick<TokyoLampHalo, 'size' | 'spared'>) => {
+  const size = TOKYO_LAMP_HALO.mask;
+  const texels = new Uint8Array(size * size * 4);
+  for (let row = 0; row < size; row++) {
+    for (let column = 0; column < size; column++) {
+      const x = ((column + 0.5) / size - 0.5) * halo.size, y = ((row + 0.5) / size - 0.5) * halo.size;
+      const r = Math.hypot(x, y) / (halo.size / 2);
+      texels.set([255, 255, 255, Math.round(255 * tokyoLampHaloProfile(r) * tokyoLampHaloMask(halo, x, y))], (row * size + column) * 4);
     }
   }
   return texels;

@@ -264,7 +264,7 @@ test('Tokyo scene takes every light colour from the palette', () => {
     // Each steam source names its role: the manholes and the left vent are cool, the right vent warm. A puff draws with the body of its role.
     'color: new THREE.Color(palette.steamBody[puff.tint]).multiplyScalar(TOKYO_STEAM.gain),',
     // A halo takes the colour its sign draws with.
-    'map: steamMap, color: new THREE.Color(signs[halo.index]!.color).multiplyScalar(TOKYO_SIGN_HALO.gain), transparent: true, depthWrite: false,',
+    'map: steamMap, color: new THREE.Color(signs[halo.index]!.color).multiplyScalar(halo.gain), transparent: true, depthWrite: false,',
     'createTokyoFilmPass(width, height, palette);',
   ]) assert.ok(scene.includes(line), line);
   // The literals the palette replaced are gone from the scene and its shaders.

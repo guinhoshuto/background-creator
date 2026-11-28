@@ -7,10 +7,12 @@ import {
   getTokyoStreetLightLevel, linearRole, pickTokyoSignHalos, pickTokyoStreetLights, TOKYO_AMBIENT, TOKYO_LIGHT_SPILL, TOKYO_SIGN_BRIGHTNESS,
   TOKYO_STREET_FILL, TOKYO_STREET_LIGHT_TOTAL, tokyoFillLights, tokyoStreetLightColors, tokyoStreetLights,
   TOKYO_SIGN_GLOW, TOKYO_SIGN_HALO, TOKYO_STREET_LIGHT, tokyoFogSpill, tokyoLightSign, tokyoRainSpill, tokyoRoadSpill, tokyoShaderLights,
+  TOKYO_LAMP_HALO, tokyoLampHaloFaces, tokyoLampHaloMask, tokyoLampHaloOpacity, tokyoLampHaloProfile, tokyoLampHalos, tokyoLampHaloTexels,
   tokyoSignHaloMask, tokyoSignHaloOpacity, tokyoSignHaloTexels, tokyoSignLightWeight, tokyoStreetIrradiance, tokyoStreetLightColor, tokyoStreetLightGlsl,
   TOKYO_NEON_BODY,
   type TokyoLightSign,
 } from '../src/backgrounds/tokyo/lights';
+import {TOKYO_LIGHTS} from '../src/backgrounds/tokyo/palette';
 import {createTokyoSignLife, getTokyoSignLevel, type TokyoSignFinish} from '../src/backgrounds/tokyo/motion';
 import {createTokyoFog, createWetRoadShader, wetRoadShader} from '../src/backgrounds/tokyo/effects';
 import {createTokyoRainField} from '../src/backgrounds/tokyo/rain';
@@ -263,7 +265,7 @@ test('Tokyo street light follows the level of its signs, so a wall dims with the
     'shader: createWetRoadShader(streetSpill.lights),',
     'roadMaterial.uniforms.uTokyoStreetLevel = streetLevels;',
     'createTokyoFog(scene, palette, streetSpill);',
-    'sprite.material.opacity = tokyoSignHaloOpacity(props.atmosphere, signLevels.value[halo.index]!);',
+    'sprite.material.opacity = tokyoSignHaloOpacity(halo, props.atmosphere, signLevels.value[halo.index]!);',
     'sprite.position.fromArray(halo.position); sprite.scale.set(halo.width, halo.height, 1);',
   ]) assert.ok(scene.includes(text), `scene.ts lacks: ${text}`);
   // The sign levels are written before the lights read them, and a light is never switched off.
@@ -359,65 +361,219 @@ test('Tokyo street light spills on asphalt, mist and rain by the same numbers th
   assert.ok(streak.includes('d = distance(p, vec3(-7.13, 4.8, -8.9)); sum += vec3(0.278392, 0.107561, 0.063271) * (uTokyoStreetLevel[2] * (0.8 * exp(-d * 0.12)));'));
 });
 
-test('Tokyo sign haze sits around the luminous signs near the camera', () => {
-  assert.deepEqual(TOKYO_SIGN_HALO, {nearZ: -30, reach: 0.9, offset: 0.3, opacity: 0.2, gain: 1.5, cut: 0.12, mask: 64});
+test('Tokyo sign haze sits around the luminous signs near the camera, by finish', () => {
+  assert.deepEqual(TOKYO_SIGN_HALO, {
+    nearZ: -30, reach: {neon: 1.4, lightbox: 0.9, tiles: 0.9}, aside: {neon: 0.8, lightbox: 0, tiles: 0}, offset: 0.3,
+    opacity: {neon: 0.42, lightbox: 0.2, tiles: 0.2}, gain: {neon: 2, lightbox: 1.5, tiles: 1.5},
+    cut: {neon: 0.3, lightbox: 0.12, tiles: 0.12}, mask: 64,
+  });
   const halos = pickTokyoSignHalos(SIGNS);
   // Neon, lightbox and tile signs in front of z -30; painted and wayfinding boards have none.
   assert.deepEqual(halos.map(({index}) => index), [2, 4, 8, 9, 23, 25, 28, 29, 32, 33]);
-  // The failing blade (1.1 x 3.25): 0.3 m in front of the face, 0.9 of its width out on every side.
+  // The nearest tube blade (1.1 x 3.25, on the right): the haze passes the face by 1.4 of its width (1.54 m) and sits
+  // 0.8 of that (1.232 m) towards the road, 0.3 m in front of the face. Denser and stronger than a lightbox haze.
   const blade = halos.find(({index}) => index === 23)!;
-  near(blade.position[0], 9.08); near(blade.position[1], 6.5); near(blade.position[2], 4.95);
-  near(blade.width, 1.1 + 2 * 0.99);
-  near(blade.height, 3.25 + 2 * 0.99);
-  near(blade.margin, 0.99);
-  // The haze leaves the face alone (0.55 x 1.625 m from the centre) and is whole 0.12 m outside it, on every side.
-  assert.equal(tokyoSignHaloMask(blade, 0, 0), 0);
-  assert.equal(tokyoSignHaloMask(blade, 0.54, 0), 0);
-  assert.equal(tokyoSignHaloMask(blade, 0, 1.6), 0);
-  assert.equal(tokyoSignHaloMask(blade, -0.5, -1.6), 0);
-  near(tokyoSignHaloMask(blade, 0.61, 0), 0.5);
-  near(tokyoSignHaloMask(blade, -0.61, 0), 0.5);
-  near(tokyoSignHaloMask(blade, 0, 1.685), 0.5);
-  near(tokyoSignHaloMask(blade, 0, -1.685), 0.5);
-  near(tokyoSignHaloMask(blade, 0.58, 0), 0.15625);
-  near(tokyoSignHaloMask(blade, 0.586, 1.673), 0.5);
-  assert.equal(tokyoSignHaloMask(blade, 0.7, 0), 1);
-  assert.equal(tokyoSignHaloMask(blade, 1.5, 2.6), 1);
-  // The same mask as texels, row by row from the bottom left: 64 x 64 of a 3.08 x 5.23 m sprite, grey with full alpha.
+  near(blade.position[0], 7.848); near(blade.position[1], 6.5); near(blade.position[2], 4.95);
+  near(blade.width, 4.18); near(blade.height, 6.33); near(blade.margin, 1.54); near(blade.face, 1.232);
+  assert.equal(blade.opacity, 0.42); assert.equal(blade.gain, 2); assert.equal(blade.cut, 0.3);
+  // The face (0.55 x 1.625 m around its centre, which sits 1.232 m right of the sprite centre) stays clear; the haze is
+  // whole 0.3 m outside it, and whole at the centre of the sprite: there it paints the wall beside the sign.
+  assert.equal(tokyoSignHaloMask(blade, 1.232, 0), 0);
+  assert.equal(tokyoSignHaloMask(blade, 0.7, 0), 0);
+  assert.equal(tokyoSignHaloMask(blade, 1.77, 0), 0);
+  assert.equal(tokyoSignHaloMask(blade, 1.232, 1.6), 0);
+  assert.equal(tokyoSignHaloMask(blade, 0.75, -1.6), 0);
+  assert.equal(tokyoSignHaloMask(blade, 0, 0), 1);
+  assert.equal(tokyoSignHaloMask(blade, 0.38, 0), 1);
+  assert.equal(tokyoSignHaloMask(blade, -1.5, 2.6), 1);
+  near(tokyoSignHaloMask(blade, 0.532, 0), 0.5);
+  near(tokyoSignHaloMask(blade, 1.932, 0), 0.5);
+  near(tokyoSignHaloMask(blade, 1.232, 1.775), 0.5);
+  near(tokyoSignHaloMask(blade, 1.232, -1.775), 0.5);
+  near(tokyoSignHaloMask(blade, 0.607, 0), 0.15625);
+  near(tokyoSignHaloMask(blade, 1.872, 1.745), 0.5);
+  // The same mask as texels, row by row from the bottom left: 64 x 64 of a 4.18 x 6.33 m sprite, grey with full alpha.
+  // Along the middle row the face edge (0.682 m) falls between the centres of columns 41 and 42.
   const texels = tokyoSignHaloTexels(blade);
   assert.equal(texels.length, 64 * 64 * 4);
   const texel = (row: number, column: number) => [...texels.slice((row * 64 + column) * 4, (row * 64 + column) * 4 + 4)];
-  assert.deepEqual(texel(32, 32), [0, 0, 0, 255]);
-  assert.deepEqual(texel(32, 43), [1, 1, 1, 255]);
-  assert.deepEqual(texel(32, 44), [101, 101, 101, 255]);
-  assert.deepEqual(texel(32, 45), [236, 236, 236, 255]);
-  assert.deepEqual(texel(32, 46), [255, 255, 255, 255]);
-  assert.deepEqual(texel(32, 19), texel(32, 44));
-  assert.deepEqual(texel(50, 32), [0, 0, 0, 255]);
-  assert.deepEqual(texel(46, 32), [0, 0, 0, 255]);
-  assert.deepEqual(texel(52, 32), [97, 97, 97, 255]);
-  assert.deepEqual(texel(53, 32), [255, 255, 255, 255]);
+  assert.deepEqual(texel(32, 50), [0, 0, 0, 255]);
+  assert.deepEqual(texel(32, 42), [0, 0, 0, 255]);
+  assert.deepEqual(texel(32, 41), [28, 28, 28, 255]);
+  assert.deepEqual(texel(32, 40), [98, 98, 98, 255]);
+  assert.deepEqual(texel(32, 39), [180, 180, 180, 255]);
+  assert.deepEqual(texel(32, 38), [241, 241, 241, 255]);
+  assert.deepEqual(texel(32, 37), [255, 255, 255, 255]);
+  assert.deepEqual(texel(32, 32), [255, 255, 255, 255]);
+  assert.deepEqual(texel(32, 63), [250, 250, 250, 255]);
+  assert.deepEqual(texel(48, 50), [0, 0, 0, 255]);
+  assert.deepEqual(texel(53, 50), [255, 255, 255, 255]);
   assert.deepEqual(texel(0, 0), [255, 255, 255, 255]);
-  // A wide fascia (8.248 x 0.85) measures by its short side too.
+  // A tube sign on the left moves its haze the other way, towards the road again.
+  const [left] = pickTokyoSignHalos([{finish: 'neon', role: 1, position: [-9, 6, 0], width: 1, height: 3}]);
+  near(left!.margin, 1.4); near(left!.face, -1.12); near(left!.position[0], -7.88);
+  assert.equal(tokyoSignHaloMask(left!, -1.12, 0), 0);
+  assert.equal(tokyoSignHaloMask(left!, 0, 0), 1);
+  // A wide lightbox fascia (8.248 x 0.85) measures by its short side, stays centred on its face and keeps the thin haze.
   const fascia = halos.find(({index}) => index === 28)!;
   near(fascia.width, 8.248 + 2 * 0.765);
   near(fascia.height, 0.85 + 2 * 0.765);
-  // The owner's references: the haze reaches between half and one sign width past the face.
+  near(fascia.position[0], 15.02); near(fascia.face, 0);
+  assert.equal(fascia.opacity, 0.2); assert.equal(fascia.gain, 1.5); assert.equal(fascia.cut, 0.12);
+  near(tokyoSignHaloMask(fascia, 4.124 + 0.06, 0), 0.5);
+  assert.equal(tokyoSignHaloMask(fascia, 0, 0), 0);
+  const tiles = halos.find(({index}) => index === 8)!;
+  near(tiles.margin, 0.765); near(tiles.position[0], -9.19); near(tiles.face, 0);
+  assert.equal(tiles.opacity, 0.2); assert.equal(tiles.gain, 1.5); assert.equal(tiles.cut, 0.12);
+  // The margin is the same on every side; a tube sign reaches 1.4 short sides, the others 0.9.
   for (const halo of halos) {
     const sign = SIGNS[halo.index]!;
-    const reach = (halo.width - sign.width) / 2 / Math.min(sign.width, sign.height);
-    assert.ok(reach >= 0.5 && reach <= 1, `halo ${halo.index} reaches ${reach} sign widths`);
+    near((halo.width - sign.width) / 2 / Math.min(sign.width, sign.height), sign.finish === 'neon' ? 1.4 : 0.9);
     near((halo.height - sign.height) / 2, (halo.width - sign.width) / 2);
+    // The face never leaves its sprite.
+    assert.ok(Math.abs(halo.face) + sign.width / 2 <= halo.width / 2 + 1e-9);
   }
   const lightbox = (z: number): TokyoLightSign => ({finish: 'lightbox', role: 0, position: [9, 6, z], width: 2, height: 2});
   assert.equal(pickTokyoSignHalos([lightbox(-29.9)]).length, 1);
   assert.equal(pickTokyoSignHalos([lightbox(-30)]).length, 0);
-  // It follows the air and the level of its sign, and is gone with either.
-  near(tokyoSignHaloOpacity(1, 1), 0.2);
-  near(tokyoSignHaloOpacity(0.95, 1), 0.19);
-  near(tokyoSignHaloOpacity(1, 0.2), 0.04);
-  assert.equal(tokyoSignHaloOpacity(0, 1), 0);
-  assert.equal(tokyoSignHaloOpacity(1, 0), 0);
+  // It follows the air and the level of its sign, and is gone with either: the wash on the wall fails with the tube.
+  near(tokyoSignHaloOpacity(blade, 1, 1), 0.42);
+  near(tokyoSignHaloOpacity(blade, 0.95, 1), 0.399);
+  near(tokyoSignHaloOpacity(blade, 1, 0.2), 0.084);
+  near(tokyoSignHaloOpacity(fascia, 1, 1), 0.2);
+  near(tokyoSignHaloOpacity(fascia, 0.95, 0.2), 0.038);
+  assert.equal(tokyoSignHaloOpacity(blade, 0, 1), 0);
+  assert.equal(tokyoSignHaloOpacity(blade, 1, 0), 0);
+  // Normal blending under the bloom threshold (linear luma 1): at its densest a haze adds opacity x gain of its sign colour.
+  const luma = (hex: string) => {const [r, g, b] = linearRole(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b;};
+  for (const role of ['#46D9EB', '#FF6956', '#FFC274']) {
+    assert.ok(0.42 * 2 * luma(role) < 1, `a tube haze of ${role} passes the bloom threshold`);
+    assert.ok(0.2 * 1.5 * luma(role) < 1);
+  }
+});
+
+test('Tokyo street luminaires get a soft glare of their own, in the colour of their fill light', () => {
+  assert.deepEqual(TOKYO_LAMP_HALO, {
+    lamps: [
+      {fill: 2, offset: [-1.05, -0.25, 0], size: 4.3, opacity: 0.7, gain: 0.95},
+      {fill: 1, offset: [1.5, 0.2, 1.2], size: 2.4, opacity: 0.3, gain: 2},
+    ],
+    soft: 1.5, mask: 64, eye: [1.3, 5, 19], near: 5, cut: 0.12,
+  });
+  // Signs of the model around the two glares: the painted board and the tile blade under the amber one, the painted
+  // board by the red one, a blade 11.8 m behind the amber disc and a fascia at its depth that the disc does not reach.
+  const face = (position: [number, number, number], width: number, height: number) => ({position, width, height});
+  const board = face([-9.3, 4.5, -27.652], 1.44, 0.54);
+  const tiles = face([-9.19, 7.44, -22.652], 0.85, 4.7);
+  const coffee = face([9.3, 4.5, -0.352], 1.44, 0.54);
+  const subway = face([-9.08, 6.5, -38.802], 1.1, 3.25);
+  const hotel = face([-13.116, 3.35, -22.932], 5.048, 0.85);
+  const [amber, red] = tokyoLampHalos([subway, board, hotel, coffee, tiles]);
+  assert.equal(tokyoLampHalos([]).length, 2);
+  assert.deepEqual(tokyoLampHalos([]).map(({spared}) => spared), [[], []]);
+  // The mid-left one: by the third fill light (-7.8, 4.8, -27), 1.05 m towards the wall and 0.25 m lower.
+  assert.equal(amber!.fill, 2);
+  near(amber!.position[0], -8.85); near(amber!.position[1], 4.55); near(amber!.position[2], -27);
+  assert.equal(amber!.size, 4.3); assert.equal(amber!.opacity, 0.7); assert.equal(amber!.gain, 0.95);
+  // The front-right one: by the second fill light (7.8, 4.8, -4), 1.5 m towards the wall, 0.2 m higher, 1.2 m nearer.
+  assert.equal(red!.fill, 1);
+  near(red!.position[0], 9.3); near(red!.position[1], 5); near(red!.position[2], -2.8);
+  assert.equal(red!.size, 2.4); assert.equal(red!.opacity, 0.3); assert.equal(red!.gain, 2);
+  // Their colours are palette roles: the warm light of the mid left and the hot one of the right.
+  assert.deepEqual(TOKYO_LIGHTS[2], {site: '#EFAD62', role: 2});
+  assert.deepEqual(TOKYO_LIGHTS[1], {site: '#FF6451', role: 1});
+  // A glare follows the air and nothing else: a street luminaire is steady.
+  near(tokyoLampHaloOpacity(amber!, 1), 0.7);
+  near(tokyoLampHaloOpacity(amber!, 0.95), 0.665);
+  near(tokyoLampHaloOpacity(red!, 0.5), 0.15);
+  assert.equal(tokyoLampHaloOpacity(amber!, 0), 0);
+  // The disc: whole at the centre, 0.75^1.5 at half the radius, gone at the rim and past it, always falling.
+  assert.equal(tokyoLampHaloProfile(0), 1);
+  near(tokyoLampHaloProfile(0.5), 0.649519052838329);
+  near(tokyoLampHaloProfile(0.8), 0.216);
+  assert.equal(tokyoLampHaloProfile(1), 0);
+  assert.equal(tokyoLampHaloProfile(1.3), 0);
+  for (let r = 0.05; r <= 1; r += 0.05) assert.ok(tokyoLampHaloProfile(r) < tokyoLampHaloProfile(r - 0.05), `the glare rises at ${r}`);
+  // Soft at the rim: the last tenth of the radius holds under a tenth of the glare.
+  assert.ok(tokyoLampHaloProfile(0.9) < 0.1);
+  // As texels, with no sign to spare: white, with the profile as alpha, read at the texel centres of a 64 x 64 texture.
+  const texels = tokyoLampHaloTexels({size: 4.3, spared: []});
+  assert.deepEqual(tokyoLampHaloTexels({size: 2.4, spared: []}), texels);
+  assert.equal(texels.length, 64 * 64 * 4);
+  const texel = (row: number, column: number) => [...texels.slice((row * 64 + column) * 4, (row * 64 + column) * 4 + 4)];
+  assert.deepEqual(texel(32, 32), [255, 255, 255, 255]);
+  assert.deepEqual(texel(32, 48), [255, 255, 255, 160]);
+  assert.deepEqual(texel(16, 32), [255, 255, 255, 171]);
+  assert.deepEqual(texel(32, 63), [255, 255, 255, 1]);
+  assert.deepEqual(texel(32, 15), texel(32, 48));
+  assert.deepEqual(texel(47, 31), texel(16, 32));
+  assert.deepEqual(texel(0, 0), [255, 255, 255, 0]);
+  assert.deepEqual(texel(63, 63), [255, 255, 255, 0]);
+  // A glare spares the signs in its disc. From the resting camera (1.3, 5, 19), on the plane of the disc: the board
+  // 0.652 m behind the amber disc shrinks by 46 / 46.652, the tile blade 4.348 m in front of it grows by 46 / 41.652
+  // and the board 2.448 m in front of the red disc by 21.8 / 19.352. The blade far behind and the fascia out of reach stay out.
+  assert.equal(amber!.spared.length, 2); assert.equal(red!.spared.length, 1);
+  const [onBoard, onTiles] = amber!.spared; const [onCoffee] = red!.spared;
+  near(onBoard!.x, -0.301856, 1e-6); near(onBoard!.y, -0.043012, 1e-6); near(onBoard!.width, 1.419875, 1e-6); near(onBoard!.height, 0.532453, 1e-6);
+  near(onTiles!.x, -1.435038, 1e-6); near(onTiles!.y, 3.144709, 1e-6); near(onTiles!.width, 0.938730, 1e-6); near(onTiles!.height, 5.190627, 1e-6);
+  near(onCoffee!.x, 1.011988, 1e-6); near(onCoffee!.y, -0.563249, 1e-6); near(onCoffee!.width, 1.622158, 1e-6); near(onCoffee!.height, 0.608309, 1e-6);
+  assert.deepEqual(tokyoLampHaloFaces([-8.85, 4.55, -27], 4.3, [subway, hotel, coffee]), []);
+  // A face the disc only just misses: a 1 m square whose near edge sits 2.2 m from the centre of a 4.3 m disc, at its depth.
+  assert.deepEqual(tokyoLampHaloFaces([0, 5, -27], 4.3, [face([2.7, 5, -27], 1, 1)]), []);
+  assert.deepEqual(tokyoLampHaloFaces([0, 5, -27], 4.3, [face([2.6, 5, -27], 1, 1)]), [{x: 2.6, y: 0, width: 1, height: 1}]);
+  assert.deepEqual(tokyoLampHaloFaces([0, 5, -27], 4.3, [face([0, 2.3, -27], 1, 1)]), []);
+  // Depth: 5 m in front of the disc and 5 m behind it still count; 5.1 m does not.
+  assert.equal(tokyoLampHaloFaces([0, 5, -27], 4.3, [face([0, 5, -22], 1, 1), face([0, 5, -32], 1, 1), face([0, 5, -21.9], 1, 1), face([0, 5, -32.1], 1, 1)]).length, 2);
+  // The mask: none of the glare over a face, half of it 0.06 m outside (the middle of the 0.12 m edge), all of it past that.
+  assert.equal(tokyoLampHaloMask(amber!, -0.3, 0), 0);
+  assert.equal(tokyoLampHaloMask(amber!, 1, 1), 1);
+  assert.equal(tokyoLampHaloMask(amber!, 1, -1), 1);
+  near(tokyoLampHaloMask(amber!, 0.468081, 0), 0.5, 1e-4);
+  near(tokyoLampHaloMask(amber!, 0.438081, 0), 0.15625, 1e-4);
+  near(tokyoLampHaloMask(amber!, -0.3, 0.283214), 0.5, 1e-4);
+  near(tokyoLampHaloMask(amber!, -0.3, -0.369239), 0.5, 1e-4);
+  assert.equal(tokyoLampHaloMask(amber!, -1.435, 1), 0);
+  near(tokyoLampHaloMask(amber!, -1.435, 0.489395), 0.5, 1e-4);
+  assert.equal(tokyoLampHaloMask(red!, 0.6, -0.5), 0);
+  assert.equal(tokyoLampHaloMask(red!, 0, 0), 1);
+  assert.equal(tokyoLampHaloMask(red!, -0.6, 0.5), 1);
+  assert.equal(tokyoLampHaloMask({spared: []}, 0, 0), 1);
+  // In the texels: the alpha is the profile times the mask. The amber disc is clear over the board (its centre included)
+  // and over the blade up on its left; the mirrored texels keep the profile. The red one is clear over the board down on its right.
+  const alpha = (halo: {size: number; spared: {x: number; y: number; width: number; height: number}[]}, row: number, column: number) =>
+    [...tokyoLampHaloTexels(halo).slice((row * 64 + column) * 4, (row * 64 + column) * 4 + 4)];
+  assert.deepEqual(alpha(amber!, 31, 27), [255, 255, 255, 0]);
+  assert.deepEqual(alpha(amber!, 32, 32), [255, 255, 255, 0]);
+  assert.deepEqual(alpha(amber!, 32, 36), [255, 255, 255, 0]);
+  assert.deepEqual(alpha(amber!, 46, 10), [255, 255, 255, 0]);
+  assert.deepEqual(alpha(amber!, 46, 53), [255, 255, 255, 51]);
+  assert.deepEqual(alpha(amber!, 17, 10), [255, 255, 255, 51]);
+  assert.deepEqual(alpha(red!, 18, 48), [255, 255, 255, 0]);
+  assert.deepEqual(alpha(red!, 45, 48), [255, 255, 255, 106]);
+  assert.deepEqual(alpha(red!, 18, 15), [255, 255, 255, 106]);
+  assert.deepEqual(alpha(red!, 32, 32), [255, 255, 255, 255]);
+  // The eye is the centre of the camera sway.
+  const motion = source('src/backgrounds/tokyo/motion.ts');
+  for (const text of ['cameraX: 1.3 + Math.sin(phase)', 'cameraY: 5 + (Math.cos(phase) - 1)', 'cameraZ: 19 + Math.sin(phase)']) assert.ok(motion.includes(text), `motion.ts lacks: ${text}`);
+  // No burnt core: at its densest a glare adds opacity x gain of its light colour, under the bloom threshold (linear luma 1).
+  const luma = (hex: string) => {const [r, g, b] = linearRole(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b;};
+  near(0.7 * 0.95 * luma('#EFAD62'), 0.3266, 5e-4);
+  near(0.3 * 2 * luma('#FF6451'), 0.1858, 5e-4);
+  const scene = source('src/backgrounds/tokyo/scene.ts');
+  for (const text of [
+    'const lampMap = new THREE.DataTexture(tokyoLampHaloTexels(halo), TOKYO_LAMP_HALO.mask, TOKYO_LAMP_HALO.mask);',
+    'lampMap.magFilter = THREE.LinearFilter; lampMap.minFilter = THREE.LinearFilter; lampMap.needsUpdate = true;',
+    'const lampHalos = tokyoLampHalos(lightSigns).map((halo) => {',
+    'map: lampMap, color: new THREE.Color().setRGB(...fillColors[halo.fill]!, THREE.LinearSRGBColorSpace).multiplyScalar(halo.gain), transparent: true, depthWrite: false, depthTest: false,',
+    'glare.position.fromArray(halo.position); glare.scale.set(halo.size, halo.size, 1);',
+    'scene.add(glare); return {halo, glare};',
+    'lampHalos.forEach(({halo, glare}) => {glare.material.opacity = tokyoLampHaloOpacity(halo, props.atmosphere);});',
+    // The haze of a sign takes the gain of its finish.
+    'map: steamMap, color: new THREE.Color(signs[halo.index]!.color).multiplyScalar(halo.gain), transparent: true, depthWrite: false,',
+  ]) assert.ok(scene.includes(text), `scene.ts lacks: ${text}`);
+  // Normal blending everywhere: neither the haze nor the glare adds light on top of the picture.
+  assert.ok(!scene.includes('AdditiveBlending'));
+  assert.ok(!scene.includes('blending:'));
 });
 
 // FILL-BEGIN
