@@ -1,6 +1,6 @@
 // Looks of the Tokyo street, picked by the `direction` prop: each one is a file drawn over the finished scene
 // (what two looks share lives in `shared.ts`). `none` builds nothing and changes no pixel. A look is created on
-// the first frame that asks for it. d01 is a finished look; d02 and d03 are still the raw direction studies.
+// the first frame that asks for it. d01 and d02 are finished looks; d03 is still the raw direction study.
 import type * as THREE from 'three';
 import type {TokyoPalette} from '../palette';
 import {createTokyoDirectionD01} from './d01';

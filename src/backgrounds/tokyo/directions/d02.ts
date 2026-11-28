@@ -1,178 +1,323 @@
-// Direction study D-02 "Megacity in the distance" (QA only, raw on purpose): the street does not change and
-// carries no screen. The future lives in the depth: a navy-to-violet sky with amber and cyan glow on the low
-// clouds, the central tower as a lit megastructure (a stack of thick rings pulsing in sequence, a lamp on the
-// crown and one slow beam), the distant towers with dense window grids and red warning lights, and distant air
-// traffic as points of light on closed routes above the roofs. No hologram, nothing on the avenue.
-// Plain Three.js by coordinate (numbers from the city generator); every motion is a whole number of cycles of
-// `phase`. Nothing here is tuned, tested by mutation or meant to ship: the picked direction is rebuilt.
+// Look d02 "Megacity in the distance": the street does not change and carries no screen and no new light. The
+// future lives in the depth: a navy-to-violet sky with amber and cyan glow under low clouds, the central tower
+// as a lit megastructure (a stack of thick rings on spokes, pulsing in sequence, a lamp on the crown and one slow
+// beam), megatowers behind the skyline (dark stepped silhouettes with dim windows and a mast), the distant towers
+// with window grids and red warning lights on masts, and air traffic on three straight lanes above the roofs.
+// No hologram, nothing on the avenue. Plain Three.js by coordinate (numbers from the city generator).
+// Layout and animation are the pure functions below; every motion is a whole number of cycles of `phase`.
 // No additive blending: the beam, the warning lights and the air traffic use normal transparency.
 import * as THREE from 'three';
 import {linearRole} from '../lights';
-import {TOKYO_BEACON, TOKYO_SCREEN_WHITE, TOKYO_SKY_COBALT, TOKYO_SKY_VIOLET, tokyoRoleColor, type Rgb} from '../palette';
+import {TOKYO_BEACON, TOKYO_SCREEN_WHITE, TOKYO_SKY_VIOLET, tokyoRoleColor, type Rgb} from '../palette';
 import type {TokyoDirectionContext, TokyoDirectionLayer} from './index';
+import {
+  createTokyoBeacons, createTokyoDarkBars, createTokyoGlowBars, createTokyoSkyDome, disposeTokyoLook, readTokyoConcreteCorners,
+  TOKYO_SKYLINE, TOKYO_TOWER, tokyoBeaconMast, tokyoGlsl, tokyoShare, tokyoSkylineBoxes, tokyoSkylineWindows,
+  type TokyoBar, type TokyoBox, type TokyoGlowBar, type Vec3,
+} from './shared';
 
-type Vec3 = readonly [number, number, number];
-type Box = {min: Vec3; max: Vec3};
-
-/** Central tower (generator `hero_tower`): body 5.2 x 55 x 5.4 at x -2, z -110; glass crown up to 66.5; mast to 74.9. */
-export const TOKYO_D02_TOWER = {
-  x: -2, z: -110, bodyFront: -107.3, bodyTop: 55, crownFront: -107.95, crownTop: 66.5, tip: 75.15,
-  /** Rings from the bottom up; the fourth and the fifth sit over the two rings of the model. */
-  rings: [
-    {y: 42, radius: 5.6, tube: 0.42}, {y: 46.6, radius: 5.2, tube: 0.42}, {y: 51.2, radius: 4.8, tube: 0.42},
-    {y: 55.85, radius: 4.2, tube: 0.4}, {y: 63.25, radius: 2.95, tube: 0.34}, {y: 69.5, radius: 1.5, tube: 0.24},
-  ],
-  /** The lamp and the pivot of the beam: on the crown, under the mast. */
-  lamp: 67.6,
-  /** Below this height the tower crosses the calm centre of the frame: the lights stay dim there. */
-  calmBelow: 37,
-} as const;
-
-/** The 39 distant towers: boxes of 24 vertices in the concrete batches, behind the street and taller than a roof box. */
-export const TOKYO_D02_SKYLINE = {behindZ: -135, minHeight: 10, count: 39} as const;
+const TAU = Math.PI * 2;
 
 /**
- * Air traffic. Lanes cross the sky wedge from x -80 to +80 and wrap behind the street buildings; the orbit
- * circles the tower. `turns` is whole laps per loop (the sign is the direction).
+ * The shared sky with the colours of this look: the violet takes the place of the cobalt over the roofs, and the
+ * cyan and amber glows are stronger, since the sky wedge is all the light this look adds to the top of the frame.
+ */
+export const TOKYO_D02_SKY = {violet: 2.6, glowCool: 3.2, glowWarm: 3.6} as const;
+
+/**
+ * The calm line. The centre third of the frame is where the text or the camera of whoever uses the background
+ * goes: seen from the resting camera (`eye`), a point is above that third when it rises more than `slope` metres
+ * per metre of ground distance. Under the line this look adds no warning light and no bright window.
+ */
+export const TOKYO_D02_CALM = {eye: [1.3, 5, 19], slope: 0.27} as const;
+
+export const tokyoD02AboveCalm = (point: Vec3) => {
+  const {eye, slope} = TOKYO_D02_CALM;
+  return point[1] - eye[1] > slope * Math.hypot(point[0] - eye[0], point[2] - eye[2]);
+};
+
+/** Rings of the central tower from the bottom up; the fourth and the fifth sit over the two rings of the model. */
+export const TOKYO_D02_RINGS = [
+  {y: 42, radius: 5.6, tube: 0.42},
+  {y: 46.6, radius: 5.2, tube: 0.41},
+  {y: 51.2, radius: 4.8, tube: 0.4},
+  {y: 55.85, radius: 4.2, tube: 0.38},
+  {y: 63.25, radius: 2.95, tube: 0.34},
+  {y: 69.5, radius: 1.5, tube: 0.24},
+] as const;
+export type TokyoD02Ring = (typeof TOKYO_D02_RINGS)[number];
+
+/**
+ * A pulse climbs the stack `turns` times per loop: each ring lights `step` of a cycle after the one below it,
+ * from `floor` up to `floor + swing` (the peak is bright enough to bloom).
+ */
+export const TOKYO_D02_RING_PULSE = {turns: 2, step: 1 / 6, lead: 1 / 3, floor: 0.7, swing: 1.2, power: 2} as const;
+
+export const tokyoD02RingGain = (phase: number, index: number) => {
+  const {turns, step, lead, floor, swing, power} = TOKYO_D02_RING_PULSE;
+  return floor + swing * Math.max(0, Math.sin(turns * phase + (lead - index * step) * TAU)) ** power;
+};
+
+/**
+ * Four spokes hold every ring: dark arms from the wall of the tower (or from the mast, over the crown) to the
+ * centre line of the tube, each with a strip of light under it, so the ring reads as held from below and from afar.
+ */
+export const TOKYO_D02_SPOKE = {thick: 0.5, bite: 0.1, strip: 0.2, stripGain: 0.5} as const;
+
+/** Half width (x) and half depth (z) of what the tower offers a spoke at a height: body, crown or mast. */
+export const tokyoD02RingSupport = (y: number): readonly [number, number] => {
+  if (y < TOKYO_TOWER.bodyTop) return [TOKYO_TOWER.bodyHalf, TOKYO_TOWER.bodyFront - TOKYO_TOWER.z];
+  if (y < TOKYO_TOWER.crownTop) return [TOKYO_TOWER.crownHalf, TOKYO_TOWER.crownFront - TOKYO_TOWER.z];
+  return [0, 0];
+};
+
+export type TokyoD02Spoke = {arm: TokyoBar; strip: TokyoBar};
+
+export const tokyoD02RingSpokes = (ring: {y: number; radius: number}): TokyoD02Spoke[] => {
+  const {thick, bite, strip} = TOKYO_D02_SPOKE;
+  const [halfX, halfZ] = tokyoD02RingSupport(ring.y);
+  const under = ring.y - thick / 2 - strip / 2;
+  return ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([dx, dz]) => {
+    const inner = (dx === 0 ? halfZ : halfX) - bite;
+    const length = ring.radius - inner;
+    const reach = (inner + ring.radius) / 2;
+    const x = TOKYO_TOWER.x + dx * reach;
+    const z = TOKYO_TOWER.z + dz * reach;
+    return {
+      arm: {position: [x, ring.y, z], size: [dx === 0 ? thick : length, thick, dz === 0 ? thick : length]},
+      strip: {position: [x, under, z], size: [dx === 0 ? strip : length, strip, dz === 0 ? strip : length]},
+    };
+  });
+};
+
+/**
+ * Light of the central tower: three columns of panes on the body (most lit above the calm line, few and dim
+ * under it), vertical fins on the crown (bars across it read as a ladder) and the lamp on the crown, under the mast.
+ */
+export const TOKYO_D02_TOWER_LIGHT = {
+  paneFrom: 8, paneStep: 1.5, panePitch: 1.55, paneSize: [1.25, 0.9], paneProud: 0.15,
+  lit: 0.82, gain: 0.85, calmLit: 0.3, calmGain: 0.15, white: 0.6,
+  fins: 3, finPitch: 1.1, finWidth: 0.36, finFoot: 1.2, finHead: 0.5, finProud: 0.12, finGain: 1,
+  lampY: 67.6, lampRadius: 0.7, lampGain: 2.6,
+} as const;
+
+export type TokyoD02TowerPane = TokyoBar & {part: 'pane' | 'fin'; tone: 'white' | 'cool'; gain: number};
+
+export const tokyoD02TowerPanes = (): TokyoD02TowerPane[] => {
+  const light = TOKYO_D02_TOWER_LIGHT;
+  const panes: TokyoD02TowerPane[] = [];
+  for (let y = light.paneFrom; y < TOKYO_TOWER.bodyTop - 0.6; y += light.paneStep) {
+    const floor = Math.round(y * 2);
+    for (let column = -1; column <= 1; column++) {
+      const position: Vec3 = [TOKYO_TOWER.x + column * light.panePitch, y, TOKYO_TOWER.bodyFront + light.paneProud];
+      const bright = tokyoD02AboveCalm(position);
+      if (tokyoShare(floor, column, 5) >= (bright ? light.lit : light.calmLit)) continue;
+      panes.push({
+        part: 'pane', position, size: [light.paneSize[0], light.paneSize[1], 0.05],
+        tone: tokyoShare(floor, column, 9) < light.white ? 'white' : 'cool', gain: bright ? light.gain : light.calmGain,
+      });
+    }
+  }
+  const foot = TOKYO_TOWER.bodyTop + light.finFoot;
+  const head = TOKYO_TOWER.crownTop - light.finHead;
+  for (let fin = 0; fin < light.fins; fin++) {
+    panes.push({
+      part: 'fin', position: [TOKYO_TOWER.x + (fin - (light.fins - 1) / 2) * light.finPitch, (foot + head) / 2, TOKYO_TOWER.crownFront + light.finProud],
+      size: [light.finWidth, head - foot, 0.05], tone: 'white', gain: light.finGain,
+    });
+  }
+  return panes;
+};
+
+/**
+ * The beam of the lamp: two opposite arms, each a vertical and a flat quad that widen from `nearHalf` to
+ * `farHalf` over `length`, turning `turns` times per loop in the horizontal plane of the lamp. `offset` puts the
+ * strong arm to the right and a little towards the camera at a quarter of the loop.
+ */
+export const TOKYO_D02_BEAM = {
+  turns: 1, offset: -1.04, length: 70, nearHalf: 0.7, farHalf: 6.5, alongPower: 1.4, acrossPower: 1.5, weakArm: 0.55, alpha: 0.5, tint: 0.8,
+} as const;
+
+export const tokyoD02BeamAngle = (phase: number) => TOKYO_D02_BEAM.turns * phase + TOKYO_D02_BEAM.offset;
+
+/** A point of the beam (metres from the lamp) turned about the vertical axis of the lamp. */
+export const tokyoD02BeamTurn = (point: Vec3, phase: number): Vec3 => {
+  const angle = tokyoD02BeamAngle(phase);
+  return [point[0] * Math.cos(angle) - point[2] * Math.sin(angle), point[1], point[0] * Math.sin(angle) + point[2] * Math.cos(angle)];
+};
+
+/** How opaque the beam is `along` metres down an arm (negative: the weak arm) and `off` metres from its axis. */
+export const tokyoD02BeamAlpha = (along: number, off: number) => {
+  const beam = TOKYO_D02_BEAM;
+  const reach = Math.abs(along) / beam.length;
+  const across = Math.max(0, 1 - off / (beam.nearHalf + (beam.farHalf - beam.nearHalf) * reach));
+  const fade = Math.max(0, 1 - reach) ** beam.alongPower * (along < 0 ? beam.weakArm : 1);
+  return beam.alpha * fade * across ** beam.acrossPower;
+};
+
+/** The four quads of the beam, lamp at the origin: 16 corners (x, y, z) and the triangles over them. */
+export const tokyoD02BeamQuads = (): {positions: number[]; index: number[]} => {
+  const beam = TOKYO_D02_BEAM;
+  const positions: number[] = [];
+  const index: number[] = [];
+  for (const arm of [1, -1]) {
+    for (const flat of [false, true]) {
+      const start = positions.length / 3;
+      for (const [far, side] of [[0, -1], [0, 1], [1, -1], [1, 1]] as const) {
+        const half = (far === 1 ? beam.farHalf : beam.nearHalf) * side;
+        positions.push(arm * far * beam.length, flat ? 0 : half, flat ? half : 0);
+      }
+      index.push(start, start + 1, start + 2, start + 2, start + 1, start + 3);
+    }
+  }
+  return {positions, index};
+};
+
+/**
+ * Megatowers behind the skyline: `front` is the face towards the camera, the plan is square. The middle one
+ * stands behind the slit of sky that reaches the street inside the calm third and closes it.
+ */
+export const TOKYO_D02_MEGATOWERS = [
+  {x: -29, front: -285, width: 14, height: 148},
+  {x: 11, front: -325, width: 17, height: 125},
+  {x: 22, front: -300, width: 16, height: 178},
+] as const;
+export type TokyoD02Megatower = {x: number; front: number; width: number; height: number};
+
+/**
+ * A megatower is a lower block, a narrower block from `stepAt` of its height up and a mast with a warning light.
+ * Its body is the haze colour times `shade` (darker than the hazed central tower) and its windows are dimmer
+ * than the panes of the central tower; none is lit under the calm line.
+ */
+export const TOKYO_D02_MEGATOWER = {
+  shade: 0.55, stepAt: 0.74, stepWidth: 0.62, mastHeight: 14, mastWidth: 1.2, lightProud: 0.2,
+  pitch: [2.8, 3.8], pane: [2, 2.3], side: 1, head: 2.5, proud: 0.3, lit: 0.66, gainLow: 0.12, gainHigh: 0.28, tones: [0.5, 0.8],
+} as const;
+
+export type TokyoD02MegatowerWindow = TokyoBar & {tone: 0 | 1 | 2; gain: number};
+export type TokyoD02MegatowerParts = {blocks: [TokyoBar, TokyoBar]; mast: TokyoBar; light: Vec3; windows: TokyoD02MegatowerWindow[]};
+
+export const tokyoD02MegatowerParts = (tower: TokyoD02Megatower, index: number): TokyoD02MegatowerParts => {
+  const mega = TOKYO_D02_MEGATOWER;
+  const axis = tower.front - tower.width / 2;
+  const step = tower.height * mega.stepAt;
+  const narrow = tower.width * mega.stepWidth;
+  const blocks: [TokyoBar, TokyoBar] = [
+    {position: [tower.x, step / 2, axis], size: [tower.width, step, tower.width]},
+    {position: [tower.x, (step + tower.height) / 2, axis], size: [narrow, tower.height - step, narrow]},
+  ];
+  const windows: TokyoD02MegatowerWindow[] = [];
+  blocks.forEach((block, part) => {
+    const seed = 100 + index * 2 + part;
+    const bottom = block.position[1] - block.size[1] / 2;
+    const face = block.position[2] + block.size[2] / 2 + mega.proud;
+    const columns = Math.max(1, Math.floor((block.size[0] - 2 * mega.side) / mega.pitch[0]));
+    const rows = Math.floor((block.size[1] - mega.head) / mega.pitch[1]);
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        const position: Vec3 = [tower.x + (column - (columns - 1) / 2) * mega.pitch[0], bottom + (row + 0.5) * mega.pitch[1], face];
+        if (!tokyoD02AboveCalm(position)) continue;
+        if (tokyoShare(seed, row, column) >= mega.lit) continue;
+        const pick = tokyoShare(seed, row * 31 + 5, column * 17 + 3);
+        windows.push({
+          position, size: [mega.pane[0], mega.pane[1], 0.05],
+          tone: pick < mega.tones[0] ? 2 : pick < mega.tones[1] ? 1 : 0,
+          gain: mega.gainLow + (mega.gainHigh - mega.gainLow) * tokyoShare(seed, column, row + 97),
+        });
+      }
+    }
+  });
+  const top = tower.height + mega.mastHeight;
+  return {
+    blocks, windows,
+    mast: {position: [tower.x, tower.height + mega.mastHeight / 2, axis], size: [mega.mastWidth, mega.mastHeight, mega.mastWidth]},
+    light: [tower.x, top, axis + mega.mastWidth / 2 + mega.lightProud],
+  };
+};
+
+/** Warning lights: the look of the points, and which distant towers carry one. */
+export const TOKYO_D02_BEACON = {size: 6, gain: 2.6} as const;
+
+/** The mast and the light of a distant tower, or nothing when the light would fall under the calm line. */
+export const tokyoD02SkylineBeacon = (box: TokyoBox): {light: Vec3; mast: TokyoBar} | null => {
+  const beacon = tokyoBeaconMast(box);
+  return tokyoD02AboveCalm(beacon.light) ? beacon : null;
+};
+
+/**
+ * Air traffic: three straight lanes above the roofs, behind the distant towers and in front of the megatowers.
+ * `turns` is whole laps per loop and its sign is the direction (+x or -x); the vehicles of a lane are evenly
+ * spaced, the whole lane shifted by `lead` of one gap.
  */
 export const TOKYO_D02_LANES = [
-  {y: 62, z: -150, turns: 1, vehicles: 10},
-  {y: 82, z: -175, turns: -1, vehicles: 10},
-  {y: 105, z: -205, turns: 1, vehicles: 12},
+  {y: 104, z: -235, turns: 1, vehicles: 10, lead: 0},
+  {y: 118, z: -250, turns: -2, vehicles: 10, lead: 0.35},
+  {y: 134, z: -265, turns: 1, vehicles: 10, lead: 0.7},
 ] as const;
-export const TOKYO_D02_ORBIT = {y: 50, tilt: 4, radius: 16, turns: 1, vehicles: 8} as const;
+export type TokyoD02Lane = {y: number; z: number; turns: number; vehicles: number; lead: number};
 
-const skylineBoxes = (positions: ArrayLike<number>): Box[] => {
-  const boxes: Box[] = [];
-  for (let vertex = 0; vertex + 24 <= positions.length / 3; vertex += 24) {
-    const min = [Infinity, Infinity, Infinity];
-    const max = [-Infinity, -Infinity, -Infinity];
-    for (let i = vertex * 3; i < (vertex + 24) * 3; i++) {
-      min[i % 3] = Math.min(min[i % 3]!, positions[i]!);
-      max[i % 3] = Math.max(max[i % 3]!, positions[i]!);
-    }
-    if (max[2]! < TOKYO_D02_SKYLINE.behindZ && max[1]! - min[1]! > TOKYO_D02_SKYLINE.minHeight) {
-      boxes.push({min: [min[0]!, min[1]!, min[2]!], max: [max[0]!, max[1]!, max[2]!]});
-    }
-  }
-  return boxes;
+/**
+ * A lap runs from x `-half` to `+half` and wraps behind the street buildings. Every vehicle is a cold head
+ * light and a red tail light `tail` metres behind it; sizes in px.
+ */
+export const TOKYO_D02_TRAFFIC = {half: 80, tail: 2.6, headSize: 5, headGain: 1.6, rearSize: 3.5, rearGain: 1.8} as const;
+
+/** Where each vehicle of a lane starts, as a share of the lap. */
+export const tokyoD02LaneSlots = (lane: Pick<TokyoD02Lane, 'vehicles' | 'lead'>) =>
+  Array.from({length: lane.vehicles}, (_, vehicle) => (vehicle + lane.lead) / lane.vehicles);
+
+/** Where a light of a vehicle is at a phase: `rear` 0 is the head light, 1 the tail light. */
+export const tokyoD02VehiclePlace = (lane: Pick<TokyoD02Lane, 'y' | 'z' | 'turns'>, slot: number, phase: number, rear: 0 | 1): Vec3 => {
+  const {half, tail} = TOKYO_D02_TRAFFIC;
+  const lap = (lane.turns * phase) / TAU + slot - Math.sign(lane.turns) * rear * (tail / (2 * half));
+  return [-half + 2 * half * (lap - Math.floor(lap)), lane.y, lane.z];
 };
 
-/** A fixed pseudo-random share in [0, 1) from three integers: no clock and no `Math.random()`. */
-const share = (a: number, b: number, c: number) => {
-  let h = (Math.imul(a + 11, 374761393) + Math.imul(b + 7, 668265263) + Math.imul(c + 3, 1274126177)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1103515245);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
-
-// The sky wedge the street leaves open spans elevations of about 0.29 to 0.51 (sine): the gradient and the glow
-// are spread over that range, not over the horizon the buildings hide.
-const SKY_FRAGMENT = /* glsl */ `
-  uniform vec3 uZenith; uniform vec3 uCobalt; uniform vec3 uViolet; uniform vec3 uGlowCool; uniform vec3 uGlowWarm; uniform float uPhase;
-  varying vec3 vDir;
-  float d02Hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float d02Noise(vec2 p) {
-    vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(d02Hash(i), d02Hash(i + vec2(1.0, 0.0)), f.x), mix(d02Hash(i + vec2(0.0, 1.0)), d02Hash(i + vec2(1.0, 1.0)), f.x), f.y);
-  }
-  float d02Fbm(vec2 p) {
-    float amplitude = 0.5; float sum = 0.0;
-    for (int octave = 0; octave < 5; octave++) { sum += amplitude * d02Noise(p); p = p * 2.03 + vec2(17.3, 9.1); amplitude *= 0.5; }
-    return sum;
-  }
-  void main() {
-    vec3 dir = normalize(vDir);
-    float e = max(dir.y, 0.0);
-    // Navy overhead (the background colour prop, lifted by the cobalt) down to violet over the roofs.
-    vec3 sky = mix(uViolet * 0.5 + uCobalt * 0.12, uZenith + uCobalt * 0.2, smoothstep(0.2, 0.52, e));
-    // City glow rising from behind the distant towers: amber low, a little cyan above it.
-    vec3 glow = uGlowWarm * 0.24 * exp(-max(e - 0.22, 0.0) / 0.1) + uGlowCool * 0.05 * exp(-e / 0.4);
-    // Low clouds drifting on a closed circle; each is lit from below in amber or in cyan.
-    vec2 plane = dir.xz / (e + 0.12);
-    vec2 drift = 0.3 * vec2(cos(uPhase), sin(uPhase));
-    float cloud = smoothstep(0.4, 0.72, d02Fbm(plane * 6.0 + drift));
-    // Cyan on the left of the avenue and amber on the right, as the street signs fall; the noise breaks the line.
-    float pick = smoothstep(0.3, 0.7, d02Noise(plane * 1.7 + vec2(4.1, 8.3) + 0.5 * drift) - (dir.x + 0.015) * 6.0);
-    vec3 under = mix(uGlowWarm, uGlowCool * 1.5, pick) * (0.07 + 0.3 * exp(-e / 0.3));
-    vec3 color = mix(sky + glow, sky * 0.45 + under + glow * 0.5, cloud * 0.85);
-    // The slit of sky that reaches the street crosses the calm centre of the frame: it stays dim down there.
-    color *= mix(0.5, 1.0, smoothstep(0.0, 0.25, e));
-    // Stay under the bloom threshold: the sky is a field, not a light.
-    gl_FragColor = vec4(min(color, vec3(0.9)), 1.0);
-  }
-`;
-
-// One ring of the stack: a pulse climbs the tower twice per loop, each ring a sixth of a cycle after the one below.
-const RING_FRAGMENT = /* glsl */ `
+const g = tokyoGlsl;
+const PULSE = TOKYO_D02_RING_PULSE;
+export const TOKYO_D02_RING_FRAGMENT = /* glsl */ `
   uniform vec3 uColor; uniform float uPhase; uniform float uIndex;
   void main() {
-    float pulse = pow(max(0.0, sin(2.0 * uPhase - uIndex * 1.0471975512 + 2.0943951024)), 2.0);
-    gl_FragColor = vec4(uColor * (0.7 + 1.2 * pulse), 1.0);
+    float pulse = pow(max(0.0, sin(${g(PULSE.turns)} * uPhase + (${g(PULSE.lead)} - uIndex * ${g(PULSE.step)}) * 6.28318530718)), ${g(PULSE.power)});
+    gl_FragColor = vec4(uColor * (${g(PULSE.floor)} + ${g(PULSE.swing)} * pulse), 1.0);
   }
 `;
 
-// The beam: two crossed tapering quads per arm, turning once per loop around the lamp.
-const BEAM_VERTEX = /* glsl */ `
-  uniform float uPhase; uniform float uOffset;
+const BEAM = TOKYO_D02_BEAM;
+export const TOKYO_D02_BEAM_VERTEX = /* glsl */ `
+  uniform float uPhase;
   varying vec3 vLocal;
   void main() {
     vLocal = position;
-    float a = uPhase + uOffset;
+    float a = ${g(BEAM.turns)} * uPhase + ${g(BEAM.offset)};
     vec3 turned = vec3(position.x * cos(a) - position.z * sin(a), position.y, position.x * sin(a) + position.z * cos(a));
     gl_Position = projectionMatrix * modelViewMatrix * vec4(turned, 1.0);
   }
 `;
-const BEAM_FRAGMENT = /* glsl */ `
-  uniform vec3 uColor; uniform float uAlpha; uniform float uLength; uniform vec2 uHalf;
+// Read from the local position: a tapering quad interpolates a uv with a ridge along its diagonal.
+export const TOKYO_D02_BEAM_FRAGMENT = /* glsl */ `
+  uniform vec3 uColor;
   varying vec3 vLocal;
   void main() {
-    // Read from the local position: a tapering quad interpolates a uv with a ridge along its diagonal.
-    float reach = abs(vLocal.x) / uLength;
-    float across = max(0.0, 1.0 - length(vLocal.yz) / mix(uHalf.x, uHalf.y, reach));
-    // The far arm (local -x) is the dimmer one.
-    float along = pow(1.0 - reach, 1.4) * (vLocal.x < 0.0 ? 0.55 : 1.0);
-    gl_FragColor = vec4(uColor, uAlpha * along * pow(across, 1.5));
+    float reach = abs(vLocal.x) / ${g(BEAM.length)};
+    float across = max(0.0, 1.0 - length(vLocal.yz) / mix(${g(BEAM.nearHalf)}, ${g(BEAM.farHalf)}, reach));
+    float fade = pow(max(0.0, 1.0 - reach), ${g(BEAM.alongPower)}) * (vLocal.x < 0.0 ? ${g(BEAM.weakArm)} : 1.0);
+    gl_FragColor = vec4(uColor, ${g(BEAM.alpha)} * fade * pow(across, ${g(BEAM.acrossPower)}));
   }
 `;
 
-const BEACON_VERTEX = /* glsl */ `
-  attribute float seed; uniform float uPhase; uniform float uSize; varying float vPulse;
-  void main() {
-    // Six slow pulses per loop, each light on its own beat; never fully off.
-    vPulse = 0.3 + 0.7 * pow(max(0.0, sin(6.0 * uPhase + seed * 6.28318530718)), 6.0);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = uSize;
-  }
-`;
-const DOT_FRAGMENT = /* glsl */ `
-  uniform vec3 uColor; varying float vPulse;
-  void main() {
-    float alpha = smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5));
-    gl_FragColor = vec4(uColor * vPulse, alpha);
-  }
-`;
-
-// Air traffic: every vehicle is a cold head light and a red tail light; the place comes from the phase alone.
-// route = (height, depth or tilt, laps per loop, 0 lane / 1 orbit); slot = (share of the lap, 0 head / 1 tail).
-const TRAFFIC_VERTEX = /* glsl */ `
-  attribute vec4 route; attribute vec2 slot;
-  uniform float uPhase; uniform vec3 uCentre; uniform float uRadius; uniform vec3 uHead; uniform vec3 uTail;
+// route = (height, depth, laps per loop); slot = (share of the lap, 0 head / 1 tail).
+const TRAFFIC = TOKYO_D02_TRAFFIC;
+export const TOKYO_D02_TRAFFIC_VERTEX = /* glsl */ `
+  attribute vec3 route; attribute vec2 slot;
+  uniform float uPhase; uniform vec3 uHead; uniform vec3 uRear;
   varying vec3 vColor;
-  const float TAU = 6.28318530718;
   void main() {
-    float lap = route.z * uPhase / TAU + slot.x;
-    vec3 place;
-    if (route.w < 0.5) {
-      // The tail trails 2.2 m behind on a lap of 160 m.
-      float along = fract(lap - sign(route.z) * slot.y * 0.01375);
-      place = vec3(-80.0 + 160.0 * along, route.x, route.y);
-    } else {
-      float angle = TAU * lap - sign(route.z) * slot.y * 0.13;
-      place = vec3(uCentre.x + uRadius * cos(angle), route.x + route.y * sin(angle), uCentre.z + uRadius * sin(angle));
-    }
-    vColor = mix(uHead, uTail, slot.y);
+    float lap = route.z * uPhase / 6.28318530718 + slot.x - sign(route.z) * slot.y * ${g(TRAFFIC.tail / (2 * TRAFFIC.half))};
+    vec3 place = vec3(${g(-TRAFFIC.half)} + ${g(2 * TRAFFIC.half)} * fract(lap), route.x, route.y);
+    vColor = mix(uHead, uRear, slot.y);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(place, 1.0);
-    gl_PointSize = mix(4.0, 3.0, slot.y);
+    gl_PointSize = mix(${g(TRAFFIC.headSize)}, ${g(TRAFFIC.rearSize)}, slot.y);
   }
 `;
 const TRAFFIC_FRAGMENT = /* glsl */ `
@@ -182,8 +327,7 @@ const TRAFFIC_FRAGMENT = /* glsl */ `
     gl_FragColor = vec4(vColor, alpha);
   }
 `;
-
-type Bar = {position: Vec3; size: Vec3; color: Rgb; gain: number};
+const PLAIN_VERTEX = /* glsl */ `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
 export const createTokyoDirectionD02 = ({scene, city, camera, palette}: TokyoDirectionContext): TokyoDirectionLayer => {
   const group = new THREE.Group();
@@ -191,188 +335,101 @@ export const createTokyoDirectionD02 = ({scene, city, camera, palette}: TokyoDir
   const cool = linearRole(palette.colors[0]);
   const warm = linearRole(palette.colors[2]);
   const white = linearRole(tokyoRoleColor(palette, TOKYO_SCREEN_WHITE));
-  const cobalt = linearRole(tokyoRoleColor(palette, TOKYO_SKY_COBALT));
   const violet = linearRole(tokyoRoleColor(palette, TOKYO_SKY_VIOLET));
-  const beacon = linearRole(tokyoRoleColor(palette, TOKYO_BEACON));
+  const haze = linearRole(palette.fog);
   const windows = palette.windows.map(linearRole);
   const phase = {value: 0};
+  const scaled = (rgb: Rgb, gain: number): Rgb => [rgb[0] * gain, rgb[1] * gain, rgb[2] * gain];
   const vector = (rgb: Rgb, gain = 1) => new THREE.Vector3(rgb[0] * gain, rgb[1] * gain, rgb[2] * gain);
 
-  // Sky: a dome around the camera, drawn first and behind everything; the haze does not touch it.
-  const zenith = new THREE.Color();
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
-    uniforms: {
-      uZenith: {value: zenith}, uCobalt: {value: vector(cobalt)}, uViolet: {value: vector(violet)},
-      uGlowCool: {value: vector(cool)}, uGlowWarm: {value: vector(warm)}, uPhase: phase,
-    },
-    vertexShader: /* glsl */ `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: SKY_FRAGMENT, side: THREE.BackSide, depthWrite: false, fog: false,
-  }));
-  dome.renderOrder = -1000; dome.frustumCulled = false;
-  group.add(dome);
+  const dome = createTokyoSkyDome({
+    phase, cobalt: scaled(violet, TOKYO_D02_SKY.violet), glowCool: scaled(cool, TOKYO_D02_SKY.glowCool), glowWarm: scaled(warm, TOKYO_D02_SKY.glowWarm),
+  });
+  group.add(dome.mesh);
 
-  // Everything that glows as a plain box (tower windows, distant windows): one instanced mesh without haze.
-  const bars: Bar[] = [];
-  // Dark struts that hold the rings to the tower: they take the haze, like the tower itself.
-  const struts: {position: Vec3; size: Vec3}[] = [];
+  const glow: TokyoGlowBar[] = [];
+  const dark: TokyoBar[] = [];
 
-  // Central tower as a megastructure: three columns of lit windows on the body, two on the crown.
-  const tower = TOKYO_D02_TOWER;
-  for (let y = 8; y < tower.bodyTop - 0.6; y += 1.5) {
-    const calm = y < tower.calmBelow;
-    const floor = Math.round(y * 2);
-    for (let column = -1; column <= 1; column++) {
-      if (share(floor, column, 5) >= (calm ? 0.3 : 0.82)) continue;
-      const tone = share(floor, column, 9) < 0.6 ? white : cool;
-      bars.push({position: [tower.x + column * 1.55, y, tower.bodyFront + 0.15], size: [1.25, 0.9, 0.05], color: tone, gain: calm ? 0.15 : 0.85});
-    }
-  }
-  for (let y = tower.bodyTop + 1.2; y < tower.crownTop - 0.4; y += 1.1) {
-    for (const side of [-1, 1]) {
-      bars.push({position: [tower.x + side * 0.9, y, tower.crownFront + 0.12], size: [1.3, 0.62, 0.05], color: white, gain: 1.1});
-    }
-  }
-  // The stack of rings, each on two crossed struts through the tower.
-  tower.rings.forEach((ring, index) => {
+  // Megatowers first: they stand behind everything else this look draws.
+  const beacons: number[] = [TOKYO_TOWER.x, TOKYO_TOWER.tip, TOKYO_TOWER.z];
+  const seeds: number[] = [0.6];
+  TOKYO_D02_MEGATOWERS.forEach((tower, index) => {
+    const parts = tokyoD02MegatowerParts(tower, index);
+    for (const body of [...parts.blocks, parts.mast]) glow.push({...body, color: haze, gain: TOKYO_D02_MEGATOWER.shade});
+    for (const pane of parts.windows) glow.push({position: pane.position, size: pane.size, color: windows[pane.tone]!, gain: pane.gain});
+    beacons.push(parts.light[0], parts.light[1], parts.light[2]);
+    seeds.push(tokyoShare(200 + index, 41, 9));
+  });
+
+  // Central tower: panes and fins as plain boxes, the stack of rings on its spokes, the lamp and its beam.
+  for (const pane of tokyoD02TowerPanes()) glow.push({position: pane.position, size: pane.size, color: pane.tone === 'white' ? white : cool, gain: pane.gain});
+  TOKYO_D02_RINGS.forEach((ring, index) => {
     const mesh = new THREE.Mesh(new THREE.TorusGeometry(ring.radius, ring.tube, 8, 64), new THREE.ShaderMaterial({
       uniforms: {uColor: {value: vector(cool)}, uPhase: phase, uIndex: {value: index}},
-      vertexShader: /* glsl */ `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: RING_FRAGMENT, fog: false,
+      vertexShader: PLAIN_VERTEX, fragmentShader: TOKYO_D02_RING_FRAGMENT, fog: false,
     }));
-    mesh.position.set(tower.x, ring.y, tower.z); mesh.rotation.x = Math.PI / 2;
+    mesh.position.set(TOKYO_TOWER.x, ring.y, TOKYO_TOWER.z); mesh.rotation.x = Math.PI / 2;
     group.add(mesh);
-    struts.push({position: [tower.x, ring.y, tower.z], size: [ring.radius * 2, 0.3, 0.3]});
-    struts.push({position: [tower.x, ring.y, tower.z], size: [0.3, 0.3, ring.radius * 2]});
-  });
-  // The lamp on the crown: bright enough to bloom.
-  const lamp = new THREE.Mesh(
-    new THREE.SphereGeometry(0.7, 16, 12),
-    new THREE.MeshBasicMaterial({color: new THREE.Color().setRGB(white[0] * 2.6, white[1] * 2.6, white[2] * 2.6, THREE.LinearSRGBColorSpace), fog: false}),
-  );
-  lamp.position.set(tower.x, tower.lamp, tower.z);
-  group.add(lamp);
-  // The beam: two arms from the lamp, each a vertical and a horizontal quad from 1.4 m to 13 m wide over 70 m.
-  const beamLength = 70;
-  const beamHalf = [0.7, 6.5] as const;
-  const beamPositions: number[] = [];
-  const beamIndex: number[] = [];
-  for (const arm of [1, -1]) {
-    for (const flat of [false, true]) {
-      const start = beamPositions.length / 3;
-      for (const [along, across] of [[0, -1], [0, 1], [1, -1], [1, 1]] as const) {
-        const half = beamHalf[along] * across;
-        beamPositions.push(arm * along * beamLength, flat ? 0 : half, flat ? half : 0);
-      }
-      beamIndex.push(start, start + 1, start + 2, start + 2, start + 1, start + 3);
+    for (const spoke of tokyoD02RingSpokes(ring)) {
+      dark.push(spoke.arm);
+      glow.push({...spoke.strip, color: cool, gain: TOKYO_D02_SPOKE.stripGain});
     }
-  }
+  });
+  const light = TOKYO_D02_TOWER_LIGHT;
+  const lamp = new THREE.Mesh(
+    new THREE.SphereGeometry(light.lampRadius, 16, 12),
+    new THREE.MeshBasicMaterial({color: new THREE.Color().setRGB(white[0] * light.lampGain, white[1] * light.lampGain, white[2] * light.lampGain, THREE.LinearSRGBColorSpace), fog: false}),
+  );
+  lamp.position.set(TOKYO_TOWER.x, light.lampY, TOKYO_TOWER.z);
+  group.add(lamp);
+  const quads = tokyoD02BeamQuads();
   const beamGeometry = new THREE.BufferGeometry();
-  beamGeometry.setAttribute('position', new THREE.Float32BufferAttribute(beamPositions, 3));
-  beamGeometry.setIndex(beamIndex);
+  beamGeometry.setAttribute('position', new THREE.Float32BufferAttribute(quads.positions, 3));
+  beamGeometry.setIndex(quads.index);
   const beam = new THREE.Mesh(beamGeometry, new THREE.ShaderMaterial({
-    // At frame 180 of 720 (phase pi / 2) the near arm points right and a little towards the camera.
-    uniforms: {
-      uColor: {value: vector(white, 0.8)}, uAlpha: {value: 0.5}, uPhase: phase, uOffset: {value: 0.53 - Math.PI / 2},
-      uLength: {value: beamLength}, uHalf: {value: new THREE.Vector2(beamHalf[0], beamHalf[1])},
-    },
-    vertexShader: BEAM_VERTEX, fragmentShader: BEAM_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+    uniforms: {uColor: {value: vector(white, TOKYO_D02_BEAM.tint)}, uPhase: phase},
+    vertexShader: TOKYO_D02_BEAM_VERTEX, fragmentShader: TOKYO_D02_BEAM_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
   }));
-  beam.position.set(tower.x, tower.lamp, tower.z); beam.frustumCulled = false;
+  beam.position.set(TOKYO_TOWER.x, light.lampY, TOKYO_TOWER.z); beam.frustumCulled = false;
   group.add(beam);
 
-  // Distant towers: a dense window grid on the face towards the camera and a red light on every top.
-  city.updateMatrixWorld(true);
-  const corners: number[] = [];
-  const corner = new THREE.Vector3();
-  city.traverse((object) => {
-    if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.Material)) return;
-    if (object.material.name !== 'concrete' && object.material.name !== 'concrete_dark') return;
-    const position = (object.geometry as THREE.BufferGeometry).getAttribute('position');
-    for (let vertex = 0; vertex < position.count; vertex++) {
-      corner.fromBufferAttribute(position, vertex).applyMatrix4(object.matrixWorld);
-      corners.push(corner.x, corner.y, corner.z);
-    }
-  });
-  const skyline = skylineBoxes(corners);
-  if (skyline.length !== TOKYO_D02_SKYLINE.count) {
-    throw new Error(`Direction d02 expected ${TOKYO_D02_SKYLINE.count} distant towers in the city model and found ${skyline.length}. Run npm run build:tokyo.`);
+  // Distant towers: the shared window grid, and a red light on a mast where it stays above the calm line.
+  const skyline = tokyoSkylineBoxes(readTokyoConcreteCorners(city));
+  if (skyline.length !== TOKYO_SKYLINE.count) {
+    throw new Error(`Tokyo look d02 expected ${TOKYO_SKYLINE.count} distant towers in the city model and found ${skyline.length}. Run npm run build:tokyo.`);
   }
-  const beacons: number[] = [tower.x, tower.tip, tower.z];
-  const seeds: number[] = [0.6];
   skyline.forEach((box, index) => {
-    const width = box.max[0] - box.min[0];
-    const height = box.max[1] - box.min[1];
-    const columns = Math.max(3, Math.floor((width - 0.8) / 1.3));
-    const rows = Math.floor((height - 3) / 2);
-    // The haze would leave under 3% of a window at this distance: the grid is unfogged and dimmed by hand instead.
-    const fade = 0.6 * Math.exp((box.max[2] - TOKYO_D02_SKYLINE.behindZ) / 90);
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) {
-        if (share(index, row, column) >= 0.72) continue;
-        const pick = share(index, row * 31 + 5, column * 17 + 3);
-        bars.push({
-          position: [box.min[0] + (width - (columns - 1) * 1.3) / 2 + column * 1.3, box.min[1] + 2.5 + row * 2, box.max[2] + 0.2],
-          size: [0.8, 1.05, 0.05], color: windows[pick < 0.5 ? 2 : pick < 0.8 ? 1 : 0]!, gain: fade * (0.55 + 0.45 * share(index, column, row + 97)),
-        });
-      }
-    }
-    // Over the roof box and at the front face, or the roof box hides the light.
-    beacons.push((box.min[0] + box.max[0]) / 2, box.max[1] + 4, box.max[2] + 0.3);
-    seeds.push(share(index, 41, 9));
+    for (const pane of tokyoSkylineWindows(box, index)) glow.push({position: pane.position, size: pane.size, color: windows[pane.tone]!, gain: pane.gain});
+    const beacon = tokyoD02SkylineBeacon(box);
+    if (!beacon) return;
+    dark.push(beacon.mast);
+    beacons.push(beacon.light[0], beacon.light[1], beacon.light[2]);
+    seeds.push(tokyoShare(index, 41, 9));
   });
 
-  const unit = new THREE.BoxGeometry(1, 1, 1);
-  const matrix = new THREE.Matrix4();
-  const place = (mesh: THREE.InstancedMesh, index: number, position: Vec3, size: Vec3) => {
-    matrix.makeScale(size[0], size[1], size[2]).setPosition(position[0], position[1], position[2]);
-    mesh.setMatrixAt(index, matrix);
-  };
-  const glow = new THREE.InstancedMesh(unit, new THREE.MeshBasicMaterial({fog: false}), bars.length);
-  const tint = new THREE.Color();
-  bars.forEach((bar, index) => {
-    place(glow, index, bar.position, bar.size);
-    glow.setColorAt(index, tint.setRGB(bar.color[0] * bar.gain, bar.color[1] * bar.gain, bar.color[2] * bar.gain, THREE.LinearSRGBColorSpace));
-  });
-  glow.frustumCulled = false;
-  const supports = new THREE.InstancedMesh(
-    unit, new THREE.MeshStandardMaterial({color: new THREE.Color().setRGB(0.02, 0.024, 0.03, THREE.LinearSRGBColorSpace), roughness: 0.7, metalness: 0.3}), struts.length,
-  );
-  struts.forEach((strut, index) => place(supports, index, strut.position, strut.size));
-  supports.frustumCulled = false;
-  group.add(glow, supports);
-
-  const beaconGeometry = new THREE.BufferGeometry();
-  beaconGeometry.setAttribute('position', new THREE.Float32BufferAttribute(beacons, 3));
-  beaconGeometry.setAttribute('seed', new THREE.Float32BufferAttribute(seeds, 1));
-  const beaconPoints = new THREE.Points(beaconGeometry, new THREE.ShaderMaterial({
-    uniforms: {uPhase: phase, uSize: {value: 6}, uColor: {value: vector(beacon, 2.6)}},
-    vertexShader: BEACON_VERTEX, fragmentShader: DOT_FRAGMENT, transparent: true, depthWrite: false, fog: false,
+  group.add(createTokyoGlowBars(glow), createTokyoDarkBars(dark));
+  group.add(createTokyoBeacons({
+    positions: beacons, seeds, color: linearRole(tokyoRoleColor(palette, TOKYO_BEACON)), gain: TOKYO_D02_BEACON.gain, size: TOKYO_D02_BEACON.size, phase,
   }));
-  beaconPoints.frustumCulled = false;
-  group.add(beaconPoints);
 
   // Air traffic: two points per vehicle, placed by the vertex shader; the depth test hides them behind the towers.
   const routes: number[] = [];
   const slots: number[] = [];
-  const vehicle = (route: readonly [number, number, number, number], lap: number) => {
-    for (const tail of [0, 1]) { routes.push(...route); slots.push(lap, tail); }
-  };
-  TOKYO_D02_LANES.forEach((lane, index) => {
-    for (let i = 0; i < lane.vehicles; i++) vehicle([lane.y, lane.z, lane.turns, 0], (i + 0.7 * share(index, i, 23)) / lane.vehicles);
-  });
-  for (let i = 0; i < TOKYO_D02_ORBIT.vehicles; i++) {
-    vehicle([TOKYO_D02_ORBIT.y, TOKYO_D02_ORBIT.tilt, TOKYO_D02_ORBIT.turns, 1], (i + 0.6 * share(7, i, 29)) / TOKYO_D02_ORBIT.vehicles);
+  for (const lane of TOKYO_D02_LANES) {
+    for (const slot of tokyoD02LaneSlots(lane)) {
+      for (const rear of [0, 1]) { routes.push(lane.y, lane.z, lane.turns); slots.push(slot, rear); }
+    }
   }
   const trafficGeometry = new THREE.BufferGeometry();
-  trafficGeometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(slots.length / 2 * 3), 3));
-  trafficGeometry.setAttribute('route', new THREE.Float32BufferAttribute(routes, 4));
+  trafficGeometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((slots.length / 2) * 3), 3));
+  trafficGeometry.setAttribute('route', new THREE.Float32BufferAttribute(routes, 3));
   trafficGeometry.setAttribute('slot', new THREE.Float32BufferAttribute(slots, 2));
   const traffic = new THREE.Points(trafficGeometry, new THREE.ShaderMaterial({
     uniforms: {
-      uPhase: phase, uCentre: {value: new THREE.Vector3(tower.x, 0, tower.z)}, uRadius: {value: TOKYO_D02_ORBIT.radius},
-      uHead: {value: vector(white, 1.6)}, uTail: {value: vector(beacon, 1.8)},
+      uPhase: phase, uHead: {value: vector(white, TOKYO_D02_TRAFFIC.headGain)},
+      uRear: {value: vector(linearRole(tokyoRoleColor(palette, TOKYO_BEACON)), TOKYO_D02_TRAFFIC.rearGain)},
     },
-    vertexShader: TRAFFIC_VERTEX, fragmentShader: TRAFFIC_FRAGMENT, transparent: true, depthWrite: false, fog: false,
+    vertexShader: TOKYO_D02_TRAFFIC_VERTEX, fragmentShader: TRAFFIC_FRAGMENT, transparent: true, depthWrite: false, fog: false,
   }));
   traffic.frustumCulled = false;
   group.add(traffic);
@@ -381,17 +438,10 @@ export const createTokyoDirectionD02 = ({scene, city, camera, palette}: TokyoDir
   return {
     draw(frame) {
       phase.value = frame.phase;
-      zenith.set(frame.backgroundColor);
-      dome.position.copy(camera.position);
+      dome.draw(camera, frame.backgroundColor);
     },
     dispose() {
-      scene.remove(group);
-      group.traverse((object) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Points) {
-          (object.geometry as THREE.BufferGeometry).dispose();
-          (object.material as THREE.Material).dispose();
-        }
-      });
+      disposeTokyoLook(scene, group);
     },
   };
 };
