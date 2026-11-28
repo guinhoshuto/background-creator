@@ -26,6 +26,9 @@ const TODAY = {
   rainTints: [[0.08, 0.38, 0.48], [0.44, 0.17, 0.10], [0.32, 0.23, 0.12]],
   gradeShadow: [-0.009, 0.008, 0.019],
   gradeHighlight: [0.026, 0.008, -0.014],
+  // Derived, not literals of the old scene: the warm role as it is, the warm role with 35% of its HSL saturation gone and 40% of
+  // the way to white, and the cool role with 60% gone and 55% of the way (worked out apart, with Python's colorsys).
+  windows: ['#ffc274', '#f0d9ba', '#c2dce0'],
 };
 
 /** Every colour the palette hands out, by path; an RGB triple is one leaf. */
@@ -96,9 +99,9 @@ test('Tokyo retint works in sRGB for linear sites and around grey for grade offs
 });
 
 test('each Tokyo color moves its own role and nothing else', () => {
-  const cool = ['fog', 'fogCool', 'gradeShadow', 'emissives.emit_cyan', 'lights.0', 'lights.3', 'rainTints.0', 'signs.#46d9eb', 'steam.0', 'steamBody.0'].sort();
+  const cool = ['fog', 'fogCool', 'gradeShadow', 'emissives.emit_cyan', 'lights.0', 'lights.3', 'rainTints.0', 'signs.#46d9eb', 'steam.0', 'steamBody.0', 'windows.2'].sort();
   const hot = ['emissives.emit_coral', 'fogWarm', 'lights.1', 'rainTints.1', 'signs.#ff6956', 'steam.1', 'steamBody.1'].sort();
-  const warm = ['emissives.emit_amber', 'gradeHighlight', 'lights.2', 'rainTints.2', 'signs.#ffc274'].sort();
+  const warm = ['emissives.emit_amber', 'gradeHighlight', 'lights.2', 'rainTints.2', 'signs.#ffc274', 'windows.0', 'windows.1'].sort();
   assert.deepEqual(changedLeaves(getTokyoPalette(['#EB46D9', '#FF6956', '#FFC274'])), cool);
   assert.deepEqual(changedLeaves(getTokyoPalette(['#46D9EB', '#56FF69', '#FFC274'])), hot);
   assert.deepEqual(changedLeaves(getTokyoPalette(['#46D9EB', '#FF6956', '#74B1FF'])), warm);

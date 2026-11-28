@@ -101,6 +101,23 @@ export const tokyoSteamBody = (role: string): string => {
   return rgbToHex(hslToRgb([hue, saturation * (1 - TOKYO_STEAM_BODY.desaturate), lightness + (1 - lightness) * TOKYO_STEAM_BODY.lighten]));
 };
 
+/**
+ * Lamps of the lit rooms behind the window panes, each from a palette role with `desaturate` of its HSL
+ * saturation gone and `lighten` of the way to white: a tungsten room, a paler warm lamp and a cold
+ * fluorescent tube, in the order the panes pick them (`TW_PANE.tones`).
+ */
+export const TOKYO_WINDOW_TONES = [
+  {role: 2, desaturate: 0, lighten: 0},
+  {role: 2, desaturate: 0.35, lighten: 0.4},
+  {role: 0, desaturate: 0.6, lighten: 0.55},
+] as const;
+
+/** A role as the lamp of a room: same hue, `desaturate` of the saturation gone, `lighten` of the way to white. */
+export const tokyoWindowTone = (role: string, tone: {desaturate: number; lighten: number}): string => {
+  const [hue, saturation, lightness] = rgbToHsl(hexToRgb(role));
+  return rgbToHex(hslToRgb([hue, saturation * (1 - tone.desaturate), lightness + (1 - lightness) * tone.lighten]));
+};
+
 type Shift = {hue: number; saturation: number; lightness: number};
 
 /** How far a role moved from its base: a hue offset in turns and two ratios. */
@@ -167,6 +184,8 @@ export type TokyoPalette = {
   rainTints: readonly [Rgb, Rgb, Rgb];
   gradeShadow: Rgb;
   gradeHighlight: Rgb;
+  /** Lamp colours of the lit rooms: tungsten, pale warm and cold fluorescent. */
+  windows: readonly [string, string, string];
 };
 
 /** Every light colour the scene consumes. `TOKYO_BASE` returns today's literals, one by one. */
@@ -193,6 +212,11 @@ export const getTokyoPalette = (colors: readonly string[]): TokyoPalette => {
     rainTints: [linear(TOKYO_RAIN_COOL), linear(TOKYO_RAIN_HOT), linear(TOKYO_RAIN_WARM)],
     gradeShadow: offset(TOKYO_GRADE_SHADOW),
     gradeHighlight: offset(TOKYO_GRADE_HIGHLIGHT),
+    windows: [
+      tokyoWindowTone(targets[TOKYO_WINDOW_TONES[0].role], TOKYO_WINDOW_TONES[0]),
+      tokyoWindowTone(targets[TOKYO_WINDOW_TONES[1].role], TOKYO_WINDOW_TONES[1]),
+      tokyoWindowTone(targets[TOKYO_WINDOW_TONES[2].role], TOKYO_WINDOW_TONES[2]),
+    ],
   };
 };
 

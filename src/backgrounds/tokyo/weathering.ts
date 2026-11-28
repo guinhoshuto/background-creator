@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import {TW_CHIP_FIELD_GLSL, TW_CHIPS_GLSL, TW_PATCH_GLSL, TW_WASH_GLSL} from './weather-noise';
+import {TW_PANE_EMISSION_GLSL, TW_PANE_GLSL, TW_PANE_UNIFORMS_GLSL, TW_PANE_VARYING_GLSL, tokyoPaneAttribute} from './windows';
 
 /** Static, code-authored surface ageing in metres; no UVs, textures or clock. */
 export type TokyoWeathering = {
   setAmount: (amount: number) => void;
+  /** Share of the upper window panes with a room light on, 0 to 1. */
+  setLitWindows: (share: number) => void;
   dispose: () => void;
 };
 
@@ -36,12 +39,13 @@ const PROFILES: Readonly<Record<string, readonly [kind: number, strength: number
 const VARYINGS = /* glsl */ `
 varying vec3 vTokyoWeatherPosition;
 varying vec3 vTokyoWeatherNormal;
+${TW_PANE_VARYING_GLSL}
 `;
 
 const SURFACE_FUNCTIONS = /* glsl */ `
 uniform float uTokyoWeatherAmount;
 uniform vec2 uTokyoWeatherProfile;
-${VARYINGS}
+${TW_PANE_UNIFORMS_GLSL}${VARYINGS}
 
 // Integer PCG avoids the driver-dependent fract(sin(...)) hash. Lattice positions
 // are signed before conversion to uint, so the two sides of the avenue differ.
@@ -200,10 +204,10 @@ if (uTokyoWeatherAmount > 0.0) {
 `;
 
 /** Bumped with the shader text, or a live preview keeps the program it already compiled. */
-export const TOKYO_WEATHERING_KEY = 'tokyo-weathering-v3';
+export const TOKYO_WEATHERING_KEY = 'tokyo-weathering-v4';
 
 /** The injected GLSL, for the tests that read it as text. */
-export const tokyoWeatheringShader = {functions: SURFACE_FUNCTIONS, fragment: SURFACE_FRAGMENT} as const;
+export const tokyoWeatheringShader = {functions: SURFACE_FUNCTIONS, fragment: SURFACE_FRAGMENT, pane: TW_PANE_GLSL, emission: TW_PANE_EMISSION_GLSL} as const;
 
 const replaceChunk = (source: string, chunk: string, replacement: string): string => {
   if (!source.includes(chunk) || source.indexOf(chunk) !== source.lastIndexOf(chunk)) {
@@ -217,9 +221,14 @@ const replaceChunk = (source: string, chunk: string, replacement: string): strin
  * Coordinates are world metres (Y up), so adjacent material batches share stains
  * and the planar reflection sees exactly the same surface. This static GLB has
  * no skinning or instancing. dispose restores hooks; it never disposes the GLB.
+ * `paneTones` are the three lamp colours of the lit rooms, in linear RGB (the palette's window tones).
  */
-export const applyTokyoWeathering = (root: THREE.Object3D): TokyoWeathering => {
+export const applyTokyoWeathering = (root: THREE.Object3D, paneTones: readonly (readonly [number, number, number])[]): TokyoWeathering => {
+  if (paneTones.length !== 3) throw new Error(`Tokyo windows take exactly three lamp tones; got ${paneTones.length}.`);
   const amount = {value: 1};
+  const litWindows = {value: 0};
+  const tones = {value: paneTones.map((tone) => new THREE.Vector3(...tone))};
+  const paned: THREE.BufferGeometry[] = [];
   const seen = new Set<THREE.MeshStandardMaterial>();
   const restore: (() => void)[] = [];
   let disposed = false;
@@ -227,6 +236,13 @@ export const applyTokyoWeathering = (root: THREE.Object3D): TokyoWeathering => {
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
     const materials = Array.isArray(object.material) ? object.material : [object.material];
+    // Every glass mesh carries the centre of each of its panes: the identity of the room behind it.
+    const geometry = object.geometry as THREE.BufferGeometry;
+    if (materials.some((material) => PROFILES[(material as THREE.Material).name]?.[0] === 3) && !geometry.getAttribute('tokyoPane')) {
+      const panes = tokyoPaneAttribute(geometry.getAttribute('position').array, geometry.index ? geometry.index.array : null);
+      geometry.setAttribute('tokyoPane', new THREE.BufferAttribute(panes, 4));
+      paned.push(geometry);
+    }
     for (const material of materials) {
       if (!(material instanceof THREE.MeshStandardMaterial) || seen.has(material)) continue;
       seen.add(material);
@@ -241,16 +257,19 @@ export const applyTokyoWeathering = (root: THREE.Object3D): TokyoWeathering => {
         previousCompile.call(material, shader, renderer);
         shader.uniforms.uTokyoWeatherAmount = amount;
         shader.uniforms.uTokyoWeatherProfile = profileUniform;
-        shader.vertexShader = replaceChunk(shader.vertexShader, '#include <common>', `#include <common>\n${VARYINGS}`);
+        shader.uniforms.uTokyoPaneLit = litWindows;
+        shader.uniforms.uTokyoPaneTones = tones;
+        shader.vertexShader = replaceChunk(shader.vertexShader, '#include <common>', `#include <common>\nattribute vec4 tokyoPane;\n${VARYINGS}`);
         shader.vertexShader = replaceChunk(shader.vertexShader, '#include <project_vertex>', `#include <project_vertex>
           vTokyoWeatherPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
-          vTokyoWeatherNormal = inverseTransformDirection(transformedNormal, viewMatrix);`);
+          vTokyoWeatherNormal = inverseTransformDirection(transformedNormal, viewMatrix);
+          vTokyoPane = vec4((modelMatrix * vec4(tokyoPane.xyz, 1.0)).xyz, tokyoPane.w);`);
         shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', `#include <common>\n${SURFACE_FUNCTIONS}`);
-        shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${SURFACE_FRAGMENT}`);
+        shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${SURFACE_FRAGMENT}\n${TW_PANE_GLSL}`);
         shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           if (uTokyoWeatherAmount > 0.0) normal = twReliefNormal(-vViewPosition, normal, twHeight);`);
         shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          totalEmissiveRadiance *= twGlassTransmission;`);
+          ${TW_PANE_EMISSION_GLSL}`);
       };
       const cacheKey = () => `${baseKey}|${TOKYO_WEATHERING_KEY}`;
       material.onBeforeCompile = compile;
@@ -268,11 +287,16 @@ export const applyTokyoWeathering = (root: THREE.Object3D): TokyoWeathering => {
     setAmount(value) {
       if (!disposed) amount.value = Number.isFinite(value) ? THREE.MathUtils.clamp(value, 0, 1) : 0;
     },
+    setLitWindows(share) {
+      if (!disposed) litWindows.value = Number.isFinite(share) ? THREE.MathUtils.clamp(share, 0, 1) : 0;
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
       restore.forEach((release) => release());
       restore.length = 0;
+      paned.forEach((geometry) => geometry.deleteAttribute('tokyoPane'));
+      paned.length = 0;
       seen.clear();
     },
   };

@@ -25,6 +25,7 @@ export const tokyoFutureLoopSchema = baseBackgroundSchema.extend({
   filmGrain: z.number().min(0).max(1).describe('Subtle deterministic film grain').default(0.4),
   signFlicker: z.number().min(0).max(1).describe('Slow breathing of the lit signs and short failures of a few nearby neon tubes; zero holds every sign steady').default(0.5),
   wind: z.number().min(0).max(1).describe('Sway of the paper lanterns and the overhead cables; zero holds them still').default(0.5),
+  litWindows: z.number().min(0).max(1).describe('Share of the upper windows with a room light on; zero leaves the facades as dark as the model').default(0.3),
 });
 
 export type TokyoFutureLoopProps = z.infer<typeof tokyoFutureLoopSchema>;

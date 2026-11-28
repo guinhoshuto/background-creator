@@ -66,7 +66,7 @@ const replaceOnce = (source: string, chunk: string, replacement: string) => {
 };
 
 export type TokyoScene = {
-  draw: (frame: number, duration: number, props: Pick<TokyoFutureLoopProps, 'rain' | 'atmosphere' | 'glow' | 'cameraMotion' | 'backgroundColor' | 'weathering' | 'cinematic' | 'filmGrain' | 'signFlicker' | 'wind'>) => void;
+  draw: (frame: number, duration: number, props: Pick<TokyoFutureLoopProps, 'rain' | 'atmosphere' | 'glow' | 'cameraMotion' | 'backgroundColor' | 'weathering' | 'cinematic' | 'filmGrain' | 'signFlicker' | 'wind' | 'litWindows'>) => void;
   dispose: () => void;
 };
 
@@ -106,7 +106,7 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
   scene.fog = new THREE.FogExp2(palette.fog, 0.011);
   const camera = new THREE.PerspectiveCamera(52, width / height, 0.15, 420);
   scene.add(gltf.scene);
-  const weathering = applyTokyoWeathering(gltf.scene);
+  const weathering = applyTokyoWeathering(gltf.scene, palette.windows.map(linearRole));
   addTokyoStreetDebris(scene, seed);
   addTokyoPropSurfaces(scene, details);
   const lanterns = addTokyoPaperLanterns(scene, loopSeconds);
@@ -252,6 +252,7 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
       (scene.fog as THREE.FogExp2).density = props.atmosphere * 0.012;
       fog.draw(motion.phase, props.atmosphere);
       weathering.setAmount(props.weathering);
+      weathering.setLitWindows(props.litWindows);
       roadMaterial.uniforms.weathering!.value = props.weathering;
       film.uniforms.phase!.value = motion.phase;
       film.uniforms.amount!.value = props.cinematic;

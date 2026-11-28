@@ -93,8 +93,16 @@ npm run render:mp4 -- TokyoFutureLoop --props presets/tokyo-after-rain.json
   they did before. The numbers live in `TOKYO_SIGN_LIFE`, `TOKYO_LANTERN_SWAY`, `TOKYO_CABLES` and `TOKYO_STEAM`
   (`src/backgrounds/tokyo/motion.ts`); bursts and pendulum periods are in seconds, so both callers of the scene pass
   the loop length (`loopSeconds`: frames divided by fps), which the rain uses too.
+- Lit rooms: `litWindows` (0 to 1, default 0.3) is the share of the window panes above the shops with a room light
+  on; at 0 the facades stay as dark as the model. Each glass mesh carries the centre and half-height of its panes
+  (`tokyoPaneAttribute`), and a hash of that centre picks the lit rooms, one of three lamps (`palette.windows`:
+  tungsten, pale warm and cold fluorescent, derived from the warm and cool palette roles) and a brightness; the
+  light is brighter under the ceiling, shaded at the sill, capped under the bloom threshold and faded where a pane
+  is smaller than a pixel. It is static, sits behind the dirt of the glass and does not depend on `weathering`;
+  blinds, curtains and frames stay in front of it. Shop fronts and the tower's curtain wall are left out by height
+  and size. The numbers live in `TW_PANE` (`src/backgrounds/tokyo/windows.ts`), which also builds the shader text.
 - Every animated value derives from the requested frame. Camera, neon, signs, lanterns, cables, water and steam preserve the loop seam.
-- `rain`, `atmosphere`, `glow`, `cameraMotion`, `weathering`, `cinematic`, `filmGrain`, `signFlicker` and `wind` control the scene. `seed` changes the rain distribution, which signs fail and the steam.
+- `rain`, `atmosphere`, `glow`, `cameraMotion`, `weathering`, `cinematic`, `filmGrain`, `signFlicker`, `wind` and `litWindows` control the scene. `seed` changes the rain distribution, which signs fail and the steam.
   Architecture uses its fixed generation seed.
 - `colors` takes exactly three `#RRGGBB` light colours: cool neon, hot neon and warm shop light. The default and the
   preset are the colours baked into the asset (`TOKYO_BASE` in `src/backgrounds/tokyo/palette.ts`), which draw the

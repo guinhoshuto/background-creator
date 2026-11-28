@@ -184,14 +184,14 @@ test('Tokyo weathering shader is assembled from the tested constants', () => {
   assert.ok(fragment.includes('float mottling = twPatchNoise(p * 2.7 + vec3(43.1, 19.6, 8.2));'));
   assert.ok(fragment.includes('float chipField = twPatchNoise(p * 11.5 + vec3(5.4, 72.6, 91.7));'));
   assert.ok(fragment.includes('float chips = smoothstep(0.58, 0.74, chipField * 0.7 + wash * 0.3);'));
-  assert.equal(TOKYO_WEATHERING_KEY, 'tokyo-weathering-v3');
+  assert.equal(TOKYO_WEATHERING_KEY, 'tokyo-weathering-v4');
 });
 
 test('Tokyo weathering compiles into a fragment that declares what it calls', () => {
   const material = new THREE.MeshStandardMaterial({name: 'paint'});
   const baseKey = material.customProgramCacheKey();
-  const weathering = applyTokyoWeathering(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material));
-  assert.equal(material.customProgramCacheKey(), `${baseKey}|tokyo-weathering-v3`);
+  const weathering = applyTokyoWeathering(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material), [[1, 0.5, 0.2], [0.9, 0.7, 0.5], [0.5, 0.7, 0.8]]);
+  assert.equal(material.customProgramCacheKey(), `${baseKey}|tokyo-weathering-v4`);
   const shader = {
     uniforms: {} as Record<string, unknown>,
     vertexShader: THREE.ShaderLib.standard.vertexShader,
