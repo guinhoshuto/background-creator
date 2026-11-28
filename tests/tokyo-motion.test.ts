@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {TAU} from '../src/loop';
+import {createSeededRandom, TAU} from '../src/loop';
 import {
   createTokyoSignLife, createTokyoSteam, getTokyoCableSway, getTokyoLanternSway, getTokyoSignLevel, getTokyoSteamState,
-  TOKYO_CABLE_VERTEX, TOKYO_STEAM, tokyoCableBundle, tokyoCableWeight, tokyoLanternTurns, tokyoSignFrameIndex, type TokyoSignFinish,
+  TOKYO_CABLE_VERTEX, TOKYO_SIGN_LIFE, TOKYO_STEAM, tokyoCableBundle, tokyoCableWeight, tokyoLanternTurns, tokyoSignFrameIndex, type TokyoSignFinish,
 } from '../src/backgrounds/tokyo/motion';
 import {tokyoSignFinish} from '../src/backgrounds/tokyo/signs';
 import {tokyoFutureLoopSchema} from '../src/backgrounds/TokyoFutureLoop';
@@ -31,10 +31,12 @@ const SIGNS: {z: number; finish: TokyoSignFinish}[] = [
   {z: 4.648, finish: 'paint'}, {z: -22.652, finish: 'tiles'}, {z: -9.782, finish: 'wayfinding'}, {z: -22.932, finish: 'lightbox'},
 ];
 const NEAR_TUBES = [0, 1, 3, 4, 5];
+// Tube 0 is the nearest to the camera, the largest on screen: it only breathes.
+const FAILING_TUBES = [1, 3, 4, 5];
 const LIT = [0, 1, 2, 3, 4, 5, 6, 7, 11];
 const SEEDS = Array.from({length: 40}, (_, index) => 2089 + index * 17);
 
-test('Tokyo sign life is seeded: lit signs breathe and three nearby tubes fail away from the seam', () => {
+test('Tokyo sign life is seeded: lit signs breathe and two or three nearby tubes fail away from the seam', () => {
   assert.deepEqual(createTokyoSignLife(SIGNS, 2089), createTokyoSignLife(SIGNS, 2089));
   assert.notDeepEqual(createTokyoSignLife(SIGNS, 2089), createTokyoSignLife(SIGNS, 2090));
   const depths: number[] = [];
@@ -43,6 +45,10 @@ test('Tokyo sign life is seeded: lit signs breathe and three nearby tubes fail a
   const turns = new Set<number>();
   const counts = new Set<number>();
   const failed = new Set<number>();
+  const failingCounts = new Set<number>();
+  const phases: number[] = [];
+  // Where a burst starts inside its own share of the window: 0 at its start, 1 at its end.
+  const slotShares: number[] = [];
   // Steps after the first of every burst, and the bursts that stutter: lit steps among the failed ones.
   const later: boolean[] = [];
   let bursts = 0;
@@ -51,7 +57,10 @@ test('Tokyo sign life is seeded: lit signs breathe and three nearby tubes fail a
     const life = createTokyoSignLife(SIGNS, seed);
     assert.equal(life.length, SIGNS.length);
     const failing = life.flatMap((item, index) => item.bursts.length > 0 ? [index] : []);
-    assert.equal(failing.length, 3, 'three signs fail');
+    // Three nearby tubes are drawn; a draw that lands on the nearest one is spent, and no other sign takes its place.
+    assert.ok(failing.length === 2 || failing.length === 3, 'two or three signs fail');
+    failingCounts.add(failing.length);
+    assert.equal(life[0]!.bursts.length, 0, 'the nearest tube never fails');
     for (const index of failing) {
       assert.ok(NEAR_TUBES.includes(index), `sign ${index} is not a nearby tube`);
       failed.add(index);
@@ -60,10 +69,16 @@ test('Tokyo sign life is seeded: lit signs breathe and three nearby tubes fail a
       if (LIT.includes(index)) {
         assert.ok(item.depth >= 0.08 && item.depth <= 0.2, 'breathing depth');
         depths.push(item.depth);
+        phases.push(item.phase);
       } else assert.equal(item.depth, 0, 'a board that gives off no light holds its level');
       assert.ok(Number.isInteger(item.turns) && item.turns >= 2 && item.turns <= 5, 'whole turns');
       turns.add(item.turns);
       counts.add(item.bursts.length);
+      item.bursts.forEach((burst, order) => {
+        const share = (burst.start - 0.08) / (0.8 / item.bursts.length) - order;
+        assert.ok(share >= -1e-9 && share < 1, 'a burst starts inside its own share of the window');
+        slotShares.push(share);
+      });
       for (const burst of item.bursts) {
         assert.ok(burst.start >= 0.08 && burst.start < 0.88, 'burst start');
         assert.ok(burst.start + burst.length <= 0.93 + 1e-9, 'a burst ends before the seam');
@@ -79,7 +94,15 @@ test('Tokyo sign life is seeded: lit signs breathe and three nearby tubes fail a
   }
   assert.deepEqual([...turns].sort(), [2, 3, 4, 5]);
   assert.deepEqual([...counts].sort(), [0, 1, 2]);
-  assert.deepEqual([...failed].sort((a, b) => a - b), NEAR_TUBES);
+  assert.deepEqual([...failed].sort((a, b) => a - b), FAILING_TUBES);
+  assert.deepEqual([...failingCounts].sort(), [2, 3]);
+  assert.equal(TOKYO_SIGN_LIFE.steadyNearest, 1, 'one tube, the nearest, is held steady');
+  // Every lit sign breathes from its own seeded phase, anywhere in the turn.
+  assert.ok(Math.min(...phases) >= 0 && Math.min(...phases) < 0.3 && Math.max(...phases) > TAU - 0.3 && Math.max(...phases) < TAU, 'breathing phase spread');
+  // The lightbox never fails, so only its breathing can tell two seeds apart.
+  assert.notDeepEqual(createTokyoSignLife(SIGNS, 2089)[2], createTokyoSignLife(SIGNS, 2090)[2]);
+  // Bursts start anywhere in their share of the window, so two signs rarely fail in the same instant.
+  assert.ok(Math.min(...slotShares) < 0.1 && Math.max(...slotShares) > 0.9, 'burst starts are scattered inside their share');
   const failShare = later.filter(Boolean).length / later.length;
   assert.ok(later.length > 1000 && failShare > 0.44 && failShare < 0.56, `half of the later steps fail, got ${failShare}`);
   assert.ok(stuttering / bursts > 0.9, 'a burst stutters, it does not hold the sign dark');
@@ -97,6 +120,51 @@ test('Tokyo sign life is seeded: lit signs breathe and three nearby tubes fail a
       }
     }
   }
+});
+
+// The four nearby tubes of the street at their place in the sign list (public/tokyo/organic/tokyo-signs.json):
+// 23 the blade nearest to the camera, 25 a blade high beside it, 32 a wide board and 33 a blade further down.
+const STREET: {z: number; finish: TokyoSignFinish}[] = Array.from({length: 46}, () => ({z: -60, finish: 'paint'}));
+STREET[23] = {z: 4.648, finish: 'neon'};
+STREET[25] = {z: 1.398, finish: 'neon'};
+STREET[32] = {z: -22.932, finish: 'neon'};
+STREET[33] = {z: -25.902, finish: 'neon'};
+
+test('Tokyo nearest tube sign only breathes on the preset seed, and the two further down the street keep their bursts', () => {
+  const life = createTokyoSignLife(STREET, 2089);
+  // The draw of this seed is 23, 32 and 33, as it was while the nearest still failed: no other sign takes its turn.
+  assert.deepEqual(life.flatMap((item, index) => item.bursts.length > 0 ? [index] : []), [32, 33]);
+  // The frames of a 720-frame loop where each sign is in a burst, as measured before the nearest was held steady.
+  const frames = (index: number) => life[index]!.bursts.map(({start, length}) => [Math.ceil(start * 720), Math.ceil((start + length) * 720) - 1]);
+  assert.deepEqual(frames(32), [[426, 444]]);
+  assert.deepEqual(frames(33), [[419, 449]]);
+  // Through the frames where it used to stutter (215 to 242), the nearest sign is on its slow breath alone.
+  const steady = life[23]!;
+  assert.ok(steady.depth >= 0.08 && steady.depth <= 0.2);
+  for (let frame = 210; frame <= 246; frame++) {
+    const phase = TAU * frame / 720;
+    near(getTokyoSignLevel(steady, phase, 0.5), 1 + steady.depth * 0.5 * Math.sin(steady.turns * phase + steady.phase));
+    near(getTokyoSignLevel(steady, phase, 1), 1 + steady.depth * Math.sin(steady.turns * phase + steady.phase));
+    const step = Math.abs(getTokyoSignLevel(steady, TAU * (frame + 2) / 720, 0.5) - getTokyoSignLevel(steady, phase, 0.5));
+    assert.ok(step < 0.01, `frame ${frame}: the level moves ${step} in two frames`);
+  }
+  // The two further down still fail: inside a burst the level drops well under the breath.
+  assert.ok(getTokyoSignLevel(life[32]!, TAU * 426.5 / 720, 0.5) < 0.5);
+  assert.ok(getTokyoSignLevel(life[33]!, TAU * 419.5 / 720, 0.5) < 0.5);
+  // Nearest means depth, not order: with the two blades swapped in depth, sign 25 is the steady one.
+  const swapped = STREET.map((sign, index) => index === 23 ? {...sign, z: 1.398} : index === 25 ? {...sign, z: 4.648} : sign);
+  for (const seed of SEEDS) assert.equal(createTokyoSignLife(swapped, seed)[25]!.bursts.length, 0, 'the nearest tube never fails');
+  assert.ok(SEEDS.some((seed) => createTokyoSignLife(swapped, seed)[23]!.bursts.length > 0), 'the blade behind it may fail');
+  // Finding the nearest leaves the draw alone: the list is not in depth order here, the seed still draws 23, 32 and 33,
+  // and none of them is the steady one.
+  assert.deepEqual(createTokyoSignLife(swapped, 2089).flatMap((item, index) => item.bursts.length > 0 ? [index] : []), [23, 32, 33]);
+  // Two tubes at one depth: the first in the list is the steady one, and the other may fail.
+  const tied = STREET.map((sign, index) => index === 25 ? {...sign, z: 4.648} : sign);
+  for (const seed of SEEDS) assert.equal(createTokyoSignLife(tied, seed)[23]!.bursts.length, 0, 'the first of two tubes at one depth never fails');
+  assert.ok(SEEDS.some((seed) => createTokyoSignLife(tied, seed)[25]!.bursts.length > 0), 'the second of them may fail');
+  // A lone nearby tube is the nearest one: nothing fails.
+  const lone = STREET.map((sign, index) => index === 23 ? sign : {...sign, finish: 'paint' as const});
+  for (const seed of SEEDS) assert.ok(createTokyoSignLife(lone, seed).every((item) => item.bursts.length === 0));
 });
 
 test('Tokyo sign levels repeat, hold the seam and never go dark', () => {
@@ -275,6 +343,9 @@ test('Tokyo steam is seeded and leaves the manholes and the shop vents', () => {
   const manholePeaks: number[] = [];
   const ventPeaks: number[] = [];
   const slotShares: number[] = [];
+  const scatterX: number[] = [];
+  const scatterZ: number[] = [];
+  const swayPhases: number[] = [];
   for (const seed of SEEDS) {
     const puffs = createTokyoSteam(seed);
     assert.equal(puffs.length, 40);
@@ -293,6 +364,10 @@ test('Tokyo steam is seeded and leaves the manholes and the shop vents', () => {
       drifts.push(puff.drift);
       peaks.push(puff.peak / strength);
       (y < 0.1 ? manholePeaks : ventPeaks).push(puff.peak);
+      scatterX.push(puff.x - x);
+      scatterZ.push(puff.z - z);
+      assert.ok(puff.swayPhase >= 0 && puff.swayPhase < TAU, 'sway phase');
+      swayPhases.push(puff.swayPhase);
     });
   }
   assert.deepEqual([...turns].sort(), [2, 3, 4]);
@@ -305,13 +380,30 @@ test('Tokyo steam is seeded and leaves the manholes and the shop vents', () => {
   assert.ok(Math.max(...manholePeaks) > 0.2, 'manhole steam is still there');
   assert.ok(Math.min(...slotShares) < 0.05 && Math.max(...slotShares) > 0.95, 'puffs are scattered inside their eighth');
   assert.equal(TOKYO_STEAM.gain, 1.1, 'steam brightness over its body colour');
+  // The puffs of a source are scattered 0.3 m around it, to both sides, and waver out of step.
+  assert.ok(Math.min(...scatterX) < -0.14 && Math.max(...scatterX) > 0.14, 'scatter across the street');
+  assert.ok(Math.min(...scatterZ) < -0.14 && Math.max(...scatterZ) > 0.14, 'scatter along the street');
+  assert.ok(Math.min(...swayPhases) < 0.3 && Math.max(...swayPhases) > TAU - 0.3, 'sway phase spread');
+  // The first puff by hand: the generator of seed + 7919 gives x, z, turns, share of the rise, rise, lean and sway phase, in that order.
+  const random = createSeededRandom(2089 + 7919);
+  const first = createTokyoSteam(2089)[0]!;
+  near(first.x, 2.8 + (random() - 0.5) * 0.3);
+  near(first.z, 0 + (random() - 0.5) * 0.3);
+  random(); random(); random(); random();
+  near(first.swayPhase, random() * TAU);
 });
 
 test('Tokyo steam rises, widens, fades and starts again from nothing', () => {
+  let widest = 0;
   for (const puff of createTokyoSteam(2089)) {
     const at = (progress: number) => getTokyoSteamState(puff, TAU * (1 + progress - puff.offset) / puff.turns);
     for (const progress of [0.075, 0.25, 0.5, 0.75]) {
       const state = at(progress);
+      // The waver: a quarter of a metre by the top, one turn per loop, each puff from its own phase.
+      const phase = TAU * (1 + progress - puff.offset) / puff.turns;
+      const waver = 0.25 * Math.sin(phase + puff.swayPhase);
+      near(state.x, puff.x + progress * (puff.drift + waver));
+      widest = Math.max(widest, Math.abs(waver));
       near(state.progress, progress);
       near(state.y, puff.y + puff.rise * progress);
       near(state.scale, 1 + 2.4 * progress);
@@ -335,6 +427,7 @@ test('Tokyo steam rises, widens, fades and starts again from nothing', () => {
     for (let sample = 0; sample < 4000; sample++) strongest = Math.max(strongest, getTokyoSteamState(puff, TAU * sample / 4000).opacity);
     assert.ok(strongest > 0.50 * puff.peak && strongest < 0.54 * puff.peak, 'opacity envelope');
   }
+  assert.ok(widest > 0.24, 'the waver is there');
 });
 
 test('Tokyo street motion is wired to the scene, the props and the loop length', () => {
@@ -373,8 +466,17 @@ test('Tokyo street motion is wired to the scene, the props and the loop length',
   // The pivot sits where the cord meets the bracket, and the lantern hangs below it.
   assert.ok(lanterns.includes('pivot.position.set(x, BRACKET_Y, z);'));
   assert.ok(lanterns.includes('const drop = y - BRACKET_Y;'));
+  // Paper, collars, cord and light are children of the pivot, placed from it: a piece left on the group would not swing.
+  for (const text of [
+    'pivot.add(paper);', 'pivot.add(collar);', 'pivot.add(light);',
+    'paper.position.set(0, drop, 0);', 'light.position.set(0, drop, 0);',
+    'new THREE.Vector3(0, drop + collarOffset, 0), new THREE.Vector3(0, 0, 0), 0.009, cord, pivot);',
+  ]) assert.ok(lanterns.includes(text), `lanterns.ts lacks: ${text}`);
   // Both callers of the scene pass the loop length in seconds: frames divided by fps.
-  assert.ok(source('src/backgrounds/TokyoFutureLoop.tsx').includes('loopSeconds: durationInFrames / fps,'));
+  const loop = source('src/backgrounds/TokyoFutureLoop.tsx');
+  assert.ok(loop.includes('loopSeconds: durationInFrames / fps,'));
+  // The scene is built again when the loop length changes, since it is built with it.
+  assert.ok(loop.includes('}, [width, height, durationInFrames, fps, props.seed, colorKey, handle]);'));
   assert.ok(source('scripts/tokyo-preview.ts').includes('colors:props.colors,loopSeconds:duration/60}'));
 });
 

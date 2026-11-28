@@ -225,19 +225,23 @@ test('Tokyo street light follows the level of its signs, so a wall dims with the
   for (const light of lights.slice(1)) near(getTokyoStreetLightLevel(light, failed), 1);
   near(getTokyoStreetLightLevel(lights[0]!, steady.map(() => 0.5)), 0.5);
 
-  // The real flicker on the preset seed: sign 23 stutters around frame 216 of 720 and is steady at 214.
+  // The real flicker on the preset seed: the nearest tube (sign 23, front right) only breathes, and the two tubes of the
+  // mid right (signs 32 and 33) are steady at frame 416 of 720 and both in a failed step at 427.
   const life = createTokyoSignLife(SIGNS.map((sign) => ({z: sign.position[2], finish: sign.finish})), 2089);
-  assert.ok(life[23]!.bursts.length > 0, 'the front right tube is one of the failing signs');
+  assert.equal(life[23]!.bursts.length, 0, 'the front right tube only breathes');
+  assert.ok(life[32]!.bursts.length > 0 && life[33]!.bursts.length > 0, 'the two tubes of the mid right fail');
   const levels = (frame: number, amount: number) => life.map((sign) => getTokyoSignLevel(sign, TAU * frame / 720, amount));
-  const before = getTokyoStreetLightLevel(lights[0]!, levels(214, 1));
-  const during = getTokyoStreetLightLevel(lights[0]!, levels(216, 1));
+  const before = getTokyoStreetLightLevel(lights[5]!, levels(416, 1));
+  const during = getTokyoStreetLightLevel(lights[5]!, levels(427, 1));
   assert.ok(before > 0.85 && before < 1.15, `steady light before the burst: ${before}`);
-  assert.ok(during < 0.6 * before, `the light drops with its sign: ${during} against ${before}`);
-  assert.ok(during > 0.25, 'the amber tube of the group keeps its share');
-  // A light with no failing sign holds its level through the same frames.
+  assert.ok(during < 0.6 * before, `the light drops with its signs: ${during} against ${before}`);
+  assert.ok(during > 0.05, 'failed tubes dim and never go dark');
+  // The front right light, whose tube no longer fails, and a light with no failing sign hold their level
+  // through the frames where the front right tube used to stutter.
+  near(getTokyoStreetLightLevel(lights[0]!, levels(216, 1)), getTokyoStreetLightLevel(lights[0]!, levels(214, 1)), 0.02);
   near(getTokyoStreetLightLevel(lights[2]!, levels(216, 1)), getTokyoStreetLightLevel(lights[2]!, levels(214, 1)), 0.02);
   // With signFlicker 0 nothing moves.
-  near(getTokyoStreetLightLevel(lights[0]!, levels(216, 0)), 1);
+  near(getTokyoStreetLightLevel(lights[5]!, levels(427, 0)), 1);
 
   const scene = source('src/backgrounds/tokyo/scene.ts');
   for (const text of [

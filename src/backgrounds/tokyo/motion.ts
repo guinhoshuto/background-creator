@@ -225,8 +225,10 @@ export const TOKYO_SIGN_LIFE = {
   breathing: ['neon', 'lightbox'], failing: ['neon'],
   /** Breathing depth at signFlicker 1, base and seeded spread, and its whole turns per loop. */
   depth: 0.08, depthSpread: 0.12, turns: 2, turnsSpread: 4,
-  /** How many nearby tube signs fail, and how near: z above this. */
+  /** How many nearby tube signs are drawn to fail, and how near: z above this. */
   failCount: 3, nearZ: -30,
+  /** The nearest of those tubes fills the most of the frame: it only breathes, and a draw that lands on it is spent. */
+  steadyNearest: 1,
   /** Bursts per loop of a failing sign, base and spread. */
   bursts: 1, burstsSpread: 2,
   /** A burst starts inside this share of the loop, so none crosses the seam. */
@@ -269,9 +271,13 @@ export const createTokyoSignLife = (
     .filter(({sign}) => hasFinish(TOKYO_SIGN_LIFE.failing, sign.finish))
     .filter(({sign}) => sign.z > TOKYO_SIGN_LIFE.nearZ)
     .map(({index}) => index);
+  // Nearest first; two tubes at one depth keep their order in the list.
+  const steady = [...candidates].sort((a, b) => signs[b]!.z - signs[a]!.z).slice(0, TOKYO_SIGN_LIFE.steadyNearest);
   const pick = createSeededRandom(seed + 5381);
   for (let n = 0; n < TOKYO_SIGN_LIFE.failCount && candidates.length > 0; n++) {
     const index = candidates.splice(Math.floor(pick() * candidates.length), 1)[0]!;
+    // The draw stays as it was, so the other signs keep their turn and their bursts.
+    if (steady.includes(index)) continue;
     const random = createSeededRandom(seed + index * 197 + 3301);
     const count = TOKYO_SIGN_LIFE.bursts + Math.floor(random() * TOKYO_SIGN_LIFE.burstsSpread);
     const slot = (TOKYO_SIGN_LIFE.windowTo - TOKYO_SIGN_LIFE.windowFrom) / count;
