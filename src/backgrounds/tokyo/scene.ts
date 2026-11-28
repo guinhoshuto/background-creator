@@ -22,8 +22,8 @@ import {addTokyoPaperLanterns} from './lanterns';
 import {applyTokyoWeathering} from './weathering';
 import {getTokyoPalette, getTokyoSignColor, retintTokyoMaterial} from './palette';
 import {
-  getTokyoStreetLightLevel, linearRole, pickTokyoSignHalos, TOKYO_AMBIENT, TOKYO_SIGN_HALO, TOKYO_STREET_LIGHT,
-  tokyoLightSign, tokyoNeonBody, tokyoShaderLights, tokyoSignHaloOpacity, tokyoSignHaloTexels, tokyoStreetLightColors, tokyoStreetLights,
+  getTokyoStreetLightLevel, linearRole, pickTokyoSignHalos, TOKYO_AMBIENT, TOKYO_NEON_BODY, TOKYO_SIGN_HALO, TOKYO_STREET_LIGHT,
+  tokyoLightSign, tokyoShaderLights, tokyoSignHaloOpacity, tokyoSignHaloTexels, tokyoStreetLightColors, tokyoStreetLights,
 } from './lights';
 
 const signSchema = z.object({
@@ -131,8 +131,6 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
         if (emissive && body) {
           material.emissive.setRGB(emissive[0], emissive[1], emissive[2], THREE.LinearSRGBColorSpace);
           material.color.setRGB(body[0], body[1], body[2], THREE.LinearSRGBColorSpace);
-          // A tube gives light and returns next to none of the street light: its body keeps a small share of that colour.
-          material.color.fromArray(tokyoNeonBody(body));
           neonMaterials.add(material.name);
         }
         if (material.emissiveIntensity > 0 && material.emissive.getHex() !== 0) {
@@ -146,7 +144,8 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
   }
 
   // The luminous frame of a sign is part of a neon batch of the city model, not of its panel: tag the frame
-  // vertices with their sign, so a frame breathes and fails with the face it surrounds.
+  // vertices with their sign, so a frame breathes and fails with the face it surrounds. The same tag dims the body
+  // of a frame under the street lights; the rest of the batch (awning strips, facade trims, lamp heads) keeps its own.
   const signLevels = {value: signs.map(() => 1)};
   const cableSway = {value: TOKYO_CABLES.bundles.map(() => new THREE.Vector2())};
   let framedSigns = 0;
@@ -165,11 +164,13 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
       object.geometry.setAttribute('tokyoSign', new THREE.BufferAttribute(tags, 1));
       hookTokyoMaterial(object.material, 'tokyo-sign-frame', (shader) => {
         shader.uniforms.uTokyoSignLevel = signLevels;
+        shader.uniforms.uTokyoFrameBody = {value: TOKYO_NEON_BODY};
         shader.vertexShader = replaceOnce(shader.vertexShader, '#include <common>', '#include <common>\nattribute float tokyoSign;\nvarying float vTokyoSign;');
         shader.vertexShader = replaceOnce(shader.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvTokyoSign = tokyoSign;');
-        shader.fragmentShader = replaceOnce(shader.fragmentShader, '#include <common>', `#include <common>\nuniform float uTokyoSignLevel[${signs.length}];\nvarying float vTokyoSign;`);
+        shader.fragmentShader = replaceOnce(shader.fragmentShader, '#include <common>', `#include <common>\nuniform float uTokyoSignLevel[${signs.length}];\nuniform float uTokyoFrameBody;\nvarying float vTokyoSign;`);
         shader.fragmentShader = replaceOnce(shader.fragmentShader, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          if (vTokyoSign > -0.5) totalEmissiveRadiance *= uTokyoSignLevel[int(vTokyoSign + 0.5)];`);
+          if (vTokyoSign > -0.5) totalEmissiveRadiance *= uTokyoSignLevel[int(vTokyoSign + 0.5)];
+          if (vTokyoSign > -0.5) diffuseColor.rgb *= uTokyoFrameBody;`);
       });
     }
     if (object.material.name === 'metal') {
