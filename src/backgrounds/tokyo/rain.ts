@@ -16,7 +16,7 @@ const f = (value: number) => {
 
 /**
  * Rain is seen mostly where the street lighting catches it. No luminous white overlay. The lights are
- * the street lights of the signs (`lights.ts`), each with the rain tints of its palette roles.
+ * the street lights (`lights.ts`: the sign lights and the fill lights), each with the rain tints of its palette roles.
  */
 export const tokyoRainLight = (tints: TokyoPalette['rainTints'], lights: readonly TokyoStreetLight[] = []) => /* glsl */ `${
   tokyoStreetLightGlsl('tokyoStreetRain', tokyoShaderLights(lights, lights.map((light) => tokyoStreetLightColor(light, tints))), 'rain')}

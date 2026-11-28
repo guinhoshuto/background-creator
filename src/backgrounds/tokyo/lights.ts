@@ -1,9 +1,11 @@
-// Street light of the Tokyo signs, as pure arithmetic: no THREE and no DOM, so the scene, the shaders
-// and the node tests share it. The luminous signs are the only source of coloured light: the point
-// lights on walls and pavement, the light rain catches, the tint of the asphalt and of the low mist
-// and the haze around a sign all come from `pickTokyoStreetLights`, and follow the sign levels.
+// Street light of Tokyo, as pure arithmetic: no THREE and no DOM, so the scene, the shaders and the
+// node tests share it. Two lists make it: the lights of the luminous signs (`pickTokyoStreetLights`),
+// which tint what is near a sign and follow the sign levels, and under them four steady fill lights
+// (`tokyoFillLights`) that keep the street cool on the left and warm on the right. The point lights on
+// walls and pavement, the light rain catches and the tint of the asphalt and of the low mist read both
+// through `tokyoStreetLights`; the haze around a sign comes from its sign alone.
 import type {TokyoSignFinish} from './motion';
-import {hexToRgb, srgbToLinear, TOKYO_SIGN_ROLES, type Rgb, type TokyoRole} from './palette';
+import {hexToRgb, srgbToLinear, TOKYO_LIGHTS, TOKYO_SIGN_ROLES, type Rgb, type TokyoRole} from './palette';
 
 type Vec3 = readonly [number, number, number];
 
@@ -24,7 +26,7 @@ export const TOKYO_SIGN_GLOW: Record<TokyoSignFinish, number> = {
 };
 
 export const TOKYO_STREET_LIGHT = {
-  /** Lights in the scene. The count is fixed: a light changes its intensity, never its visibility. */
+  /** Sign lights in the scene. The count is fixed: a light changes its intensity, never its visibility. */
   count: 8,
   /** Signs at or behind this z give no street light: past it the haze hides a wall tint. */
   nearZ: -50,
@@ -36,16 +38,48 @@ export const TOKYO_STREET_LIGHT = {
    * pavement, and `forward` metres in front of the sign faces (they face +z).
    */
   toStreet: 2, facade: 9.4, maxHeight: 4.8, forward: 0.6,
-  /** Summed light weight (m² of face x brightness x glow) at which a group reaches full power. */
-  fullWeight: 8,
+  /**
+   * Summed light weight (m² of face x brightness x glow) at which a group reaches full power. Under it the power is
+   * the share of that weight: half the lit face gives half the light, so one small lightbox tints its wall and
+   * never washes the colour of the street fill off it.
+   */
+  fullWeight: 5.5,
   /**
    * How far the strongest palette role of a group takes the colour of its light: the role shares are raised to
    * this power, so a mixed group keeps a sign colour where the plain mean of its signs turns brown.
    */
   roleFocus: 3,
   /** THREE.PointLight intensity at full power, its cut-off distance in metres and its decay. */
-  intensity: 106, range: 12, decay: 2,
+  intensity: 92, range: 9, decay: 2,
 } as const;
+
+/**
+ * The street's own light, under the sign lights: four steady point lights that keep the night cool on the left
+ * front and warm on the right, also where no luminous sign hangs. They never flicker.
+ */
+export const TOKYO_STREET_FILL = {
+  /**
+   * Where each hangs (x and z, in metres) and its share of `intensity`, in the order of `TOKYO_LIGHTS` in
+   * `palette.ts`, which gives each its colour and its role. The front left one leads: no luminous sign lights
+   * that front. The front right one stays low, since the tube sign beside it lights that wall and the wall has
+   * to dim when the tube fails; the two deeper ones stay low under the sign lights of their stretch.
+   */
+  sites: [
+    {x: -7.8, z: 0, gain: 1},
+    {x: 7.8, z: -4, gain: 0.18},
+    {x: -7.8, z: -27, gain: 0.15},
+    {x: 7.8, z: -48, gain: 0.15},
+  ],
+  /** Height of the four, in metres. */
+  height: 4.8,
+  /** THREE.PointLight intensity at gain 1 and the cut-off distance in metres; the decay is the one of the sign lights. */
+  intensity: 125, range: 26,
+  /** What a fill light at gain 1 hands to rain, asphalt and mist, against a sign light at full power. */
+  spill: 0.15,
+} as const;
+
+/** Lights the scene makes and the shaders compile: the sign lights and the fill lights. */
+export const TOKYO_STREET_LIGHT_TOTAL = 12;
 
 /**
  * Sky and moon, 15% under what they were before the signs lit the street: at the old level the ambient
@@ -56,9 +90,9 @@ export const TOKYO_AMBIENT = {sky: 1.53, moon: 2.04} as const;
 /** What the street light hands to surfaces that no point light reaches. Distances in metres. */
 export const TOKYO_LIGHT_SPILL = {
   /** Asphalt: colour * roadGain / (1 + d² * roadFalloff), over the dry patches. */
-  roadGain: 0.02, roadFalloff: 0.05,
+  roadGain: 0.01, roadFalloff: 0.05,
   /** Low mist sheets: colour * fogGain * exp(-d * fogFalloff), added to the sheet tint. */
-  fogGain: 0.12, fogFalloff: 0.1,
+  fogGain: 0.06, fogFalloff: 0.1,
   /** Falling rain: tint * rainGain * exp(-d * rainFalloff), added to the rain base. */
   rainGain: 0.8, rainFalloff: 0.12,
 } as const;
@@ -85,6 +119,10 @@ export type TokyoStreetLight = {
   position: Vec3;
   /** Summed weight of its signs, and what it makes of the full intensity (0 to 1). */
   weight: number; power: number; intensity: number;
+  /** Cut-off distance of its point light, in metres. */
+  range: number;
+  /** A fill light: its place in `TOKYO_STREET_FILL.sites` and in the `lights` of the palette. A sign light has none. */
+  fill?: number;
   /** Share of the weight by palette role: cool, hot, warm. */
   shares: readonly [number, number, number];
   /** Its signs, by index in the sign list, with their share of the weight. */
@@ -109,7 +147,7 @@ export const linearRole = (hex: string): Rgb => {
   return [srgbToLinear(r), srgbToLinear(g), srgbToLinear(b)];
 };
 
-const DARK: TokyoStreetLight = {position: [0, 0, 0], weight: 0, power: 0, intensity: 0, shares: [0, 0, 0], members: []};
+const DARK: TokyoStreetLight = {position: [0, 0, 0], weight: 0, power: 0, intensity: 0, range: TOKYO_STREET_LIGHT.range, shares: [0, 0, 0], members: []};
 
 /**
  * The street lights of a sign list: nearby luminous signs grouped by side and by band of z, the
@@ -133,7 +171,7 @@ export const pickTokyoStreetLights = (signs: readonly TokyoLightSign[], count: n
     const weight = members.reduce((sum, member) => sum + member.weight, 0);
     const mean = (axis: 0 | 1 | 2) => members.reduce((sum, member) => sum + member.weight * signs[member.index]!.position[axis], 0) / weight;
     const share = (role: TokyoRole) => members.reduce((sum, member) => sum + (signs[member.index]!.role === role ? member.weight : 0), 0) / weight;
-    const power = Math.sqrt(Math.min(1, weight / TOKYO_STREET_LIGHT.fullWeight));
+    const power = Math.min(1, weight / TOKYO_STREET_LIGHT.fullWeight);
     return {
       position: [
         side * (Math.min(Math.abs(mean(0)), TOKYO_STREET_LIGHT.facade) - TOKYO_STREET_LIGHT.toStreet),
@@ -141,6 +179,7 @@ export const pickTokyoStreetLights = (signs: readonly TokyoLightSign[], count: n
         mean(2) + TOKYO_STREET_LIGHT.forward,
       ],
       weight, power, intensity: TOKYO_STREET_LIGHT.intensity * power,
+      range: TOKYO_STREET_LIGHT.range,
       shares: [share(0), share(1), share(2)],
       members: members.map((member) => ({index: member.index, share: member.weight / weight})),
     };
@@ -151,9 +190,36 @@ export const pickTokyoStreetLights = (signs: readonly TokyoLightSign[], count: n
   return picked;
 };
 
-/** Level of a street light: the levels of its signs, by their share. A wall dims with the sign that fails. */
-export const getTokyoStreetLightLevel = (light: Pick<TokyoStreetLight, 'members'>, signLevels: readonly number[]) =>
-  light.members.reduce((sum, {index, share}) => sum + share * signLevels[index]!, 0);
+const ROLE_SHARES = [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const;
+
+/**
+ * The fill lights, as street lights with no sign: each at its site, at its share of the fill intensity and wholly
+ * of the palette role of its `TOKYO_LIGHTS` entry. What one hands to rain, asphalt and mist is `spill` by its gain.
+ */
+export const tokyoFillLights = (): TokyoStreetLight[] => TOKYO_STREET_FILL.sites.map((site, index) => {
+  const intensity = TOKYO_STREET_FILL.intensity * site.gain;
+  return {
+    position: [site.x, TOKYO_STREET_FILL.height, site.z],
+    weight: 0, power: TOKYO_STREET_FILL.spill * site.gain, intensity,
+    range: TOKYO_STREET_FILL.range,
+    shares: ROLE_SHARES[TOKYO_LIGHTS[index]!.role],
+    members: [], fill: index,
+  };
+});
+
+/**
+ * Every street light: the sign lights first, then the fill lights. The total is fixed, so the compiled
+ * shaders and the uniform that carries the levels never change size.
+ */
+export const tokyoStreetLights = (signs: readonly TokyoLightSign[]): TokyoStreetLight[] => {
+  const lights = [...pickTokyoStreetLights(signs), ...tokyoFillLights()];
+  if (lights.length !== TOKYO_STREET_LIGHT_TOTAL) throw new Error(`The Tokyo street takes ${TOKYO_STREET_LIGHT_TOTAL} lights; got ${lights.length}.`);
+  return lights;
+};
+
+/** Level of a street light: the levels of its signs, by their share; a fill light is steady. A wall dims with the sign that fails. */
+export const getTokyoStreetLightLevel = (light: Pick<TokyoStreetLight, 'members' | 'fill'>, signLevels: readonly number[]) =>
+  light.fill !== undefined ? 1 : light.members.reduce((sum, {index, share}) => sum + share * signLevels[index]!, 0);
 
 /**
  * Colour of a street light in linear RGB: the role colours, by the share of each role raised to `roleFocus`.
@@ -169,6 +235,10 @@ export const tokyoStreetLightColor = (light: Pick<TokyoStreetLight, 'shares'>, r
     (lift[0] * roles[0][2] + lift[1] * roles[1][2] + lift[2] * roles[2][2]) / sum,
   ];
 };
+
+/** Colour of every street light in linear RGB: a sign light by its roles, a fill light the palette light of its site. */
+export const tokyoStreetLightColors = (lights: readonly TokyoStreetLight[], roles: readonly [Rgb, Rgb, Rgb], fills: readonly Rgb[]): Rgb[] =>
+  lights.map((light) => (light.fill === undefined ? tokyoStreetLightColor(light, roles) : fills[light.fill]!));
 
 /** Irradiance a full-power light leaves at a distance: THREE's inverse power with its smooth cut-off. */
 export const tokyoStreetIrradiance = (distance: number) =>

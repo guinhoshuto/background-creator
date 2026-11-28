@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {TAU} from '../src/loop';
 import {
   getTokyoStreetLightLevel, linearRole, pickTokyoSignHalos, pickTokyoStreetLights, TOKYO_AMBIENT, TOKYO_LIGHT_SPILL, TOKYO_SIGN_BRIGHTNESS,
+  TOKYO_STREET_FILL, TOKYO_STREET_LIGHT_TOTAL, tokyoFillLights, tokyoStreetLightColors, tokyoStreetLights,
   TOKYO_SIGN_GLOW, TOKYO_SIGN_HALO, TOKYO_STREET_LIGHT, tokyoFogSpill, tokyoLightSign, tokyoRainSpill, tokyoRoadSpill, tokyoShaderLights,
   tokyoSignHaloMask, tokyoSignHaloOpacity, tokyoSignHaloTexels, tokyoSignLightWeight, tokyoStreetIrradiance, tokyoStreetLightColor, tokyoStreetLightGlsl,
   type TokyoLightSign,
@@ -93,7 +94,7 @@ test('Tokyo street lights group the luminous signs by side and depth', () => {
     near(light.members.reduce((sum, {share}) => sum + share, 0), 1);
     near(light.shares[0] + light.shares[1] + light.shares[2], 1);
     assert.ok(light.power > 0 && light.power <= 1);
-    near(light.intensity, 106 * light.power);
+    near(light.intensity, 92 * light.power);
   }
 
   // The front right group, by hand: the failing coral tube (23) and the amber tube above it (25).
@@ -111,8 +112,10 @@ test('Tokyo street lights group the luminous signs by side and depth', () => {
   near(front.position[2], 4.2591, 0.0001);
   near(front.members[0]!.share, a / (a + b));
   assert.deepEqual(front.shares.map((share) => Math.round(share * 1e4) / 1e4), [0, 0.6951, 0.3049]);
-  near(front.power, Math.sqrt((a + b) / 8));
-  near(front.intensity, 89.945, 0.001);
+  // 5.76 of lit tube is over the full weight of 5.5: the group is at full power.
+  assert.ok(a + b > 5.5);
+  assert.equal(front.power, 1);
+  assert.equal(front.intensity, 92);
 
   // A single lightbox blade on the left: the light leaves the facade towards the road on that side too.
   const left = lights[2]!;
@@ -120,7 +123,13 @@ test('Tokyo street lights group the luminous signs by side and depth', () => {
   assert.equal(left.position[1], 4.8);
   near(left.position[2], -9.5 + 0.6);
   near(left.weight, 0.92 * 4.45 * BOX);
-  near(left.power, Math.sqrt((0.92 * 4.45 * BOX) / 8));
+  // Under the full weight the power is the share of it, by hand: 3.4799 / 5.5.
+  near(left.power, (0.92 * 4.45 * BOX) / 5.5);
+  near(left.power, 0.63271, 0.00001);
+  // The one small lightbox over the left front (2) gives about a quarter: it tints its wall and leaves the cool fill its colour.
+  near(lights[1]!.weight, 0.74 * 2.35 * BOX);
+  near(lights[1]!.power, 0.26875, 0.00001);
+  near(lights[1]!.intensity, 24.725, 0.001);
   assert.deepEqual(left.shares, [0, 1, 0]);
 
   // Tiles count by half, beside a cool lightbox.
@@ -141,7 +150,7 @@ test('Tokyo street lights group the luminous signs by side and depth', () => {
   // A group past the full weight is at full power, never over it.
   assert.ok(lights[6]!.weight > 13 && lights[6]!.weight < 14);
   assert.equal(lights[6]!.power, 1);
-  assert.equal(lights[6]!.intensity, 106);
+  assert.equal(lights[6]!.intensity, 92);
 });
 
 test('Tokyo street lights keep a fixed count and leave the far signs out', () => {
@@ -152,7 +161,7 @@ test('Tokyo street lights keep a fixed count and leave the far signs out', () =>
   const twelve = pickTokyoStreetLights(SIGNS, 12);
   assert.equal(twelve.length, 12);
   assert.deepEqual(twelve.slice(0, 8), pickTokyoStreetLights(SIGNS));
-  for (const dark of twelve.slice(8)) assert.deepEqual(dark, {position: [0, 0, 0], weight: 0, power: 0, intensity: 0, shares: [0, 0, 0], members: []});
+  for (const dark of twelve.slice(8)) assert.deepEqual(dark, {position: [0, 0, 0], weight: 0, power: 0, intensity: 0, range: 9, shares: [0, 0, 0], members: []});
   assert.equal(pickTokyoStreetLights([], 8).length, 8);
   assert.equal(getTokyoStreetLightLevel(twelve[11]!, SIGNS.map(() => 1)), 0);
   assert.throws(() => pickTokyoStreetLights(SIGNS, 0), /whole count of 1 or more/);
@@ -231,7 +240,9 @@ test('Tokyo street light follows the level of its signs, so a wall dims with the
 
   const scene = source('src/backgrounds/tokyo/scene.ts');
   for (const text of [
-    'const streetLights = pickTokyoStreetLights(lightSigns);',
+    'const streetLights = tokyoStreetLights(lightSigns);',
+    'const fillColors = palette.lights.map(linearRole);',
+    'const streetColors = tokyoStreetLightColors(streetLights, roleColors, fillColors);',
     'const lightSigns = anchors.map((anchor) => tokyoLightSign(anchor, tokyoSignFinish(anchor.text)));',
     'const color = new THREE.Color().setRGB(streetColors[i]![0], streetColors[i]![1], streetColors[i]![2], THREE.LinearSRGBColorSpace);',
     'const halos = pickTokyoSignHalos(lightSigns).map((halo) => {',
@@ -239,7 +250,7 @@ test('Tokyo street light follows the level of its signs, so a wall dims with the
     'mask.magFilter = THREE.LinearFilter; mask.minFilter = THREE.LinearFilter; mask.needsUpdate = true;',
     'alphaMap: mask,',
     'scene.add(sprite); return {halo, sprite};',
-    'const light = new THREE.PointLight(color, street.intensity, TOKYO_STREET_LIGHT.range, TOKYO_STREET_LIGHT.decay);',
+    'const light = new THREE.PointLight(color, street.intensity, street.range, TOKYO_STREET_LIGHT.decay);',
     'light.position.fromArray(street.position); scene.add(light);',
     'const level = getTokyoStreetLightLevel(street, signLevels.value);',
     'streetLevels.value[i] = level;',
@@ -257,15 +268,16 @@ test('Tokyo street light follows the level of its signs, so a wall dims with the
 });
 
 test('Tokyo street light reaches the wall and the pavement and ends at its range', () => {
-  assert.deepEqual([TOKYO_STREET_LIGHT.intensity, TOKYO_STREET_LIGHT.range, TOKYO_STREET_LIGHT.decay], [106, 12, 2]);
+  assert.deepEqual([TOKYO_STREET_LIGHT.intensity, TOKYO_STREET_LIGHT.range, TOKYO_STREET_LIGHT.decay], [92, 9, 2]);
   assert.deepEqual([TOKYO_STREET_LIGHT.toStreet, TOKYO_STREET_LIGHT.facade, TOKYO_STREET_LIGHT.maxHeight, TOKYO_STREET_LIGHT.forward], [2, 9.4, 4.8, 0.6]);
-  // Inverse square with THREE's smooth window, by hand: 106 / d² x (1 - (d / 12)^4)².
-  near(tokyoStreetIrradiance(2), 26.4591, 0.0001);
-  near(tokyoStreetIrradiance(9), 0.611529, 0.000001);
-  near(tokyoStreetIrradiance(6), (106 / 36) * (1 - (6 / 12) ** 4) ** 2);
+  // Inverse square with THREE's smooth window, by hand: 92 / d² x (1 - (d / 9)^4)².
+  near(tokyoStreetIrradiance(2), 22.8880, 0.0001);
+  near(tokyoStreetIrradiance(6), 1.645667, 0.000001);
+  near(tokyoStreetIrradiance(6), (92 / 36) * (1 - (6 / 9) ** 4) ** 2);
+  assert.equal(tokyoStreetIrradiance(9), 0);
   assert.equal(tokyoStreetIrradiance(12), 0);
   assert.equal(tokyoStreetIrradiance(30), 0);
-  // The wall beside a light (2 m) gets under half of what the old fixed lights gave at their 1.6 m (145 / 1.6²): no hot pool, and no flare on a sign frame.
+  // The wall beside a sign light (2 m) gets under half of what a street light of the first look gave at its 1.6 m (145 / 1.6²): a sign tints its wall, with no hot pool and no flare on a sign frame.
   assert.ok(tokyoStreetIrradiance(2) < 0.5 * (145 / 2.56) && tokyoStreetIrradiance(2) > 0.4 * (145 / 2.56));
   // Sky and moon sit 15% under the old 1.8 and 2.4, so the sign colour shows on the walls.
   assert.deepEqual(TOKYO_AMBIENT, {sky: 1.53, moon: 2.04});
@@ -273,17 +285,17 @@ test('Tokyo street light reaches the wall and the pavement and ends at its range
   const scene = source('src/backgrounds/tokyo/scene.ts');
   assert.ok(scene.includes("scene.add(new THREE.HemisphereLight('#8DAAC8', '#25303B', TOKYO_AMBIENT.sky));"));
   assert.ok(scene.includes("const moonlight = new THREE.DirectionalLight('#85AACA', TOKYO_AMBIENT.moon);"));
-  for (let d = 0.5; d < 12; d += 0.5) assert.ok(tokyoStreetIrradiance(d + 0.5) < tokyoStreetIrradiance(d), 'light falls with distance');
+  for (let d = 0.5; d < 9; d += 0.5) assert.ok(tokyoStreetIrradiance(d + 0.5) < tokyoStreetIrradiance(d), 'light falls with distance');
 });
 
 test('Tokyo street light spills on asphalt, mist and rain by the same numbers the shaders carry', () => {
-  assert.deepEqual(TOKYO_LIGHT_SPILL, {roadGain: 0.02, roadFalloff: 0.05, fogGain: 0.12, fogFalloff: 0.1, rainGain: 0.8, rainFalloff: 0.12});
-  near(tokyoRoadSpill(0), 0.02);
-  near(tokyoRoadSpill(6), 0.02 / 2.8);
-  near(tokyoRoadSpill(20), 0.02 / 21);
-  near(tokyoFogSpill(0), 0.12);
-  near(tokyoFogSpill(10), 0.12 * Math.exp(-1));
-  near(tokyoFogSpill(10), 0.044146, 0.000001);
+  assert.deepEqual(TOKYO_LIGHT_SPILL, {roadGain: 0.01, roadFalloff: 0.05, fogGain: 0.06, fogFalloff: 0.1, rainGain: 0.8, rainFalloff: 0.12});
+  near(tokyoRoadSpill(0), 0.01);
+  near(tokyoRoadSpill(6), 0.01 / 2.8);
+  near(tokyoRoadSpill(20), 0.01 / 21);
+  near(tokyoFogSpill(0), 0.06);
+  near(tokyoFogSpill(10), 0.06 * Math.exp(-1));
+  near(tokyoFogSpill(10), 0.022073, 0.000001);
   near(tokyoRainSpill(0), 0.8);
   near(tokyoRainSpill(10), 0.240955, 0.000001);
 
@@ -291,12 +303,12 @@ test('Tokyo street light spills on asphalt, mist and rain by the same numbers th
   const road = tokyoStreetLightGlsl('tokyoStreetRoad', lights, 'road');
   assert.ok(road.includes('uniform float uTokyoStreetLevel[3];'));
   assert.ok(road.includes('vec3 tokyoStreetRoad(vec3 p) {'));
-  assert.ok(road.includes('d = distance(p, vec3(1.0, 2.0, -3.0)); sum += vec3(0.5, 0.25, 0.0) * (uTokyoStreetLevel[0] * (0.02 / (1.0 + d * d * 0.05)));'));
-  assert.ok(road.includes('d = distance(p, vec3(-7.13, 6.97, -8.9)); sum += vec3(0.125, 1.0, 0.0625) * (uTokyoStreetLevel[2] * (0.02 / (1.0 + d * d * 0.05)));'));
+  assert.ok(road.includes('d = distance(p, vec3(1.0, 2.0, -3.0)); sum += vec3(0.5, 0.25, 0.0) * (uTokyoStreetLevel[0] * (0.01 / (1.0 + d * d * 0.05)));'));
+  assert.ok(road.includes('d = distance(p, vec3(-7.13, 6.97, -8.9)); sum += vec3(0.125, 1.0, 0.0625) * (uTokyoStreetLevel[2] * (0.01 / (1.0 + d * d * 0.05)));'));
   // A dark light keeps its index and writes no line.
   assert.ok(!road.includes('uTokyoStreetLevel[1]'));
   assert.equal(road.match(/sum \+=/g)?.length, 2);
-  assert.ok(tokyoStreetLightGlsl('tokyoStreetFog', lights, 'fog').includes('sum += vec3(0.5, 0.25, 0.0) * (uTokyoStreetLevel[0] * (0.12 * exp(-d * 0.1)));'));
+  assert.ok(tokyoStreetLightGlsl('tokyoStreetFog', lights, 'fog').includes('sum += vec3(0.5, 0.25, 0.0) * (uTokyoStreetLevel[0] * (0.06 * exp(-d * 0.1)));'));
   assert.ok(tokyoStreetLightGlsl('tokyoStreetRain', lights, 'rain').includes('sum += vec3(0.5, 0.25, 0.0) * (uTokyoStreetLevel[0] * (0.8 * exp(-d * 0.12)));'));
   // No lights: the function adds nothing and declares no uniform.
   const none = tokyoStreetLightGlsl('tokyoStreetRoad', [], 'road');
@@ -338,8 +350,8 @@ test('Tokyo street light spills on asphalt, mist and rain by the same numbers th
   for (const mesh of rain) assert.equal(mesh.material.uniforms.uTokyoStreetLevel, rainLevels);
   const streak = rain.find((mesh) => mesh.name === 'tokyo-rain-streaks')!.material.vertexShader;
   assert.ok(streak.includes('uniform float uTokyoStreetLevel[8];'));
-  // The single hot lightbox on the left hands the rain the hot tint at its power: 0.44 x sqrt(0.92 x 4.45 x 0.85 / 8) = 0.290196.
-  assert.ok(streak.includes('d = distance(p, vec3(-7.13, 4.8, -8.9)); sum += vec3(0.290196, 0.112121, 0.065954) * (uTokyoStreetLevel[2] * (0.8 * exp(-d * 0.12)));'));
+  // The single hot lightbox on the left hands the rain the hot tint at its power: 0.44 x 0.92 x 4.45 x 0.85 / 5.5 = 0.278392.
+  assert.ok(streak.includes('d = distance(p, vec3(-7.13, 4.8, -8.9)); sum += vec3(0.278392, 0.107561, 0.063271) * (uTokyoStreetLevel[2] * (0.8 * exp(-d * 0.12)));'));
 });
 
 test('Tokyo sign haze sits around the luminous signs near the camera', () => {
@@ -401,4 +413,78 @@ test('Tokyo sign haze sits around the luminous signs near the camera', () => {
   near(tokyoSignHaloOpacity(1, 0.2), 0.04);
   assert.equal(tokyoSignHaloOpacity(0, 1), 0);
   assert.equal(tokyoSignHaloOpacity(1, 0), 0);
+});
+
+// FILL-BEGIN
+const FILL_INTENSITY = 125;
+const FILL_GAINS = [1, 0.18, 0.15, 0.15];
+const FILL_SPILL = 0.15;
+// FILL-END
+
+test('Tokyo street fill keeps the cool left and the warm right under the sign lights', () => {
+  // The four street lights of the approved look, by hand: where each hangs and its share of the fill intensity.
+  assert.deepEqual(TOKYO_STREET_FILL, {
+    sites: [
+      {x: -7.8, z: 0, gain: FILL_GAINS[0]}, {x: 7.8, z: -4, gain: FILL_GAINS[1]},
+      {x: -7.8, z: -27, gain: FILL_GAINS[2]}, {x: 7.8, z: -48, gain: FILL_GAINS[3]},
+    ],
+    height: 4.8, intensity: FILL_INTENSITY, range: 26, spill: FILL_SPILL,
+  });
+  assert.ok(FILL_INTENSITY > 0 && FILL_GAINS.every((gain) => gain > 0 && gain <= 1), 'every fill light is lit');
+  const fills = tokyoFillLights();
+  assert.deepEqual(fills.map((light) => light.position), [[-7.8, 4.8, 0], [7.8, 4.8, -4], [-7.8, 4.8, -27], [7.8, 4.8, -48]]);
+  assert.deepEqual(fills.map((light) => light.range), [26, 26, 26, 26]);
+  // Cool on the left front, hot on the right front, warm deeper on the left, cool at the far right: the roles of the palette lights.
+  assert.deepEqual(fills.map((light) => light.shares), [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 0, 0]]);
+  assert.deepEqual(fills.map((light) => light.fill), [0, 1, 2, 3]);
+  fills.forEach((light, index) => {
+    near(light.intensity, FILL_INTENSITY * FILL_GAINS[index]!);
+    // What rain, asphalt and mist get: the spill share by the gain of the site.
+    near(light.power, FILL_SPILL * FILL_GAINS[index]!);
+    assert.ok(light.power > 0 && light.power <= 1);
+    assert.equal(light.weight, 0);
+    assert.deepEqual(light.members, []);
+    // Steady: no sign level moves a fill light.
+    assert.equal(getTokyoStreetLightLevel(light, SIGNS.map(() => 0)), 1);
+    assert.equal(getTokyoStreetLightLevel(light, SIGNS.map(() => 0.3)), 1);
+  });
+  // The cool fill is the strong one; the hot fill stays far under the tube light beside it, so that wall still dims with the tube.
+  const signLights = pickTokyoStreetLights(SIGNS);
+  assert.ok(fills[1]!.intensity < 0.25 * signLights[0]!.intensity, `${fills[1]!.intensity} against ${signLights[0]!.intensity}`);
+  assert.ok(fills[0]!.intensity > 4 * fills[1]!.intensity);
+  for (const light of signLights) { assert.equal(light.range, 9); assert.equal(light.fill, undefined); }
+
+  // Twelve lights, always: the eight of the signs, then the four fills.
+  assert.equal(TOKYO_STREET_LIGHT_TOTAL, 12);
+  const all = tokyoStreetLights(SIGNS);
+  assert.equal(all.length, 12);
+  assert.deepEqual(all.slice(0, 8), signLights);
+  assert.deepEqual(all.slice(8), fills);
+  const bare = tokyoStreetLights([]);
+  assert.equal(bare.length, 12);
+  assert.deepEqual(bare.slice(8), fills);
+  for (const dark of bare.slice(0, 8)) assert.equal(dark.intensity, 0);
+
+  // Colours: a sign light by the roles of its signs, a fill light the palette light of its site.
+  const roles = [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const;
+  const fillColors: [number, number, number][] = [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6], [0.7, 0.8, 0.9], [0.15, 0.25, 0.35]];
+  const colors = tokyoStreetLightColors(all, roles, fillColors);
+  assert.deepEqual(colors.slice(8), fillColors);
+  // The third sign light is the single hot lightbox on the left.
+  assert.deepEqual(colors[2], [0, 1, 0]);
+  assert.deepEqual(colors.slice(0, 8), signLights.map((light) => tokyoStreetLightColor(light, roles)));
+
+  // The rain reads the same twelve: the cool fill hands it the cool tint, the hot fill the hot tint, each at its power.
+  const rainScene = new THREE.Scene();
+  createTokyoRainField(rainScene, 2089, 1080, [[0.08, 0.38, 0.48], [0.44, 0.17, 0.1], [0.32, 0.23, 0.12]], 12, {lights: all, levels: {value: all.map(() => 1)}});
+  const streak = rainScene.children.filter((child): child is THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> => child instanceof THREE.Mesh)
+    .find((mesh) => mesh.name === 'tokyo-rain-streaks')!.material.vertexShader;
+  assert.ok(streak.includes('uniform float uTokyoStreetLevel[12];'));
+  const glsl = (value: number) => { const rounded = Math.round(value * 1e6) / 1e6; return Number.isInteger(rounded) ? rounded.toFixed(1) : String(rounded); };
+  const tinted = (tint: number[], power: number) => `vec3(${tint.map((channel) => glsl(channel * power)).join(', ')})`;
+  const power = (index: number) => FILL_SPILL * FILL_GAINS[index]!;
+  assert.ok(streak.includes(`d = distance(p, vec3(-7.8, 4.8, 0.0)); sum += ${tinted([0.08, 0.38, 0.48], power(0))} * (uTokyoStreetLevel[8] * (0.8 * exp(-d * 0.12)));`));
+  assert.ok(streak.includes(`d = distance(p, vec3(7.8, 4.8, -4.0)); sum += ${tinted([0.44, 0.17, 0.1], power(1))} * (uTokyoStreetLevel[9] * (0.8 * exp(-d * 0.12)));`));
+  assert.ok(streak.includes(`d = distance(p, vec3(-7.8, 4.8, -27.0)); sum += ${tinted([0.32, 0.23, 0.12], power(2))} * (uTokyoStreetLevel[10] * (0.8 * exp(-d * 0.12)));`));
+  assert.ok(streak.includes(`d = distance(p, vec3(7.8, 4.8, -48.0)); sum += ${tinted([0.08, 0.38, 0.48], power(3))} * (uTokyoStreetLevel[11] * (0.8 * exp(-d * 0.12)));`));
 });

@@ -22,8 +22,8 @@ import {addTokyoPaperLanterns} from './lanterns';
 import {applyTokyoWeathering} from './weathering';
 import {getTokyoPalette, getTokyoSignColor, retintTokyoMaterial} from './palette';
 import {
-  getTokyoStreetLightLevel, linearRole, pickTokyoSignHalos, pickTokyoStreetLights, TOKYO_AMBIENT, TOKYO_SIGN_HALO, TOKYO_STREET_LIGHT,
-  tokyoLightSign, tokyoShaderLights, tokyoSignHaloOpacity, tokyoSignHaloTexels, tokyoStreetLightColor,
+  getTokyoStreetLightLevel, linearRole, pickTokyoSignHalos, TOKYO_AMBIENT, TOKYO_SIGN_HALO, TOKYO_STREET_LIGHT,
+  tokyoLightSign, tokyoShaderLights, tokyoSignHaloOpacity, tokyoSignHaloTexels, tokyoStreetLightColors, tokyoStreetLights,
 } from './lights';
 
 const signSchema = z.object({
@@ -86,12 +86,13 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
     .map((sign) => ({...sign, color: getTokyoSignColor(palette, sign.color)}));
   if (!detailResponse.ok) throw new Error(`Street details returned HTTP ${detailResponse.status}.`);
   const details = z.array(propSurfaceSchema).parse(await detailResponse.json());
-  // The luminous signs are the street's coloured light: one list feeds walls, rain, asphalt, mist and haze.
+  // Street light: the lights of the luminous signs and, under them, the four steady fill lights. One list feeds walls, rain, asphalt and mist.
   const lightSigns = anchors.map((anchor) => tokyoLightSign(anchor, tokyoSignFinish(anchor.text)));
-  const streetLights = pickTokyoStreetLights(lightSigns);
+  const streetLights = tokyoStreetLights(lightSigns);
   const streetLevels = {value: streetLights.map(() => 1)};
   const roleColors = [linearRole(palette.colors[0]), linearRole(palette.colors[1]), linearRole(palette.colors[2])] as const;
-  const streetColors = streetLights.map((light) => tokyoStreetLightColor(light, roleColors));
+  const fillColors = palette.lights.map(linearRole);
+  const streetColors = tokyoStreetLightColors(streetLights, roleColors, fillColors);
   const streetSpill = {lights: tokyoShaderLights(streetLights, streetColors), levels: streetLevels};
   await document.fonts.ready;
   const renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: false, preserveDrawingBuffer: true});
@@ -194,10 +195,10 @@ export const createTokyoScene = async ({canvas, width, height, modelUrl, signsUr
     if (sign.position[2] > -30) signRain.push(createTokyoSignRain(panel, sign, seed + i * 71));
     return {material, brightness: face.brightness};
   });
-  // One point light per group of luminous signs. The count never changes: a failing sign dims its light.
+  // One point light per street light: the sign lights and the four fills. The count never changes: a failing sign dims its light.
   const pointLights = streetLights.map((street, i) => {
     const color = new THREE.Color().setRGB(streetColors[i]![0], streetColors[i]![1], streetColors[i]![2], THREE.LinearSRGBColorSpace);
-    const light = new THREE.PointLight(color, street.intensity, TOKYO_STREET_LIGHT.range, TOKYO_STREET_LIGHT.decay);
+    const light = new THREE.PointLight(color, street.intensity, street.range, TOKYO_STREET_LIGHT.decay);
     light.position.fromArray(street.position); scene.add(light);
     return light;
   });

@@ -155,7 +155,7 @@ test('Tokyo shaders are assembled from the palette, in the order the scene draws
   assert.ok(grade.includes('graded += vec3(-0.009, 0.008, 0.019) * (1.0 - smoothstep(0.05, 0.65, luma));'));
   assert.ok(grade.includes('graded += vec3(0.026, 0.008, -0.014) * smoothstep(0.35, 0.9, luma);'));
   // A street light hands the rain the tints of its roles, by share, times its power: here half hot and half warm, at half power.
-  const street = {position: [7, 6, 4], weight: 2, power: 0.5, intensity: 50, shares: [0, 0.5, 0.5], members: []} as const;
+  const street = {position: [7, 6, 4], weight: 2, power: 0.5, intensity: 50, range: 9, shares: [0, 0.5, 0.5], members: []} as const;
   const light = tokyoRainLight(base.rainTints, [street]);
   assert.ok(light.includes('uniform float uTokyoStreetLevel[1];'));
   assert.ok(light.includes('d = distance(p, vec3(7.0, 6.0, 4.0)); sum += vec3(0.19, 0.1, 0.055) * (uTokyoStreetLevel[0] * (0.8 * exp(-d * 0.12)));'));
@@ -252,9 +252,10 @@ test('Tokyo scene takes every light colour from the palette', () => {
     'neonMaterials.add(material.name);',
     'for (const name of Object.keys(palette.emissives)) {',
     'if (!neonMaterials.has(name)) throw new Error(`The city model has no ${name} material. Run npm run build:tokyo.`);',
-    // The street lights are the luminous signs: the role colours by share, and the rain tints of the same roles.
+    // The sign lights take the role colours by share, the fill lights the four palette lights; the rain takes the tints of the same roles.
     'const roleColors = [linearRole(palette.colors[0]), linearRole(palette.colors[1]), linearRole(palette.colors[2])] as const;',
-    'const streetColors = streetLights.map((light) => tokyoStreetLightColor(light, roleColors));',
+    'const fillColors = palette.lights.map(linearRole);',
+    'const streetColors = tokyoStreetLightColors(streetLights, roleColors, fillColors);',
     'const streetSpill = {lights: tokyoShaderLights(streetLights, streetColors), levels: streetLevels};',
     'createTokyoRainField(scene, seed, height, palette.rainTints, loopSeconds, {lights: streetLights, levels: streetLevels});',
     // Each steam source names its role: the manholes and the left vent are cool, the right vent warm. A puff draws with the body of its role.
@@ -266,7 +267,7 @@ test('Tokyo scene takes every light colour from the palette', () => {
   // The literals the palette replaced are gone from the scene and its shaders.
   const sources = scene + read('effects.ts') + read('rain.ts');
   for (const retired of [
-    '#27B9DD', '#FF6451', '#EFAD62', '#28B5C2', '#233B49', '#53A4AF', '#C39A88', 'palette.lights', 'palette.steam[', 'vec3(-7.8, 4.8',
+    '#27B9DD', '#FF6451', '#EFAD62', '#28B5C2', '#233B49', '#53A4AF', '#C39A88', 'palette.lights[', 'palette.steam[', 'vec3(-7.8, 4.8',
     'vec3(0.13, 0.29, 0.34)', 'vec3(0.38, 0.24, 0.21)', 'vec3(0.08, 0.38, 0.48)', 'vec3(0.44, 0.17, 0.10)',
     'vec3(0.32, 0.23, 0.12)', 'vec3(-0.009, 0.008, 0.019)', 'vec3(0.026, 0.008, -0.014)',
   ]) assert.ok(!sources.toLowerCase().includes(retired.toLowerCase()), retired);
