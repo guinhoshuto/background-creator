@@ -16,7 +16,7 @@ import {getBoxCanvas} from '../src/overlays/shared/box';
 import type {AssetKind} from '../src/kinds';
 import {sizesForKind} from '../src/sizes';
 import {maskGroupsOf} from './helpers/masks';
-import {BACKGROUND_PACK_KITS, KIT_BACKGROUND_VARIANTS, KIT_BOX_STYLES, KIT_SETS, KIT_STICKERS, KIT_THEMES, OVERLAY_THEMES, VERTICAL_PACKS, backgroundPacksIn, boxStylesOf, droppedWebms, expectedPackFiles, isStaticOnly, layoutSizeCount, packSizesForKind, themePresetNames, type KitTheme} from './helpers/themes';
+import {BACKGROUND_PACK_KITS, KIT_ALERTS, KIT_BACKGROUND_VARIANTS, KIT_BOX_STYLES, KIT_SETS, KIT_STICKERS, KIT_THEMES, OVERLAY_THEMES, VERTICAL_PACKS, backgroundPacksIn, boxStylesOf, droppedWebms, expectedPackFiles, isStaticOnly, layoutSizeCount, packSizesForKind, themePresetNames, type KitTheme} from './helpers/themes';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -759,10 +759,12 @@ test('packs: o kit sticker-pop traz os adesivos de KIT_STICKERS em stickers/', (
     // A kit outside the named exception ships none; one inside ships exactly its variants, in that order.
     assert.deepEqual(stickers.map((item) => item.variant), KIT_STICKERS[theme] ?? [], theme);
     for (const item of stickers) {
-      const [motif, colour] = item.variant!.split('-') as [string, string];
+      // <motif>-<colour>, or star-<colour>-peel for v2's peeled star (a star only, never the cream one).
+      const [motif, colour, peel] = item.variant!.split('-') as [string, string, string?];
       assert.equal(item.preset, `${theme}-sticker`, item.variant);
       assert.deepEqual(item.formats, ['webm', 'png'], item.variant);
-      assert.deepEqual(item.props, {motif, fill: palette[colour]}, item.variant);
+      assert.deepEqual(item.props, {motif, fill: palette[colour], ...(peel === 'peel' ? {peel: true} : {})}, item.variant);
+      if (peel !== undefined) assert.ok(peel === 'peel' && motif === 'star' && colour !== 'cream', item.variant);
     }
     // Each lands in the kind's folder, named motif first: stickers/<pack>-sticker-<motif>-<colour>.<ext>.
     const files = planPack(pack, realPackDeps).filter((file) => file.kind === 'sticker').map((file) => file.output);
@@ -801,7 +803,10 @@ test('packs: os manifestos seguem o schema e cobrem todos os tamanhos do tema', 
     // The kit's box styles (KIT_BOX_STYLES) ship as `<style>` and `<style>-plain`, copies of the kit's boxes
     // that their own test checks below; this one reads the kit's boxes.
     const styleVariants = new Set(boxStylesOf(name).flatMap((style) => [style, `${style}-plain`]));
-    const ownItems = pack.items.filter((item) => item.variant === undefined || !styleVariants.has(item.variant));
+    // The alert plays (KIT_ALERTS) are checked apart below: a layout bar played once, WebM only.
+    const alertVariants = new Set<string>(KIT_ALERTS[name as KitTheme] ?? []);
+    const isAlert = (item: {variant?: string}) => item.variant !== undefined && alertVariants.has(item.variant);
+    const ownItems = pack.items.filter((item) => (item.variant === undefined || !styleVariants.has(item.variant)) && !isAlert(item));
     // The kits' large frames scale their ornaments on a wider bleed (webcam-16x9-lg ×1.5, gameplay ×2);
     // the classic themes have no such items.
     const scaled = ownItems.filter((item) => item.props?.ornamentScale !== undefined);
@@ -820,7 +825,15 @@ test('packs: os manifestos seguem o schema e cobrem todos os tamanhos do tema', 
     } else {
       assert.deepEqual(plain, [], name);
     }
-    for (const item of pack.items.filter((entry) => !entry.sizes?.includes('twitch-panel'))) {
+    // Sticker Pop v2's AL-A: the Paper Window layout bar, with and without stickers, as a 5 s alert in WebM (its first
+    // frame is empty, so a PNG would be blank). Dies with (mutations-pack-v2.json): an alert item given png; its alert off.
+    const alerts = pack.items.filter(isAlert);
+    assert.deepEqual(alerts.map((item) => item.variant), [...alertVariants], name);
+    for (const item of alerts) {
+      assert.deepEqual([item.composition, item.preset, item.sizes, item.formats], ['BlockLoop', `block-${name}`, ['layout-bar'], ['webm']], item.variant);
+      assert.deepEqual(item.props, {...(item.variant!.endsWith('-plain') ? {ornaments: 'none'} : {ornamentReach: 12}), alert: true, durationSeconds: 5}, item.variant);
+    }
+    for (const item of pack.items.filter((entry) => !entry.sizes?.includes('twitch-panel') && !isAlert(entry))) {
       const still = isStaticOnly(name, item.composition);
       assert.deepEqual(item.formats, still ? ['png'] : ['webm', 'png'], `${name}/${item.composition}: mov é opcional`);
     }
@@ -841,8 +854,10 @@ test('packs: os manifestos seguem o schema e cobrem todos os tamanhos do tema', 
 // variant fine-line-plain → plain; F2-9, ornaments sticker → none in block-sticker-pop-cream-soda.json; F2-11,
 // the cream-soda chat item's preset → chat-sticker-pop; F2-12, the indigo-pop block's ornamentSize 24 → 36.
 test('packs: o kit sticker-pop traz os estilos de KIT_BOX_STYLES', () => {
-  const boxes = (item: {sizes?: readonly string[]}) => item.sizes !== undefined;
   for (const theme of KIT_THEMES) {
+    // The alert plays are not boxes a style repeats (KIT_ALERTS, checked with the manifests above).
+    const boxes = (item: {sizes?: readonly string[]; variant?: string}) =>
+      item.sizes !== undefined && !(KIT_ALERTS[theme] ?? []).includes(item.variant ?? '');
     const pack = parsePackManifest(readPack(theme));
     const styles = KIT_BOX_STYLES[theme] ?? [];
     // The kit's own boxes (no variant, and plain) are the mould: each style repeats them, item for item and in
@@ -878,6 +893,7 @@ test('packs: os manifestos reais planejam com o catálogo e os presets reais', (
     const plan = planPack(pack, realPackDeps);
     const backgrounds = pack.items.filter(isBackground).length;
     const stickers = KIT_STICKERS[name as KitTheme]?.length ?? 0;
+    const alerts = KIT_ALERTS[name as KitTheme]?.length ?? 0;
     // Each sized item × its sizes × its formats, plus each background and each sticker × its formats, plus the OBS
     // masks of the nine window sizes, one per shape (maskGroupsOf: seven with rounded corners,
     // since the three round webcams share one disc; the two screen frames have none). The kits
@@ -889,7 +905,7 @@ test('packs: os manifestos reais planejam com o catálogo e os presets reais', (
     const layout = layoutSizeCount('chat', name) + layoutSizeCount('block', name) + layoutSizeCount('border', name);
     const sizes = (kit ? (5 + 10 + 9) + (5 + 10 + 11) + 2 * layout : 5 + 10 + 11 + 1 + layout) * (1 + boxStylesOf(name).length);
     const stills = droppedWebms(name);
-    assert.equal(plan.length, 2 * backgrounds + 2 * stickers + 2 * sizes - stills + maskGroupsOf(name).masks.length, name);
+    assert.equal(plan.length, 2 * backgrounds + 2 * stickers + alerts + 2 * sizes - stills + maskGroupsOf(name).masks.length, name);
     assert.equal(new Set(plan.map((file) => file.output)).size, plan.length);
     for (const file of plan) {
       assert.ok(file.output.startsWith(`out/packs/${name}/`), file.output);
