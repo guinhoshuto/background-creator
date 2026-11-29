@@ -3,6 +3,7 @@ import {ornamentPalette} from '../draw';
 import {ornamentRandom} from '../place';
 import type {OrnamentBase, OrnamentSet} from '../types';
 import {lineOf, MOTIF_TILT, motifPath, reachOf} from './sticker-motifs';
+import {peelFacePath, peelFlapPath, peelGeometry, peelShadowColour, peelShadowOffset} from './sticker-peel';
 import {placeSticker, STICKER_MIN_EXTENT, STICKER_RIM, type StickerPlacement} from './sticker-place';
 import {STICKER_POSES, stickerPoseAt, type StickerMotif} from './sticker-steps';
 
@@ -64,6 +65,11 @@ export type StickerGlyphProps = {
   rimColor: string;
   x: number;
   y: number;
+  /**
+   * A star with its upper-right tip peeled back (sticker-peel.ts), drawn only on a star; the id
+   * names the clip that keeps the flap's shadow on the face, unique in its document.
+   */
+  peel?: {clipId: string};
 };
 
 /** The height of the line's path of a glyph at rest: its whole height less the line and the rim on both sides. */
@@ -73,13 +79,41 @@ export const glyphHeight = (size: number, line: number, rim: number) => size - l
  * One sticker: the cream rim under the line (a stroke of line + 2·rim round the shape, only when
  * the rim is above 0), then the fill inside the ink line with round joins. The set's render and
  * the StickerStageLoop background both draw it; the line is a parameter (the kit's lineOf, the
- * stage's own steps).
+ * stage's own steps). A peeled star draws, bottom to top: the rim of the cut face and of the flap,
+ * the face, the flap's shadow clipped to the face, the face's line again over the shadow's edge, and
+ * the flap in the rim's cream inside the ink line.
  */
-export const StickerGlyph = ({motif, size, line, rim, angle, scale, fill, ink, rimColor, x, y}: StickerGlyphProps) => {
-  const d = motifPath(motif, glyphHeight(size, line, rim) * scale);
+export const StickerGlyph = ({motif, size, line, rim, angle, scale, fill, ink, rimColor, x, y, peel}: StickerGlyphProps) => {
   const n = svgNumber;
+  const h = glyphHeight(size, line, rim) * scale;
+  const transform = `translate(${n(x)} ${n(y)}) rotate(${n(angle)})`;
+  if (peel && motif === 'star') {
+    const geometry = peelGeometry(h);
+    const face = peelFacePath(geometry);
+    const flap = peelFlapPath(geometry);
+    const shadow = peelFlapPath(geometry, peelShadowOffset(size, angle));
+    const tone = peelShadowColour(fill, ink, rimColor);
+    return (
+      <g transform={transform} data-peel="star">
+        {rim > 0 ? (
+          <>
+            <path d={face} fill={rimColor} stroke={rimColor} strokeWidth={n(line + 2 * rim)} strokeLinejoin="round" />
+            <path d={flap} fill={rimColor} stroke={rimColor} strokeWidth={n(line + 2 * rim)} strokeLinejoin="round" />
+          </>
+        ) : null}
+        <path d={face} fill={fill} stroke={ink} strokeWidth={n(line)} strokeLinejoin="round" />
+        <clipPath id={peel.clipId}><path d={face} /></clipPath>
+        <g clipPath={`url(#${peel.clipId})`} data-peel-shadow="">
+          <path d={shadow} fill={tone} stroke={tone} strokeWidth={n(line)} strokeLinejoin="round" />
+        </g>
+        <path d={face} fill="none" stroke={ink} strokeWidth={n(line)} strokeLinejoin="round" />
+        <path d={flap} fill={rimColor} stroke={ink} strokeWidth={n(line)} strokeLinejoin="round" data-peel-flap="" />
+      </g>
+    );
+  }
+  const d = motifPath(motif, h);
   return (
-    <g transform={`translate(${n(x)} ${n(y)}) rotate(${n(angle)})`}>
+    <g transform={transform}>
       {rim > 0 ? (
         <path d={d} fill={rimColor} stroke={rimColor} strokeWidth={n(line + 2 * rim)} strokeLinejoin="round" />
       ) : null}
