@@ -1,13 +1,14 @@
 // Looks of the Tokyo street, picked by the `direction` prop: each one is a file drawn over the finished scene
 // (what two looks share lives in `shared.ts`). `none` builds nothing and changes no pixel. A look is created on
-// the first frame that asks for it. d01, d02 and d03 are finished looks.
+// the first frame that asks for it. The values are the ids the buyer's names map to (Neon District, Megacity,
+// Hologram); the files keep the study numbers: district is d01.ts, megacity d02.ts and hologram d03.ts.
 import type * as THREE from 'three';
 import type {TokyoPalette} from '../palette';
 import {createTokyoDirectionD01} from './d01';
 import {createTokyoDirectionD02} from './d02';
 import {createTokyoDirectionD03} from './d03';
 
-export const TOKYO_DIRECTIONS = ['none', 'd01', 'd02', 'd03'] as const;
+export const TOKYO_DIRECTIONS = ['none', 'district', 'megacity', 'hologram'] as const;
 export type TokyoDirection = (typeof TOKYO_DIRECTIONS)[number];
 
 export type TokyoDirectionContext = {
@@ -23,9 +24,9 @@ export type TokyoDirectionLayer = {draw: (frame: TokyoDirectionFrame) => void; d
 
 const STUDIES: Record<TokyoDirection, ((context: TokyoDirectionContext) => TokyoDirectionLayer) | null> = {
   none: null,
-  d01: createTokyoDirectionD01,
-  d02: createTokyoDirectionD02,
-  d03: createTokyoDirectionD03,
+  district: createTokyoDirectionD01,
+  megacity: createTokyoDirectionD02,
+  hologram: createTokyoDirectionD03,
 };
 
 export const createTokyoDirections = (context: TokyoDirectionContext) => {

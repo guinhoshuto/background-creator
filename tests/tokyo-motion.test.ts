@@ -125,6 +125,9 @@ test('Tokyo sign life is seeded: lit signs breathe and two or three nearby tubes
 // The four nearby tubes of the street at their place in the sign list (public/tokyo/organic/tokyo-signs.json):
 // 23 the blade nearest to the camera, 25 a blade high beside it, 32 a wide board and 33 a blade further down.
 const STREET: {z: number; finish: TokyoSignFinish}[] = Array.from({length: 46}, () => ({z: -60, finish: 'paint'}));
+// The painted board at the depth of the nearest tube comes before it in the list: the steady sign is picked among
+// the nearby tubes, never among every sign.
+STREET[0] = {z: 4.648, finish: 'paint'};
 STREET[23] = {z: 4.648, finish: 'neon'};
 STREET[25] = {z: 1.398, finish: 'neon'};
 STREET[32] = {z: -22.932, finish: 'neon'};
@@ -470,6 +473,8 @@ test('Tokyo street motion is wired to the scene, the props and the loop length',
   for (const text of [
     'pivot.add(paper);', 'pivot.add(collar);', 'pivot.add(light);',
     'paper.position.set(0, drop, 0);', 'light.position.set(0, drop, 0);',
+    // One collar at each end of the paper, and the pivot itself in the scene.
+    'collar.position.set(0, drop + end * collarOffset, 0);', '    group.add(pivot);\n',
     'new THREE.Vector3(0, drop + collarOffset, 0), new THREE.Vector3(0, 0, 0), 0.009, cord, pivot);',
   ]) assert.ok(lanterns.includes(text), `lanterns.ts lacks: ${text}`);
   // Both callers of the scene pass the loop length in seconds: frames divided by fps.

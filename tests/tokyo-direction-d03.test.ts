@@ -491,9 +491,10 @@ test('Tokyo look d03: drones fly closed routes a whole number of times, each wit
 });
 
 test('Tokyo look d03: the look is wired as a product look and follows the fixed rules', () => {
-  assert.deepEqual([...TOKYO_DIRECTIONS], ['none', 'd01', 'd02', 'd03']);
-  assert.equal(tokyoFutureLoopSchema.parse({direction: 'd03'}).direction, 'd03');
-  assert.ok(source('src/backgrounds/tokyo/directions/index.ts').includes('  d03: createTokyoDirectionD03,'));
+  assert.deepEqual([...TOKYO_DIRECTIONS], ['none', 'district', 'megacity', 'hologram']);
+  assert.equal(tokyoFutureLoopSchema.parse({direction: 'hologram'}).direction, 'hologram');
+  assert.equal(tokyoFutureLoopSchema.safeParse({direction: 'd03'}).success, false, 'the study number is no longer a value');
+  assert.ok(source('src/backgrounds/tokyo/directions/index.ts').includes('  hologram: createTokyoDirectionD03,'));
   assert.equal('direction' in (JSON.parse(source('presets/tokyo-after-rain.json')) as Record<string, unknown>), false);
   const look = source('src/backgrounds/tokyo/directions/d03.ts');
   const code = look.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
@@ -503,7 +504,7 @@ test('Tokyo look d03: the look is wired as a product look and follows the fixed 
   assert.equal(/PointLight|SpotLight|DirectionalLight|CanvasTexture|getContext/.test(code), false, 'a light on the street, or lettering drawn on a canvas');
   assert.equal(/QA only|study/i.test(look), false, 'the file is a look, not a study');
   assert.equal(/QA only|raw direction study/i.test(source('src/backgrounds/tokyo/directions/index.ts')), false, 'no look is described as a study');
-  assert.ok(source('docs/themes/tokyo-future.md').includes('`d03`, the holographic layer'), 'the theme doc describes the look');
+  assert.ok(source('docs/themes/tokyo-future.md').includes('`hologram`, the holographic layer'), 'the theme doc describes the look');
 });
 
 test('Tokyo look d03: the scene holds the layout with every colour from its role, and each frame moves it with the phase', () => {
@@ -613,6 +614,13 @@ test('Tokyo look d03: the scene holds the layout with every colour from its role
   closeAll(tone(glow, 1), scaled(coral, 1.5 * 1.15), 'D1 strip colour', 1e-6);
   closeAll(tone(glow, 3), scaled(coral, 1.5), 'E3 strip colour', 1e-6);
   closeAll(tone(glow, 5), scaled(cyan, 1.5 * 0.9), 'E5 strip colour', 1e-6);
+  // Every lit strip, by hand: the role of its column or band and its gain (emitters 1.5 times the column, projectors 1.2).
+  const strips: [string, Rgb, number][] = [
+    ['E1', cyan, 1.5 * 1.15], ['D1', coral, 1.5 * 1.15], ['D2', cyan, 1.5 * 1.05], ['E3', coral, 1.5], ['D4', cyan, 1.5 * 0.95], ['E5', cyan, 1.5 * 0.9],
+    ['band 1', cyan, 1.2], ['band 2', coral, 1.2], ['band 3', cyan, 1.2], ['band 4', cyan, 1.2],
+  ];
+  assert.equal(strips.length, glow.count);
+  strips.forEach(([name, role, gain], index) => closeAll(tone(glow, index), scaled(role, gain), `${name} strip colour`, 1e-6));
   bar(instance(glow, 6) as unknown as TokyoBar, [-2, 42, -110], [6.2, 0.3, 6.4], 'first projector strip', 1e-5);
   bar(instance(glow, 9) as unknown as TokyoBar, [-2, 66.1, -110], [4.8, 0.3, 5.1], 'last projector strip', 1e-5);
   closeAll(tone(glow, 6), scaled(cyan, 1.2), 'first projector strip colour', 1e-6);

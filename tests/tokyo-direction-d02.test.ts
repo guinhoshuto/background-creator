@@ -405,9 +405,10 @@ test('Tokyo look d02: air traffic runs on three straight lanes, evenly spaced, e
 });
 
 test('Tokyo look d02: the look is wired as a product look and follows the fixed rules', () => {
-  assert.deepEqual([...TOKYO_DIRECTIONS], ['none', 'd01', 'd02', 'd03']);
-  assert.equal(tokyoFutureLoopSchema.parse({direction: 'd02'}).direction, 'd02');
-  assert.ok(source('src/backgrounds/tokyo/directions/index.ts').includes('  d02: createTokyoDirectionD02,'));
+  assert.deepEqual([...TOKYO_DIRECTIONS], ['none', 'district', 'megacity', 'hologram']);
+  assert.equal(tokyoFutureLoopSchema.parse({direction: 'megacity'}).direction, 'megacity');
+  assert.equal(tokyoFutureLoopSchema.safeParse({direction: 'd02'}).success, false, 'the study number is no longer a value');
+  assert.ok(source('src/backgrounds/tokyo/directions/index.ts').includes('  megacity: createTokyoDirectionD02,'));
   assert.equal('direction' in (JSON.parse(source('presets/tokyo-after-rain.json')) as Record<string, unknown>), false);
   const look = source('src/backgrounds/tokyo/directions/d02.ts');
   const code = look.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');

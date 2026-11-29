@@ -8,7 +8,7 @@ import {
   tokyoD01ScreenColor, tokyoD01ScreenMean, tokyoD01ScreenParts, tokyoD01ScreenPixel, tokyoD01ScreenState, tokyoD01SpillColor, tokyoD01TowerBars,
   type TokyoD01ScreenState,
 } from '../src/backgrounds/tokyo/directions/d01';
-import {TOKYO_DIRECTIONS} from '../src/backgrounds/tokyo/directions/index';
+import {createTokyoDirections, TOKYO_DIRECTIONS} from '../src/backgrounds/tokyo/directions/index';
 import {
   TOKYO_BEACON_PULSE, TOKYO_BEACON_VERTEX, TOKYO_SKY, TOKYO_SKY_FRAGMENT, TOKYO_SKYLINE, TOKYO_TOWER,
   tokyoBeaconMast, tokyoBeaconPulse, tokyoShare, tokyoSkyColor, tokyoSkyDrift, tokyoSkylineBoxes, tokyoSkylineWindows,
@@ -474,12 +474,28 @@ test('Tokyo look d01: the tower is a dense stack of lit floors under a crown of 
 });
 
 test('Tokyo look d01: the direction prop is a product prop, and the look follows the fixed rules', () => {
-  assert.deepEqual([...TOKYO_DIRECTIONS], ['none', 'd01', 'd02', 'd03']);
+  assert.deepEqual([...TOKYO_DIRECTIONS], ['none', 'district', 'megacity', 'hologram']);
   assert.equal(tokyoFutureLoopSchema.parse({}).direction, 'none');
-  assert.equal(tokyoFutureLoopSchema.parse({direction: 'd01'}).direction, 'd01');
+  assert.equal(tokyoFutureLoopSchema.parse({direction: 'district'}).direction, 'district');
   assert.equal(tokyoFutureLoopSchema.safeParse({direction: 'd04'}).success, false);
+  // The study numbers were the values until the looks got their names: each is refused, and the message lists the values to use.
+  for (const old of ['d01', 'd02', 'd03']) {
+    const refused = tokyoFutureLoopSchema.safeParse({direction: old});
+    assert.equal(refused.success, false, `${old} is refused`);
+    const issue = refused.error!.issues[0]!;
+    assert.deepEqual(issue.path, ['direction']);
+    assert.equal(issue.message, 'Invalid option: expected one of "none"|"district"|"megacity"|"hologram"');
+  }
   const line = source('src/backgrounds/TokyoFutureLoop.tsx').split('\n').find((text) => text.includes('direction: z.enum(TOKYO_DIRECTIONS)'))!;
-  assert.ok(line.includes("describe('Look drawn over the street: d01 lit district") && !/QA|study/.test(line), 'the prop is described as a look');
+  assert.ok(line.includes("describe('Look drawn over the street: district is the lit district (LED screens, cobalt sky, lit tower), megacity the megacity in the distance, hologram the holographic layer; none leaves every pixel as it is')") && !/QA|study/.test(line), 'the prop is described as a look');
+  assert.equal(/\bd0[123]\b/.test(line), false, 'the description names the values, not the study numbers');
+  // The doc carries the table a pack round reads: the name the buyer sees, the value and the file.
+  const doc = source('docs/themes/tokyo-future.md');
+  for (const row of [
+    '| Neon District | `district` | `directions/d01.ts` | `tests/tokyo-direction-d01.test.ts` |',
+    '| Megacity | `megacity` | `directions/d02.ts` | `tests/tokyo-direction-d02.test.ts` |',
+    '| Hologram | `hologram` | `directions/d03.ts` | `tests/tokyo-direction-d03.test.ts` |',
+  ]) assert.ok(doc.includes(row), `the theme doc lacks the row: ${row}`);
   assert.ok(line.indexOf('.describe(') < line.indexOf(".default('none')"), 'describe before default');
   // No preset carries a direction in this round: the stills ask for it with props.
   assert.equal('direction' in (JSON.parse(source('presets/tokyo-after-rain.json')) as Record<string, unknown>), false);
@@ -754,6 +770,31 @@ test('Tokyo look d01: the scene holds the layout with every colour from its role
   layer.dispose();
   assert.equal(scene.children.length, 0, 'the look left the scene');
   assert.equal(freed, 2 * (1 + 3 + 2 + 2 + 1), 'dome, screens, rings, the two box batches and the beacons');
+});
+
+test('Tokyo looks: each value of the direction prop builds its own look, one at a time, and none builds nothing', () => {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(52, 16 / 9, 0.15, 420);
+  camera.position.set(0.4, 1.7, 9);
+  const directions = createTokyoDirections({scene, city: buildCity(SKYLINE_TOWERS), camera, palette: getTokyoPalette(['#46D9EB', '#FF6956', '#FFC274'])});
+  const frame = {phase: 0, backgroundColor: '#0A1230'};
+  const built = () => scene.children.map((child) => child.name);
+  directions.draw('none', frame);
+  assert.deepEqual(built(), []);
+  // The group of a look carries the number of its file.
+  directions.draw('district', frame);
+  assert.deepEqual(built(), ['tokyo-direction-d01']);
+  directions.draw('megacity', frame);
+  assert.deepEqual(built(), ['tokyo-direction-d02'], 'the look before leaves the scene');
+  directions.draw('hologram', frame);
+  assert.deepEqual(built(), ['tokyo-direction-d03']);
+  directions.draw('hologram', frame);
+  assert.deepEqual(built(), ['tokyo-direction-d03'], 'the same value does not build the look twice');
+  directions.draw('none', frame);
+  assert.deepEqual(built(), []);
+  directions.draw('district', frame);
+  directions.dispose();
+  assert.deepEqual(built(), []);
 });
 
 test('Tokyo look d01: a city model without its 39 distant towers is refused with the way out', () => {
