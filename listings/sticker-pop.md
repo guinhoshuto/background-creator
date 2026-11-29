@@ -33,11 +33,15 @@ A bright sticker-pop stream kit: chunky boxes with an indigo outline, a cream ed
 - Download the PDF and open the link to get the zip
 - OBS Studio → Sources → + → Media Source → pick the .webm → turn on Loop
 - Center each frame over your camera or game: the guide has the exact positions, and the layout pieces line up on a 1920×1080 scene
+- Alerts: put the magenta alert bar in your alerts widget as the alert video, over one of the layout bars, and keep the fine-line bars for your latest follow, sub and raid: the newest event is the only magenta on screen
+- Short notices over your game (be right back, starting soon) go on an indigo pop label, the one dark box on the scene
+- Pairs that work: the Pink Burst background with an indigo pop title for be-right-back screens, and the Paper Stickers background with the plain frames
 - Works with OBS Studio, Streamlabs and any software that plays transparent .webm
 
 ✦ PERFECT FOR
 Cute and cozy streams, just chatting, art streams, VTubers, cozy game nights and anyone who wants a bright, playful sticker look across the whole channel.
 
+The game, camera, chat and alert content in the photos and the video is simulated to show the kit in use and is not included.
 Digital download only: no physical item will be shipped.
 Feel free to send me a message if you have any questions!
 
@@ -46,3 +50,4 @@ Feel free to send me a message if you have any questions!
 - The price, US$ 9.99, set by the owner on 2026-11-27.
 - The backgrounds and the motifs named in the title and the first line against the listing images.
 - The counts (535 files, 4 styles, 18 stickers, 9 masks) against the shipped zip.
+- The video and the pairing photos show code-drawn placeholder content, each area tagged SIMULATED (the owner's decisions of 2026-11-28 on the v1 review board).
