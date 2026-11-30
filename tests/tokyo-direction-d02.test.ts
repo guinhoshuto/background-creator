@@ -5,10 +5,10 @@ import * as THREE from 'three';
 import {
   createTokyoDirectionD02,
   TOKYO_D02_BEACON, TOKYO_D02_BEAM, TOKYO_D02_BEAM_FRAGMENT, TOKYO_D02_BEAM_VERTEX, TOKYO_D02_CALM, TOKYO_D02_LANES, TOKYO_D02_MEGATOWER,
-  TOKYO_D02_MEGATOWERS, TOKYO_D02_RING_FRAGMENT, TOKYO_D02_RING_PULSE, TOKYO_D02_RINGS, TOKYO_D02_SKY, TOKYO_D02_SPOKE, TOKYO_D02_TOWER_LIGHT,
+  TOKYO_D02_MEGATOWERS, TOKYO_D02_RING_CEILING, TOKYO_D02_RING_FRAGMENT, TOKYO_D02_RING_PULSE, TOKYO_D02_RINGS, TOKYO_D02_SKY, TOKYO_D02_SPOKE, TOKYO_D02_TOWER_LIGHT,
   TOKYO_D02_TRAFFIC, TOKYO_D02_TRAFFIC_VERTEX,
   tokyoD02AboveCalm, tokyoD02BeamAlpha, tokyoD02BeamAngle, tokyoD02BeamQuads, tokyoD02BeamTurn, tokyoD02LaneSlots, tokyoD02MegatowerParts,
-  tokyoD02RingGain, tokyoD02RingSpokes, tokyoD02RingSupport, tokyoD02SkylineBeacon, tokyoD02TowerPanes, tokyoD02VehiclePlace,
+  tokyoD02RingCeiling, tokyoD02RingGain, tokyoD02RingLevel, tokyoD02RingSpokes, tokyoD02RingSupport, tokyoD02SkylineBeacon, tokyoD02TowerPanes, tokyoD02VehiclePlace,
 } from '../src/backgrounds/tokyo/directions/d02';
 import {TOKYO_DIRECTIONS} from '../src/backgrounds/tokyo/directions/index';
 import {TOKYO_SKY_FRAGMENT, TOKYO_TOWER, tokyoShare, type TokyoBar} from '../src/backgrounds/tokyo/directions/shared';
@@ -111,8 +111,48 @@ test('Tokyo look d02: the pulse of the rings climbs the tower twice per loop and
   }
   for (const text of [
     `float pulse = pow(max(0.0, sin(2.0 * uPhase + (${1 / 3} - uIndex * ${1 / 6}) * 6.28318530718)), 2.0);`,
-    'gl_FragColor = vec4(uColor * (0.7 + 1.2 * pulse), 1.0);',
+    'uniform float uCeiling;',
+    'gl_FragColor = vec4(uColor * min(0.7 + 1.2 * pulse, uCeiling), 1.0);',
   ]) assert.ok(TOKYO_D02_RING_FRAGMENT.includes(text), `the ring shader lacks: ${text}`);
+});
+
+test('Tokyo look d02: no ring crosses the bloom threshold, so the tower never lights or goes out in one frame', () => {
+  // The scene's bloom: threshold 1 on three's luminance(); a texel over it passes whole, a flat ring blinked with it
+  // (measured 2026-11-30 on dry stills of the region 780,0,360,360: +8.9 luma from frame 10 to 11, -9.1 from 49 to 50).
+  assert.ok(source('src/backgrounds/tokyo/scene.ts').includes('new UnrealBloomPass(new THREE.Vector2(width, height), 0.62, 0.7, 1.0)'));
+  const weights = THREE.ColorManagement.getLuminanceCoefficients(new THREE.Vector3(), THREE.LinearSRGBColorSpace).toArray();
+  closeAll([...TOKYO_D02_RING_CEILING.weights], weights, 'the weights of three luminance()', 1e-12);
+  assert.equal(TOKYO_D02_RING_CEILING.luma, 0.95);
+  const luminance = (rgb: Rgb) => 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  // #46D9EB in linear light is (0.0612461, 0.6938718, 0.8307699), luminance 0.5692596: the cap is 0.95 / 0.5692596.
+  const cyan = linearRole('#46D9EB');
+  closeAll([...cyan], [0.0612461, 0.6938718, 0.8307699], 'linear cyan', 1e-6);
+  close(tokyoD02RingCeiling(cyan), 1.6688345, 'the cap of the cyan ring', 1e-6);
+  // A dim colour never reaches the threshold: the cap is the top of the pulse. A black ring divides by zero into Infinity and keeps the top.
+  close(tokyoD02RingCeiling([0.1, 0.1, 0.1]), 1.9, 'the cap of a dim ring', 1e-12);
+  close(tokyoD02RingCeiling([0, 0, 0]), 1.9, 'the cap of a black ring', 1e-12);
+  close(tokyoD02RingCeiling([1, 1, 1]), 0.95, 'the cap of a white ring', 1e-12);
+  for (const hex of ['#46D9EB', '#FFFFFF', '#00FF66', '#3050FF', '#FF2050', '#204060']) {
+    const color = linearRole(hex);
+    const ceiling = tokyoD02RingCeiling(color);
+    for (let index = 0; index < 6; index++) {
+      let before = tokyoD02RingLevel(-TAU / 720, index, ceiling);
+      for (let frame = 0; frame < 720; frame++) {
+        const phase = (frame / 720) * TAU;
+        const level = tokyoD02RingLevel(phase, index, ceiling);
+        assert.ok(luminance(color) * level < 0.96, `${hex} ring ${index} frame ${frame} stays under the threshold`);
+        assert.ok(level >= 0.7 - 1e-12 && level <= 1.9 + 1e-12, `${hex} ring ${index} frame ${frame} in range`);
+        // A ramp, never a step: the pulse moves at most 1.2 * pi / 180 per frame (2 turns over 720 frames).
+        assert.ok(Math.abs(level - before) <= 0.021, `${hex} ring ${index} frame ${frame} moves ${Math.abs(level - before)}`);
+        before = level;
+      }
+      close(tokyoD02RingLevel(TAU, index, ceiling), tokyoD02RingLevel(0, index, ceiling), `${hex} ring ${index} closes the loop`, 1e-9);
+    }
+  }
+  // Under the cap the ring is the pulse itself: frame 180 (a quarter) keeps both rings over the model at 1.6.
+  close(tokyoD02RingLevel(Math.PI / 2, 3, 1.6688345), 1.6, 'ring 3 at a quarter, under the cap', 1e-12);
+  close(tokyoD02RingLevel(Math.PI / 2, 4, 1.6688345), 1.6, 'ring 4 at a quarter, under the cap', 1e-12);
+  close(tokyoD02RingLevel(-Math.PI / 12, 0, 1.6688345), 1.6688345, 'ring 0 at its peak, held at the cap', 1e-12);
 });
 
 test('Tokyo look d02: every ring is held by four spokes from the tower, each with a strip of light under it', () => {
@@ -504,6 +544,7 @@ test('Tokyo look d02: the scene holds the layout with every colour from its role
     assert.equal(material.fog, false);
     closeAll(vec(uniform(ring, 'uColor')), cyan, `ring ${index} colour`);
     assert.equal(uniform(ring, 'uIndex'), index);
+    close(uniform(ring, 'uCeiling') as number, 1.6688345, `ring ${index} cap from the cyan`, 1e-6);
   });
 
   // Lamp: a cold white ball on the crown, bright enough to bloom, without the haze.

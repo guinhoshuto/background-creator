@@ -49,7 +49,7 @@ export type TokyoD02Ring = (typeof TOKYO_D02_RINGS)[number];
 
 /**
  * A pulse climbs the stack `turns` times per loop: each ring lights `step` of a cycle after the one below it,
- * from `floor` up to `floor + swing` (the peak is bright enough to bloom).
+ * from `floor` up to `floor + swing`; `tokyoD02RingLevel` caps it under the bloom threshold.
  */
 export const TOKYO_D02_RING_PULSE = {turns: 2, step: 1 / 6, lead: 1 / 3, floor: 0.7, swing: 1.2, power: 2} as const;
 
@@ -57,6 +57,25 @@ export const tokyoD02RingGain = (phase: number, index: number) => {
   const {turns, step, lead, floor, swing, power} = TOKYO_D02_RING_PULSE;
   return floor + swing * Math.max(0, Math.sin(turns * phase + (lead - index * step) * TAU)) ** power;
 };
+
+/**
+ * The bloom of the scene (UnrealBloomPass in scene.ts, threshold 1 with a 0.01 soft edge) passes a whole texel
+ * once its linear luminance (three's Rec. 709 weights) crosses the threshold, not the excess. A ring is one flat
+ * colour, so a pulse that crossed it lit the ring's halo in one frame and put it out in one frame (a dry blink
+ * every 60 frames, one ring after the other). The pulse is capped at `luma` of the threshold: below the cap the
+ * ring is unchanged, and no ring ever blooms, so nothing on the tower lights or goes out at once.
+ */
+export const TOKYO_D02_RING_CEILING = {luma: 0.95, weights: [0.2126, 0.7152, 0.0722]} as const;
+
+/** The highest gain a ring of this linear colour may take; a black ring (luminance 0) gets the top of the pulse, as luma / 0 is Infinity. */
+export const tokyoD02RingCeiling = (color: Rgb) => {
+  const {luma, weights} = TOKYO_D02_RING_CEILING;
+  const light = weights[0] * color[0] + weights[1] * color[1] + weights[2] * color[2];
+  const top = TOKYO_D02_RING_PULSE.floor + TOKYO_D02_RING_PULSE.swing;
+  return Math.min(top, luma / light);
+};
+
+export const tokyoD02RingLevel = (phase: number, index: number, ceiling: number) => Math.min(tokyoD02RingGain(phase, index), ceiling);
 
 /**
  * Four spokes hold every ring: dark arms from the wall of the tower (or from the mast, over the crown) to the
@@ -276,10 +295,10 @@ export const tokyoD02VehiclePlace = (lane: Pick<TokyoD02Lane, 'y' | 'z' | 'turns
 const g = tokyoGlsl;
 const PULSE = TOKYO_D02_RING_PULSE;
 export const TOKYO_D02_RING_FRAGMENT = /* glsl */ `
-  uniform vec3 uColor; uniform float uPhase; uniform float uIndex;
+  uniform vec3 uColor; uniform float uPhase; uniform float uIndex; uniform float uCeiling;
   void main() {
     float pulse = pow(max(0.0, sin(${g(PULSE.turns)} * uPhase + (${g(PULSE.lead)} - uIndex * ${g(PULSE.step)}) * 6.28318530718)), ${g(PULSE.power)});
-    gl_FragColor = vec4(uColor * (${g(PULSE.floor)} + ${g(PULSE.swing)} * pulse), 1.0);
+    gl_FragColor = vec4(uColor * min(${g(PULSE.floor)} + ${g(PULSE.swing)} * pulse, uCeiling), 1.0);
   }
 `;
 
@@ -363,9 +382,10 @@ export const createTokyoDirectionD02 = ({scene, city, camera, palette}: TokyoDir
 
   // Central tower: panes and fins as plain boxes, the stack of rings on its spokes, the lamp and its beam.
   for (const pane of tokyoD02TowerPanes()) glow.push({position: pane.position, size: pane.size, color: pane.tone === 'white' ? white : cool, gain: pane.gain});
+  const ringCeiling = tokyoD02RingCeiling(cool);
   TOKYO_D02_RINGS.forEach((ring, index) => {
     const mesh = new THREE.Mesh(new THREE.TorusGeometry(ring.radius, ring.tube, 8, 64), new THREE.ShaderMaterial({
-      uniforms: {uColor: {value: vector(cool)}, uPhase: phase, uIndex: {value: index}},
+      uniforms: {uColor: {value: vector(cool)}, uPhase: phase, uIndex: {value: index}, uCeiling: {value: ringCeiling}},
       vertexShader: PLAIN_VERTEX, fragmentShader: TOKYO_D02_RING_FRAGMENT, fog: false,
     }));
     mesh.position.set(TOKYO_TOWER.x, ring.y, TOKYO_TOWER.z); mesh.rotation.x = Math.PI / 2;
