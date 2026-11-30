@@ -13,7 +13,8 @@ import {
 import {buildFillScene, getFillMotion, refineFill, type FillOptions} from '../shared/fills';
 import {layoutPanel, refineContent, refineOutset, type PanelLayout} from '../shared/layout';
 import {cycleOf, placeTravel, reportSpeed, type AssetMotion} from '../shared/motion';
-import {arcBandPath, offsetRoundRect, roundRectPath} from '../shared/geometry';
+import {alertScaleAt, refineAlert} from '../shared/alert-pop';
+import {arcBandPath, offsetRoundRect, roundRectPath, svgNumber} from '../shared/geometry';
 import {refineRim} from '../shared/legibility';
 import {
   FillLayer, HaloLayer, MarginLayer, OverlayCanvas, RimLayer, SideLayer, StrokeLayer, buildMarginScene, type ClipShape, type MarginElement,
@@ -104,6 +105,9 @@ const blockFields = z.object({
     .default(0),
   ...titleButtonFields('a top accent bar; ignored in the circle'),
   ...ornamentFields(),
+  alert: z.boolean()
+    .describe('Play once as an alert: hidden on the first and last step, pops in on 8 poses a second, holds, pops out (for an alerts widget; ship it as webm)')
+    .default(false),
 });
 
 export type BlockLoopProps = z.infer<typeof blockFields>;
@@ -261,6 +265,7 @@ export const blockLoopSchema = blockFields.superRefine((props, context) => {
   }
   refineLightning(props, context);
   refineOrnaments(layout.ornamentLayout, props, context);
+  refineAlert(props, layout.outset, context);
 }, {when: (payload) => payload.issues.length === 0});
 
 /** The layers of one frame, bottom to top; getBlockScene is their flat concatenation. */
@@ -415,9 +420,8 @@ export const BlockFrame = ({props, frame, durationInFrames}: {
 }) => {
   const layout = getBlockLayout(props);
   const layers = getBlockLayers(props, frame, durationInFrames);
-  return (
-    <OverlayCanvas props={props} width={layout.canvas.width} height={layout.canvas.height} layout={layout}
-      guides={props.guides} idPrefix="block">
+  const content = (
+    <>
       <HaloLayer elements={layers.halo} shape={layout.shape} />
       <SideLayer elements={layers.side} outline={layout.shape} />
       <OrnamentLayer elements={layers.ornamentBack} layout={layout.ornamentLayout} style={props} layer="back" />
@@ -430,6 +434,20 @@ export const BlockFrame = ({props, frame, durationInFrames}: {
       <OrnamentLayer elements={layers.ornamentFront} layout={layout.ornamentLayout} style={props} layer="front" />
       <FlashLayer elements={layers.flash} clips={[{path: roundRectPath(layout.shape)}]} area={layout.shape} edge={layout.track}
         edgeWidth={layout.strokeWidth} peak={FLASH_PANEL_PEAK} />
+    </>
+  );
+  // An alert scales the whole block round its box's centre and draws nothing while hidden; a loop is drawn as it was.
+  const alert = props.alert ? alertScaleAt(frame, durationInFrames, props.durationSeconds) : undefined;
+  const cx = svgNumber(layout.box.x + layout.box.width / 2);
+  const cy = svgNumber(layout.box.y + layout.box.height / 2);
+  return (
+    <OverlayCanvas props={props} width={layout.canvas.width} height={layout.canvas.height} layout={layout}
+      guides={props.guides} idPrefix="block">
+      {alert === undefined ? content : alert === null ? null : (
+        <g data-alert-scale={svgNumber(alert)} transform={`translate(${cx} ${cy}) scale(${svgNumber(alert)}) translate(-${cx} -${cy})`}>
+          {content}
+        </g>
+      )}
     </OverlayCanvas>
   );
 };
