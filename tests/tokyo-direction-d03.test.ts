@@ -4,13 +4,12 @@ import test from 'node:test';
 import * as THREE from 'three';
 import {
   createTokyoDirectionD03,
-  TOKYO_D03_BAND, TOKYO_D03_BAND_FRAGMENT, TOKYO_D03_BAND_VERTEX, TOKYO_D03_BANDS, TOKYO_D03_COLUMN, TOKYO_D03_COLUMNS, TOKYO_D03_DRONE,
-  TOKYO_D03_DRONE_FRAGMENT,
-  TOKYO_D03_DRONE_VERTEX, TOKYO_D03_EMITTER, TOKYO_D03_FONT, TOKYO_D03_GLYPHS, TOKYO_D03_PROJECTOR, TOKYO_D03_ROUTES, TOKYO_D03_SHEET,
-  TOKYO_D03_SHEET_FRAGMENT, TOKYO_D03_SHEET_VERTEX, TOKYO_D03_SKY, TOKYO_D03_TRAIL, TOKYO_D03_WORDS,
+  TOKYO_D03_BAND, TOKYO_D03_BAND_FRAGMENT, TOKYO_D03_BAND_VERTEX, TOKYO_D03_BANDS, TOKYO_D03_COLUMN, TOKYO_D03_COLUMNS,
+  TOKYO_D03_EMITTER, TOKYO_D03_FONT, TOKYO_D03_GLYPHS, TOKYO_D03_PROJECTOR, TOKYO_D03_SHEET,
+  TOKYO_D03_SHEET_FRAGMENT, TOKYO_D03_SHEET_VERTEX, TOKYO_D03_SKY, TOKYO_D03_WORDS,
   tokyoD03Atlas, tokyoD03BandAlpha, tokyoD03BandAround, tokyoD03BandMesh, tokyoD03BandProjector, tokyoD03Blocks, tokyoD03BlockUv,
-  tokyoD03ColumnRig, tokyoD03ConeAlpha, tokyoD03DronePlace, tokyoD03DroneSlots, tokyoD03GlyphDot, tokyoD03Letters, tokyoD03SheetAlpha,
-  tokyoD03SheetColor, tokyoD03SheetHead, tokyoD03Sheets, tokyoD03SheetScan, tokyoD03StreamRun, tokyoD03TowerHalf, tokyoD03TrailSpan,
+  tokyoD03ColumnRig, tokyoD03ConeAlpha, tokyoD03GlyphDot, tokyoD03Letters, tokyoD03SheetAlpha,
+  tokyoD03SheetColor, tokyoD03SheetHead, tokyoD03Sheets, tokyoD03SheetScan, tokyoD03StreamRun, tokyoD03TowerHalf,
 } from '../src/backgrounds/tokyo/directions/d03';
 import {TOKYO_DIRECTIONS} from '../src/backgrounds/tokyo/directions/index';
 import {TOKYO_SKY_FRAGMENT, type TokyoBar} from '../src/backgrounds/tokyo/directions/shared';
@@ -436,60 +435,6 @@ test('Tokyo look d03: four lettering bands turn around the tower, each thrown by
   assert.ok(TOKYO_D03_BAND_VERTEX.includes('vUv = uv; vPart = part; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'));
 });
 
-test('Tokyo look d03: drones fly closed routes a whole number of times, each with a trail behind it', () => {
-  assert.deepEqual(TOKYO_D03_ROUTES.map((r) => [r.name, ...r.centre, r.halfX, r.halfZ, r.bob, r.turns, r.drones, r.role]), [
-    ['corridor', 0, 38, -62, 8.6, 16, 3, 2, 5, 0],
-    ['roofs', 0, 47, -88, 17, 20, 4, 1, 6, 0],
-    ['tower', -1, 56, -104, 22, 14, 5, -1, 6, 1],
-    ['far', 2, 64, -130, 30, 18, 6, 1, 7, 0],
-  ]);
-  assert.deepEqual(TOKYO_D03_TRAIL, {points: 40, metres: 8});
-  assert.deepEqual(TOKYO_D03_DRONE, {head: 6, headGain: 2.2, near: 3.6, far: 1.8, trailGain: 1.5, trailAlpha: 0.75, trailPower: 1.6, jitter: 0.7});
-  // The corridor route stays between the facades (|x| 10), and every route over the roofs of the street it crosses.
-  assert.ok(TOKYO_D03_ROUTES[0].halfX < 10);
-  for (const route of TOKYO_D03_ROUTES) assert.ok(Number.isInteger(route.turns) && route.centre[1] - route.bob > 34, `${route.name}: whole laps, over the street`);
-  close(tokyoD03TrailSpan(TOKYO_D03_ROUTES[0]), 8 / 12.3, 'trail span of the corridor');
-  close(tokyoD03TrailSpan({halfX: 30, halfZ: 18}), 1 / 3, 'trail span of the far route');
-  closeAll(tokyoD03DroneSlots(TOKYO_D03_ROUTES[0], 0), [0, 1, 2, 3, 4].map((drone) => (drone + 0.7 * port(0, drone, 31)) / 5), 'slots of the corridor');
-  closeAll(tokyoD03DroneSlots({drones: 2}, 3), [0.35 * port(3, 0, 31), 0.5 + 0.35 * port(3, 1, 31)], 'slots of another route');
-  const corridor = TOKYO_D03_ROUTES[0];
-  const tower = TOKYO_D03_ROUTES[2];
-  closeAll(tokyoD03DronePlace(corridor, 0, 0, 0), [8.6, 38, -62], 'start of the lap');
-  closeAll(tokyoD03DronePlace(corridor, 0.25, 0, 0), [0, 41, -46], 'a quarter of the lap: far side up');
-  closeAll(tokyoD03DronePlace(corridor, 0, 0, Math.PI / 4), [0, 41, -46], 'two laps per loop');
-  closeAll(tokyoD03DronePlace(tower, 0, 0, Math.PI / 2), [-1, 51, -118], 'the tower route flies the other way');
-  closeAll(tokyoD03DronePlace(tower, 0.5, 0, 0), [-23, 56, -104], 'half a lap');
-  for (const route of [corridor, tower]) {
-    for (const phase of [0, 1.3, 4.4]) {
-      const head = (at: number) => tokyoD03DronePlace(route, 0.37, 0, at);
-      closeAll(tokyoD03DronePlace(route, 0.37, 0, phase + TAU), head(phase), `${route.name} closes the loop`, 1e-9);
-      // The end of the trail is where the head was a moment ago; half the trail, half that moment.
-      const span = route === corridor ? 8 / 12.3 : 8 / 18;
-      closeAll(tokyoD03DronePlace(route, 0.37, 1, phase), head(phase - span / Math.abs(route.turns)), `${route.name} trail end`, 1e-9);
-      closeAll(tokyoD03DronePlace(route, 0.37, 0.5, phase), head(phase - span / 2 / Math.abs(route.turns)), `${route.name} mid trail`, 1e-9);
-      for (const axis of [0, 1, 2] as const) {
-        close(speed((at) => head(at)[axis], phase + TAU), speed((at) => head(at)[axis], phase), `${route.name} speed at the seam, axis ${axis}`, 1e-5);
-      }
-    }
-  }
-  for (const text of [
-    'float angle = shape.z * uPhase + TAU * shape.w - sign(shape.z) * trail.x * trail.y;',
-    'vec3 place = vec3(orbit.x + orbit.w * cos(angle), orbit.y + shape.y * sin(angle), orbit.z + shape.x * sin(angle));',
-    'vColor = mix(tint * 1.5, uWhite * 2.2, head);',
-    'vAlpha = mix(0.75 * pow(1.0 - trail.x, 1.6), 1.0, head);',
-    'gl_PointSize = mix(mix(3.6, 1.8, trail.x), 6.0, head);',
-    // Only the first point of a trail (0) is the head; the next one is at 1 / 40.
-    'float head = step(trail.x, 0.001);',
-    'gl_Position = projectionMatrix * modelViewMatrix * vec4(place, 1.0);',
-    'const float TAU = 6.28318530718;',
-  ]) assert.ok(TOKYO_D03_DRONE_VERTEX.includes(text), `the drone shader holds: ${text}`);
-  // A round point with a soft border, and the trail fades through the alpha the vertex hands over.
-  for (const text of [
-    'float alpha = smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5));',
-    'gl_FragColor = vec4(vColor, alpha * vAlpha);',
-  ]) assert.ok(TOKYO_D03_DRONE_FRAGMENT.includes(text), `the drone fragment shader holds: ${text}`);
-});
-
 test('Tokyo look d03: the look is wired as a product look and follows the fixed rules', () => {
   assert.deepEqual([...TOKYO_DIRECTIONS], ['none', 'district', 'megacity', 'hologram']);
   assert.equal(tokyoFutureLoopSchema.parse({direction: 'hologram'}).direction, 'hologram');
@@ -517,7 +462,9 @@ test('Tokyo look d03: the scene holds the layout with every colour from its role
   assert.equal(scene.children.length, 1);
   const group = scene.children[0]!;
   assert.equal(group.name, 'tokyo-direction-d03');
-  assert.equal(group.children.length, 9, 'dome, sheets, four bands, the two box batches and the drones');
+  assert.equal(group.children.length, 8, 'dome, sheets, four bands and the two box batches');
+  // No drone and no trail: the look draws no points at all (owner, 2026-11-30).
+  assert.equal(group.children.some((child) => child instanceof THREE.Points), false, 'no drone');
 
   const [cyan, coral, amber] = palette.colors.map(linearRole) as [Rgb, Rgb, Rgb];
   const white = linearRole(tokyoRoleColor(palette, TOKYO_SCREEN_WHITE));
@@ -633,39 +580,13 @@ test('Tokyo look d03: the scene holds the layout with every colour from its role
   bar(instance(dark, 12) as unknown as TokyoBar, [-2, 41.5, -110], [6.2, 0.7, 6.4], 'first collar', 1e-5);
   bar(instance(dark, 15) as unknown as TokyoBar, [-2, 65.6, -110], [4.8, 0.7, 5.1], 'last collar', 1e-5);
 
-  // Drones: a head and 40 trail points per drone, 24 drones on four routes; plain transparency, without the haze.
-  const drones = group.children[8] as THREE.Points;
-  assert.ok(drones instanceof THREE.Points);
-  const droneMaterial = drones.material as THREE.ShaderMaterial;
-  assert.deepEqual([droneMaterial.vertexShader, droneMaterial.fragmentShader], [TOKYO_D03_DRONE_VERTEX, TOKYO_D03_DRONE_FRAGMENT]);
-  assert.deepEqual([droneMaterial.transparent, droneMaterial.depthWrite, droneMaterial.depthTest, droneMaterial.fog, droneMaterial.blending, drones.frustumCulled], [true, false, true, false, THREE.NormalBlending, false]);
-  assert.equal(drones.geometry.getAttribute('position').count, 24 * 41);
-  const orbit = attribute(drones, 'orbit');
-  const shape = attribute(drones, 'shape');
-  const trail = attribute(drones, 'trail');
-  const droneTint = attribute(drones, 'tint');
-  assert.deepEqual([orbit.length, shape.length, trail.length, droneTint.length], [24 * 41 * 4, 24 * 41 * 4, 24 * 41 * 2, 24 * 41 * 3]);
-  closeAll(orbit.slice(0, 4), [0, 38, -62, 8.6], 'corridor orbit', 1e-5);
-  closeAll(shape.slice(0, 4), [16, 3, 2, 0.7 * port(0, 0, 31) / 5], 'corridor shape, first drone', 1e-6);
-  closeAll(shape.slice(41 * 4, 41 * 4 + 4), [16, 3, 2, (1 + 0.7 * port(0, 1, 31)) / 5], 'corridor shape, second drone', 1e-6);
-  closeAll(trail.slice(0, 6), [0, 8 / 12.3, 1 / 40, 8 / 12.3, 2 / 40, 8 / 12.3], 'head, then the trail', 1e-6);
-  closeAll(trail.slice(80, 82), [1, 8 / 12.3], 'end of the trail', 1e-6);
-  // The third route (after 5 + 6 drones) is the coral one, the other way around.
-  closeAll(orbit.slice(11 * 41 * 4, 11 * 41 * 4 + 4), [-1, 56, -104, 22], 'tower orbit', 1e-5);
-  closeAll(shape.slice(11 * 41 * 4, 11 * 41 * 4 + 4), [14, 5, -1, 0.7 * port(2, 0, 31) / 6], 'tower shape', 1e-6);
-  closeAll(trail.slice(11 * 41 * 2, 11 * 41 * 2 + 2), [0, 8 / 18], 'tower trail span', 1e-6);
-  closeAll(droneTint.slice(0, 3), [...cyan], 'corridor tint', 1e-6);
-  closeAll(droneTint.slice(11 * 41 * 3, 11 * 41 * 3 + 3), [...coral], 'tower tint', 1e-6);
-  closeAll(droneTint.slice(17 * 41 * 3, 17 * 41 * 3 + 3), [...cyan], 'far tint', 1e-6);
-  closeAll(vec(uniform(drones, 'uWhite')), [...white], 'drone white');
-
   // A frame: every animated material reads the same phase, and the dome follows the camera with the sky colour prop.
   layer.draw({phase: 1.25, backgroundColor: '#08131D'});
-  for (const object of [dome, sheets, ...bands, drones]) assert.equal(uniform(object, 'uPhase'), 1.25);
+  for (const object of [dome, sheets, ...bands]) assert.equal(uniform(object, 'uPhase'), 1.25);
   assert.deepEqual(dome.position.toArray(), [0.4, 1.7, 9]);
   closeAll((uniform(dome, 'uZenith') as THREE.Color).toArray(), new THREE.Color('#08131D').toArray(), 'zenith');
   layer.draw({phase: 4.5, backgroundColor: '#08131D'});
-  for (const object of [dome, sheets, ...bands, drones]) assert.equal(uniform(object, 'uPhase'), 4.5);
+  for (const object of [dome, sheets, ...bands]) assert.equal(uniform(object, 'uPhase'), 4.5);
 
   // Dispose: the look leaves the scene and frees every geometry, every material and the lettering texture.
   let freed = 0;
@@ -685,6 +606,6 @@ test('Tokyo look d03: the scene holds the layout with every colour from its role
   });
   layer.dispose();
   assert.equal(scene.children.length, 0, 'the look left the scene');
-  assert.equal(freed, 2 * 9, 'dome, sheets, four bands, the two box batches and the drones');
+  assert.equal(freed, 2 * 8, 'dome, sheets, four bands and the two box batches');
   assert.equal(texture, 1, 'the lettering texture is freed');
 });

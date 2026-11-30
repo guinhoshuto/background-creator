@@ -4,11 +4,10 @@ import test from 'node:test';
 import * as THREE from 'three';
 import {
   createTokyoDirectionD02,
-  TOKYO_D02_BEACON, TOKYO_D02_BEAM, TOKYO_D02_BEAM_FRAGMENT, TOKYO_D02_BEAM_VERTEX, TOKYO_D02_CALM, TOKYO_D02_LANES, TOKYO_D02_MEGATOWER,
+  TOKYO_D02_BEACON, TOKYO_D02_BEAM, TOKYO_D02_BEAM_FRAGMENT, TOKYO_D02_BEAM_VERTEX, TOKYO_D02_CALM, TOKYO_D02_MEGATOWER,
   TOKYO_D02_MEGATOWERS, TOKYO_D02_RING_CEILING, TOKYO_D02_RING_FRAGMENT, TOKYO_D02_RING_PULSE, TOKYO_D02_RINGS, TOKYO_D02_SKY, TOKYO_D02_SPOKE, TOKYO_D02_TOWER_LIGHT,
-  TOKYO_D02_TRAFFIC, TOKYO_D02_TRAFFIC_VERTEX,
-  tokyoD02AboveCalm, tokyoD02BeamAlpha, tokyoD02BeamAngle, tokyoD02BeamQuads, tokyoD02BeamTurn, tokyoD02LaneSlots, tokyoD02MegatowerParts,
-  tokyoD02RingCeiling, tokyoD02RingGain, tokyoD02RingLevel, tokyoD02RingSpokes, tokyoD02RingSupport, tokyoD02SkylineBeacon, tokyoD02TowerPanes, tokyoD02VehiclePlace,
+  tokyoD02AboveCalm, tokyoD02BeamAlpha, tokyoD02BeamAngle, tokyoD02BeamQuads, tokyoD02BeamTurn, tokyoD02MegatowerParts,
+  tokyoD02RingCeiling, tokyoD02RingGain, tokyoD02RingLevel, tokyoD02RingSpokes, tokyoD02RingSupport, tokyoD02SkylineBeacon, tokyoD02TowerPanes,
 } from '../src/backgrounds/tokyo/directions/d02';
 import {TOKYO_DIRECTIONS} from '../src/backgrounds/tokyo/directions/index';
 import {TOKYO_SKY_FRAGMENT, TOKYO_TOWER, tokyoShare, type TokyoBar} from '../src/backgrounds/tokyo/directions/shared';
@@ -204,7 +203,7 @@ test('Tokyo look d02: the tower has three columns of panes, dim under the calm l
     paneFrom: 8, paneStep: 1.5, panePitch: 1.55, paneSize: [1.25, 0.9], paneProud: 0.15,
     lit: 0.82, gain: 0.85, calmLit: 0.3, calmGain: 0.15, white: 0.6,
     fins: 3, finPitch: 1.1, finWidth: 0.36, finFoot: 1.2, finHead: 0.5, finProud: 0.12, finGain: 1,
-    lampY: 67.6, lampRadius: 0.7, lampGain: 2.6,
+    lampY: 67.6, lampRadius: 0.7, lampGain: 0.9,
   });
   // The grid written out: 31 floors from 8 m every 1.5 m (the last at 53 m), columns 1.55 m apart, 0.15 m proud of the face at z -107.3.
   const expected: {at: number[]; tone: string; gain: number}[] = [];
@@ -246,7 +245,7 @@ test('Tokyo look d02: the tower has three columns of panes, dim under the calm l
 });
 
 test('Tokyo look d02: the beam turns once per loop around the lamp and fades along and across', () => {
-  assert.deepEqual(TOKYO_D02_BEAM, {turns: 1, offset: -1.04, length: 70, nearHalf: 0.7, farHalf: 6.5, alongPower: 1.4, acrossPower: 1.5, weakArm: 0.55, alpha: 0.5, tint: 0.8});
+  assert.deepEqual(TOKYO_D02_BEAM, {turns: 1, offset: -1.04, length: 70, nearHalf: 0.7, farHalf: 6.5, alongPower: 1.4, acrossPower: 2, weakArm: 0.55, alpha: 0.22, tint: 0.8, rise: 6});
   close(tokyoD02BeamAngle(0), -1.04, 'angle at 0', 1e-12);
   close(tokyoD02BeamAngle(Math.PI / 2), 0.5307963268, 'angle at a quarter', 1e-9);
   close(tokyoD02BeamAngle(1.7 + TAU) - tokyoD02BeamAngle(1.7), TAU, 'one turn per loop', 1e-12);
@@ -260,13 +259,30 @@ test('Tokyo look d02: the beam turns once per loop around the lamp and fades alo
     close(speed((p) => tokyoD02BeamTurn([31, 4, -3], p)[2], phase + TAU), speed((p) => tokyoD02BeamTurn([31, 4, -3], p)[2], phase), `z speed at the seam, ${phase}`, 1e-6);
     close(Math.hypot(...tokyoD02BeamTurn([31, 4, -3], phase)), Math.hypot(31, 4, 3), 'a turn keeps the length', 1e-9);
   }
-  // Opacity: 0.5 at the lamp; half way (35 m) 0.5^1.4 of it; the weak arm 0.55 of that; nothing at the end or off the cone.
-  close(tokyoD02BeamAlpha(0, 0), 0.5, 'at the lamp', 1e-12);
-  close(tokyoD02BeamAlpha(35, 0), 0.5 * 0.378929142, 'half way', 1e-9);
-  close(tokyoD02BeamAlpha(-35, 0), 0.5 * 0.378929142 * 0.55, 'half way down the weak arm', 1e-9);
-  // Half way the cone is 3.6 m wide to each side: 1.8 m off the axis leaves 0.5^1.5.
-  close(tokyoD02BeamAlpha(35, 1.8), 0.5 * 0.378929142 * 0.353553391, 'half way, half off', 1e-9);
-  close(tokyoD02BeamAlpha(0, 0.35), 0.5 * 0.353553391, 'at the lamp, half off', 1e-9);
+  // Opacity (values from a Python port): it rises from nothing at the lamp over 6 m (smoothstep), then 0.22 times
+  // (1 - reach)^1.4 down the arm, the weak arm 0.55 of that, times (1 - (off / half width)^2)^2 across.
+  assert.equal(tokyoD02BeamAlpha(0, 0), 0, 'nothing at the lamp: no bright disc on the crown');
+  close(tokyoD02BeamAlpha(3, 0), 0.10345706482921978, 'half way up the rise', 1e-9);
+  close(tokyoD02BeamAlpha(3, 0.35), 0.07720468366021221, 'half way up the rise, off the axis', 1e-9);
+  close(tokyoD02BeamAlpha(6, 0), 0.1940606082994201, 'the end of the rise', 1e-9);
+  close(tokyoD02BeamAlpha(20, 0), 0.13735467032845972, '20 m out', 1e-9);
+  close(tokyoD02BeamAlpha(35, 0), 0.0833644111580719, 'half way', 1e-9);
+  close(tokyoD02BeamAlpha(-35, 0), 0.04585042613693955, 'half way down the weak arm', 1e-9);
+  // Half way the cone is 3.6 m wide to each side: 1.8 m off the axis leaves (1 - 0.25)^2.
+  close(tokyoD02BeamAlpha(35, 1.8), 0.046892481276415425, 'half way, half off', 1e-9);
+  // Soft (owner, 2026-11-30): the peak is at least 40% under the 0.5 the beam had, the profile is flat on the axis
+  // (no ridge where the two quads cross) and fades out to the rim, and the rise has no step.
+  let peak = 0;
+  for (let along = -70; along <= 70; along += 0.25) peak = Math.max(peak, tokyoD02BeamAlpha(along, 0));
+  assert.ok(peak <= 0.5 * 0.6 && peak > 0.15, `beam peak ${peak}`);
+  for (const along of [8, 20, 35, 60]) {
+    const half = 0.7 + 5.8 * (along / 70);
+    assert.ok(tokyoD02BeamAlpha(along, 0.05 * half) > 0.99 * tokyoD02BeamAlpha(along, 0), `flat on the axis at ${along} m`);
+    assert.ok(tokyoD02BeamAlpha(along, 0.9 * half) < 0.04 * tokyoD02BeamAlpha(along, 0), `faded at the rim at ${along} m`);
+  }
+  for (let along = 0; along < 6; along += 0.05) {
+    assert.ok(tokyoD02BeamAlpha(along + 0.05, 0) - tokyoD02BeamAlpha(along, 0) < 0.004, `no step in the rise at ${along} m`);
+  }
   assert.equal(tokyoD02BeamAlpha(70, 0), 0);
   assert.equal(tokyoD02BeamAlpha(84, 0), 0);
   assert.equal(tokyoD02BeamAlpha(35, 3.6), 0);
@@ -286,9 +302,11 @@ test('Tokyo look d02: the beam turns once per loop around the lamp and fades alo
   }
   for (const text of [
     'float reach = abs(vLocal.x) / 70.0;',
-    'max(0.0, 1.0 - length(vLocal.yz) / mix(0.7, 6.5, reach));',
+    'float side = length(vLocal.yz) / mix(0.7, 6.5, reach);',
+    'float across = max(0.0, 1.0 - side * side);',
     'pow(max(0.0, 1.0 - reach), 1.4) * (vLocal.x < 0.0 ? 0.55 : 1.0);',
-    'gl_FragColor = vec4(uColor, 0.5 * fade * pow(across, 1.5));',
+    'float rise = smoothstep(0.0, 6.0, abs(vLocal.x));',
+    'gl_FragColor = vec4(uColor, 0.22 * fade * rise * pow(across, 2.0));',
   ]) assert.ok(TOKYO_D02_BEAM_FRAGMENT.includes(text), `the beam fragment shader lacks: ${text}`);
 });
 
@@ -384,64 +402,6 @@ test('Tokyo look d02: a distant tower keeps its warning light only above the cal
   // The line for this tower is at 5 + 0.27 * hypot(2.7, 178.65) = 53.24 m.
   assert.equal(tokyoD02SkylineBeacon({min: [0, 0, -170], max: [8, 49, -160]}), null);
   assert.ok(tokyoD02SkylineBeacon({min: [0, 0, -170], max: [8, 49.5, -160]}));
-});
-
-test('Tokyo look d02: air traffic runs on three straight lanes, evenly spaced, each with its direction', () => {
-  assert.deepEqual(TOKYO_D02_LANES, [
-    {y: 104, z: -235, turns: 1, vehicles: 10, lead: 0}, {y: 118, z: -250, turns: -2, vehicles: 10, lead: 0.35}, {y: 134, z: -265, turns: 1, vehicles: 10, lead: 0.7},
-  ]);
-  assert.deepEqual(TOKYO_D02_TRAFFIC, {half: 80, tail: 2.6, headSize: 5, headGain: 1.6, rearSize: 3.5, rearGain: 1.8});
-  assert.ok(TOKYO_D02_LANES.some((lane) => lane.turns > 0) && TOKYO_D02_LANES.some((lane) => lane.turns < 0), 'both directions fly');
-  closeAll(tokyoD02LaneSlots({vehicles: 4, lead: 0}), [0, 0.25, 0.5, 0.75], 'slots');
-  closeAll(tokyoD02LaneSlots({vehicles: 10, lead: 0.35}), [0.035, 0.135, 0.235, 0.335, 0.435, 0.535, 0.635, 0.735, 0.835, 0.935], 'shifted slots');
-  // A lane going +x: the head light half way round is at x 0, its tail light 2.6 m behind (to the left).
-  const right = {y: 104, z: -235, turns: 1};
-  closeAll(tokyoD02VehiclePlace(right, 0.5, 0, 0), [0, 104, -235], 'head');
-  closeAll(tokyoD02VehiclePlace(right, 0.5, 0, 1), [-2.6, 104, -235], 'tail', 1e-9);
-  closeAll(tokyoD02VehiclePlace(right, 0, 0, 0), [-80, 104, -235], 'start of the lap');
-  // A fifth of the lap in: 32 m from the start, not 32 m before the end.
-  closeAll(tokyoD02VehiclePlace(right, 0.2, 0, 0), [-48, 104, -235], 'a fifth of the lap', 1e-9);
-  closeAll(tokyoD02VehiclePlace({y: 118, z: -250, turns: -2}, 0.035, 0, 0), [-74.4, 118, -250], 'a shifted slot', 1e-9);
-  closeAll(tokyoD02VehiclePlace(right, 0.5, Math.PI / 2, 0), [40, 104, -235], 'a quarter of the loop later', 1e-9);
-  // A lane going -x twice per loop: an eighth of the loop takes a quarter of the lap back; the tail is to the right.
-  const left = {y: 118, z: -250, turns: -2};
-  closeAll(tokyoD02VehiclePlace(left, 0.5, Math.PI / 4, 0), [-40, 118, -250], 'head going left', 1e-9);
-  closeAll(tokyoD02VehiclePlace(left, 0.5, Math.PI / 4, 1), [-37.4, 118, -250], 'tail going left', 1e-9);
-  for (const lane of TOKYO_D02_LANES) {
-    const slots = tokyoD02LaneSlots(lane);
-    assert.equal(slots.length, 10);
-    for (const phase of [0.3, 2.2, 5.1]) {
-      const xs = slots.map((slot) => tokyoD02VehiclePlace(lane, slot, phase, 0)[0]).sort((a, b) => a - b);
-      // Ten vehicles on a lap of 160 m: 16 m apart, all the way round.
-      for (let i = 1; i < xs.length; i++) close(xs[i]! - xs[i - 1]!, 16, `lane at ${lane.y}: gap ${i} at ${phase}`, 1e-9);
-      for (const slot of slots) {
-        const head = tokyoD02VehiclePlace(lane, slot, phase, 0);
-        assert.ok(head[0] >= -80 && head[0] < 80 && head[1] === lane.y && head[2] === lane.z, 'a vehicle stays on its lane');
-        closeAll(tokyoD02VehiclePlace(lane, slot, phase + TAU, 0), head, 'a vehicle repeats after a loop', 1e-9);
-        if (Math.abs(head[0]) < 45) {
-          // In the part of the lap the sky wedge shows: steady speed, with the sign of the lane, the same after a loop.
-          const rate = speed((p) => tokyoD02VehiclePlace(lane, slot, p, 0)[0], phase);
-          close(rate, (lane.turns * 160) / TAU, `lane at ${lane.y}: speed`, 1e-6);
-          close(speed((p) => tokyoD02VehiclePlace(lane, slot, p, 0)[0], phase + TAU), rate, `lane at ${lane.y}: speed at the seam`, 1e-6);
-          close((head[0] - tokyoD02VehiclePlace(lane, slot, phase, 1)[0]) * Math.sign(lane.turns), 2.6, `lane at ${lane.y}: the tail follows`, 1e-9);
-        }
-      }
-    }
-    // Above the roofs (the tallest distant tower is 78 m, its mast light at 82 m) and the calm line, behind the last
-    // row of distant towers (it ends near z -220) and in front of the megatowers.
-    assert.ok(lane.y > 95 && aboveCalm(0, lane.y, lane.z), `lane at ${lane.y} is above the roofs`);
-    assert.ok(lane.z < -225 && lane.z > Math.max(...TOKYO_D02_MEGATOWERS.map((tower) => tower.front)) + 10, `lane at ${lane.y} is between the skyline and the megatowers`);
-    assert.ok(Number.isInteger(lane.turns) && Math.abs(lane.turns) >= 1, 'whole laps per loop');
-  }
-  assert.equal(new Set(TOKYO_D02_LANES.map((lane) => lane.lead)).size, 3, 'the lanes do not line up');
-  // The lap wraps at x -80 and +80, behind the street buildings: the sky wedge shows x -45 to 45 at most.
-  assert.ok(TOKYO_D02_TRAFFIC.half > 60);
-  for (const text of [
-    `float lap = route.z * uPhase / 6.28318530718 + slot.x - sign(route.z) * slot.y * ${2.6 / 160};`,
-    'vec3 place = vec3(-80.0 + 160.0 * fract(lap), route.x, route.y);',
-    'vColor = mix(uHead, uRear, slot.y);',
-    'gl_PointSize = mix(5.0, 3.5, slot.y);',
-  ]) assert.ok(TOKYO_D02_TRAFFIC_VERTEX.includes(text), `the traffic shader lacks: ${text}`);
 });
 
 test('Tokyo look d02: the look is wired as a product look and follows the fixed rules', () => {
@@ -551,7 +511,10 @@ test('Tokyo look d02: the scene holds the layout with every colour from its role
   const lamp = spheres.find((mesh) => mesh.material instanceof THREE.MeshBasicMaterial)!;
   closeAll(lamp.position.toArray(), [-2, 67.6, -110], 'lamp position');
   assert.equal((lamp.geometry as THREE.SphereGeometry).parameters.radius, 0.7);
-  closeAll((lamp.material as THREE.MeshBasicMaterial).color.toArray(), scaled(white, 2.6), 'lamp colour', 1e-6);
+  closeAll((lamp.material as THREE.MeshBasicMaterial).color.toArray(), scaled(white, 0.9), 'lamp colour', 1e-6);
+  // Under the bloom threshold of the scene (1, Rec. 709 luminance): the lamp throws no flare (owner, 2026-11-30).
+  const lampColor = (lamp.material as THREE.MeshBasicMaterial).color;
+  assert.ok(0.2126 * lampColor.r + 0.7152 * lampColor.g + 0.0722 * lampColor.b < 0.9, 'the lamp stays under the bloom threshold');
   assert.equal((lamp.material as THREE.MeshBasicMaterial).fog, false);
   assert.ok(67.6 > TOKYO_TOWER.crownTop && 67.6 - 0.7 < TOKYO_TOWER.crownTop + 0.5 && 67.6 < TOKYO_TOWER.tip, 'the lamp sits on the crown, under the tip of the mast');
 
@@ -621,8 +584,9 @@ test('Tokyo look d02: the scene holds the layout with every colour from its role
     closeAll(mast.size, [0.3, 6, 0.3], `mast ${order} size`, 1e-5);
   });
   const points = group.children.filter((child): child is THREE.Points => child instanceof THREE.Points);
-  assert.equal(points.length, 2);
-  const [beacons, traffic] = points as [THREE.Points, THREE.Points];
+  // The warning lights are the only points: the air traffic is gone (owner, 2026-11-30).
+  assert.equal(points.length, 1);
+  const beacons = points[0]!;
   const beaconAt = Array.from(beacons.geometry.getAttribute('position').array);
   const beaconSeed = Array.from(beacons.geometry.getAttribute('seed').array);
   assert.equal(beaconSeed.length, 1 + 3 + kept.length);
@@ -636,30 +600,15 @@ test('Tokyo look d02: the scene holds the layout with every colour from its role
   assert.equal(uniform(beacons, 'uSize'), 6);
   assert.deepEqual([(beacons.material as THREE.ShaderMaterial).fog, (beacons.material as THREE.ShaderMaterial).blending], [false, THREE.NormalBlending]);
 
-  // Air traffic: two points per vehicle (head, then tail), 3 lanes of 10; plain transparency, without the haze.
-  const route = Array.from(traffic.geometry.getAttribute('route').array);
-  const slot = Array.from(traffic.geometry.getAttribute('slot').array);
-  assert.equal(route.length, 3 * 10 * 2 * 3);
-  assert.equal(traffic.geometry.getAttribute('position').count, 60);
-  closeAll(route.slice(0, 6), [104, -235, 1, 104, -235, 1], 'first vehicle route');
-  closeAll(slot.slice(0, 8), [0, 0, 0, 1, 0.1, 0, 0.1, 1], 'first slots', 1e-6);
-  closeAll(route.slice(60, 63), [118, -250, -2], 'second lane route');
-  closeAll(slot.slice(40, 44), [0.035, 0, 0.035, 1], 'second lane slots', 1e-6);
-  closeAll(route.slice(120, 123), [134, -265, 1], 'third lane route');
-  const trafficMaterial = traffic.material as THREE.ShaderMaterial;
-  assert.equal(trafficMaterial.vertexShader, TOKYO_D02_TRAFFIC_VERTEX);
-  assert.deepEqual([trafficMaterial.transparent, trafficMaterial.depthWrite, trafficMaterial.depthTest, trafficMaterial.fog, trafficMaterial.blending, traffic.frustumCulled], [true, false, true, false, THREE.NormalBlending, false]);
-  closeAll(vec(uniform(traffic, 'uHead')), scaled(white, 1.6), 'head light colour');
-  closeAll(vec(uniform(traffic, 'uRear')), scaled(red, 1.8), 'tail light colour');
-  assert.equal(group.children.length, 9 + 2 + 2, 'nothing else is in the look');
+  assert.equal(group.children.length, 9 + 2 + 1, 'nothing else is in the look');
 
   // A frame: every animated material reads the same phase, and the dome follows the camera with the sky colour prop.
   layer.draw({phase: 1.25, backgroundColor: '#08131D'});
-  for (const object of [dome, ...rings, beam, beacons, traffic]) assert.equal(uniform(object, 'uPhase'), 1.25);
+  for (const object of [dome, ...rings, beam, beacons]) assert.equal(uniform(object, 'uPhase'), 1.25);
   assert.deepEqual(dome.position.toArray(), [0.4, 1.7, 9]);
   closeAll((uniform(dome, 'uZenith') as THREE.Color).toArray(), new THREE.Color('#08131D').toArray(), 'zenith');
   layer.draw({phase: 4.5, backgroundColor: '#08131D'});
-  for (const object of [dome, ...rings, beam, beacons, traffic]) assert.equal(uniform(object, 'uPhase'), 4.5);
+  for (const object of [dome, ...rings, beam, beacons]) assert.equal(uniform(object, 'uPhase'), 4.5);
 
   // Dispose: the look leaves the scene and frees every geometry and material it made.
   let freed = 0;
@@ -675,7 +624,7 @@ test('Tokyo look d02: the scene holds the layout with every colour from its role
   });
   layer.dispose();
   assert.equal(scene.children.length, 0, 'the look left the scene');
-  assert.equal(freed, 2 * (1 + 6 + 1 + 1 + 2 + 2), 'dome, rings, lamp, beam, the two box batches and the two sets of points');
+  assert.equal(freed, 2 * (1 + 6 + 1 + 1 + 2 + 1), 'dome, rings, lamp, beam, the two box batches and the warning lights');
 });
 
 test('Tokyo look d02: a city model without its 39 distant towers is refused with the way out', () => {

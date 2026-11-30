@@ -55,8 +55,9 @@ export const TOKYO_GRADE_SHADOW = {site: [-0.009, 0.008, 0.019], role: 0} as con
 export const TOKYO_GRADE_HIGHLIGHT = {site: [0.026, 0.008, -0.014], role: 2} as const;
 
 /**
- * Roles of the looks (`directions/`): the cold white of an LED screen and of
- * a floodlight, the cobalt of a lit night sky and the red of an aircraft warning light.
+ * Roles of the looks (`directions/`): the cold white of the lit towers and of the
+ * lettering (named for the LED screens it first lit), the cobalt of a lit night sky and the red of an aircraft
+ * warning light.
  */
 export const TOKYO_SCREEN_WHITE = {site: '#DCEBFF', role: 0} as const;
 export const TOKYO_SKY_COBALT = {site: '#1D3F96', role: 0} as const;

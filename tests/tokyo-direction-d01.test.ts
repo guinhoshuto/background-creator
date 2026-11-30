@@ -4,9 +4,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import {
   createTokyoDirectionD01,
-  TOKYO_D01_BEACON, TOKYO_D01_MOUNT, TOKYO_D01_PICTURE, TOKYO_D01_SCREEN_FRAGMENT, TOKYO_D01_SCREENS, TOKYO_D01_SPILL, TOKYO_D01_TOWER_LIGHT,
-  tokyoD01ScreenColor, tokyoD01ScreenMean, tokyoD01ScreenParts, tokyoD01ScreenPixel, tokyoD01ScreenState, tokyoD01SpillColor, tokyoD01TowerBars,
-  type TokyoD01ScreenState,
+  TOKYO_D01_BEACON, TOKYO_D01_TOWER_LIGHT, tokyoD01TowerBars,
 } from '../src/backgrounds/tokyo/directions/d01';
 import {createTokyoDirections, TOKYO_DIRECTIONS} from '../src/backgrounds/tokyo/directions/index';
 import {
@@ -186,234 +184,13 @@ test('Tokyo looks: the sky runs from cobalt at the roofs to the background colou
   ]) assert.ok(TOKYO_SKY_FRAGMENT.includes(text), `sky shader lacks: ${text}`);
 });
 
-/** The mean of the picture over the screen, by sampling the pixel function on a grid. */
-const integrate = (state: TokyoD01ScreenState, cells = 240) => {
-  const sum = {a: 0, b: 0, bar: 0};
-  for (let row = 0; row < cells; row++) {
-    for (let column = 0; column < cells; column++) {
-      const pixel = tokyoD01ScreenPixel(state, (column + 0.5) / cells, (row + 0.5) / cells);
-      sum.a += pixel.a; sum.b += pixel.b; sum.bar += pixel.bar;
-    }
+test('Tokyo look d01: no screen and no light of its own on the street (owner, 2026-11-30)', () => {
+  // The owner took the three LED screens out with everything that came with them: picture, housing, rail,
+  // floodlights and the light they threw on the facades. The street keeps its own signs and light.
+  const look = source('src/backgrounds/tokyo/directions/d01.ts').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+  for (const gone of ['PlaneGeometry', 'PointLight', 'SpotLight', 'ShaderMaterial', 'uShare', 'uScroll', 'SCREEN_FRAGMENT']) {
+    assert.equal(look.includes(gone), false, `d01.ts still has ${gone}`);
   }
-  return {a: sum.a / cells ** 2, b: sum.b / cells ** 2, bar: sum.bar / cells ** 2};
-};
-
-test('Tokyo look d01: three contained screens on the walls, none on the avenue', () => {
-  assert.deepEqual(TOKYO_D01_SCREENS.map((screen) => [screen.name, screen.facing]), [['front-D0', 'front'], ['side-E1', 'right'], ['side-D1', 'left']]);
-  for (const screen of TOKYO_D01_SCREENS) {
-    assert.ok(Math.abs(screen.centre[0]) >= 9, `${screen.name} is off the avenue`);
-    assert.ok(Number.isInteger(screen.wipe.turns) && screen.wipe.turns >= 1, `${screen.name}: whole wipes per loop`);
-    assert.ok(Number.isInteger(screen.scroll) && screen.scroll !== 0, `${screen.name}: whole passes per loop`);
-    // Contained: no field over 0.2 and no lamp over 1.6 (the study had fields at 0.42 and lamps at 2.4).
-    for (const field of screen.fields) assert.ok(field.level > 0.05 && field.level <= 0.2, `${screen.name}: field level ${field.level}`);
-    assert.ok(screen.lampGain > 0 && screen.lampGain <= 1.6, `${screen.name}: lamp gain`);
-    assert.notEqual(screen.fields[0].role, screen.fields[1].role, `${screen.name}: two fields of different roles`);
-    // A row of bars is at least 0.25 m tall on the wall, or it shimmers with the camera sway.
-    assert.ok((screen.height / 6) * 0.32 >= 0.25, `${screen.name}: bar height`);
-  }
-  // The timing the look was drawn with: wipes per loop and passes of the bars (the front bars run down).
-  assert.deepEqual(TOKYO_D01_SCREENS.map((screen) => [screen.wipe.turns, screen.scroll]), [[2, 1], [1, -1], [3, 2]]);
-  // Smaller than the study: the front screen was 4.0 x 6.5 m and the side ones 9.5 m along the wall.
-  assert.ok(TOKYO_D01_SCREENS[0]!.width * TOKYO_D01_SCREENS[0]!.height <= 0.75 * 4 * 6.5);
-  assert.ok(TOKYO_D01_SCREENS[1]!.width <= 8 && TOKYO_D01_SCREENS[2]!.width <= 8);
-  // The bars stay under the bloom threshold and under the white that clips.
-  assert.ok(TOKYO_D01_PICTURE.bar > 0.3 && TOKYO_D01_PICTURE.bar <= 0.6);
-});
-
-test('Tokyo look d01: the wipe and the bars of a screen are whole cycles of the loop', () => {
-  const state = (turns: number, offset: number, scroll: number, phase: number) => tokyoD01ScreenState({wipe: {turns, offset}, scroll}, phase);
-  close(state(2, 0, 1, 0).share, 0.12, 'the wipe starts at its lowest');
-  close(state(2, 0.5, 1, 0).share, 0.88, 'half a turn later it is at its highest');
-  close(state(2, 0.25, 1, 0).share, 0.5, 'a quarter turn in, half way', 1e-12);
-  close(state(2, 0, 1, Math.PI / 2).share, 0.88, 'two wipes per loop: highest a quarter loop in');
-  close(state(1, 0, 1, Math.PI / 2).share, 0.5, 'one wipe per loop: half way a quarter loop in', 1e-12);
-  close(state(1, 0, 1, Math.PI / 2).scroll, 0.25, 'one pass per loop');
-  close(state(1, 0, -1, Math.PI / 2).scroll, 0.75, 'a negative pass runs the other way');
-  close(state(1, 0, 2, Math.PI / 2).scroll, 0.5, 'two passes per loop');
-  for (const screen of TOKYO_D01_SCREENS) {
-    const share = (phase: number) => tokyoD01ScreenState(screen, phase).share;
-    for (let step = 0; step < 720; step++) {
-      const value = share((step / 720) * TAU);
-      assert.ok(value >= 0.12 - 1e-9 && value <= 0.88 + 1e-9, `${screen.name}: both fields always show (${value})`);
-    }
-    close(share(TAU), share(0), `${screen.name}: wipe seam`, 1e-9);
-    close(speed(share, TAU), speed(share, 0), `${screen.name}: wipe seam speed`, 1e-6);
-    // The picture after a loop is the picture at the start, pixel by pixel, and one frame before the seam it is close.
-    for (const phase of [0, 1.3]) {
-      const before = tokyoD01ScreenState(screen, phase);
-      const after = tokyoD01ScreenState(screen, phase + TAU);
-      for (let row = 0; row < 40; row++) {
-        for (let column = 0; column < 12; column++) {
-          const [u, v] = [(column + 0.5) / 12, (row + 0.37) / 40];
-          const [a, b] = [tokyoD01ScreenPixel(before, u, v), tokyoD01ScreenPixel(after, u, v)];
-          closeAll([a.a, a.b, a.bar], [b.a, b.b, b.bar], `${screen.name}: pixel repeats`, 1e-6);
-        }
-      }
-    }
-  }
-});
-
-test('Tokyo look d01: the picture is two fields split by the wipe line, under one white bar per row', () => {
-  const still = {share: 0.5, scroll: 0};
-  // Row 0 (v 0 to 1/6) reaches 82% of the width inside the 10% margins: from u 0.1 to 0.756.
-  assert.deepEqual(tokyoD01ScreenPixel(still, 0.5, 1 / 12), {a: 0, b: 0, bar: 1});
-  assert.deepEqual(tokyoD01ScreenPixel(still, 0.75, 1 / 12), {a: 0, b: 0, bar: 1});
-  assert.deepEqual(tokyoD01ScreenPixel(still, 0.77, 1 / 12), {a: 0, b: 1, bar: 0}, 'past the bar, under the wipe line: the second field');
-  assert.deepEqual(tokyoD01ScreenPixel(still, 0.05, 1 / 12), {a: 0, b: 1, bar: 0}, 'the margin has no bar');
-  // Row 3 (v 0.5 to 0.667) reaches 30%: to u 0.34; above the wipe line the field is the first one.
-  assert.deepEqual(tokyoD01ScreenPixel(still, 0.3, 7 / 12), {a: 0, b: 0, bar: 1});
-  assert.deepEqual(tokyoD01ScreenPixel(still, 0.4, 7 / 12), {a: 1, b: 0, bar: 0});
-  // A bar takes the middle 32% of its row (0.34 to 0.66): none at 6% and at 90% of the row.
-  assert.deepEqual(tokyoD01ScreenPixel(still, 0.3, (4 + 0.06) / 6), {a: 1, b: 0, bar: 0});
-  assert.deepEqual(tokyoD01ScreenPixel(still, 0.3, (4 + 0.9) / 6), {a: 1, b: 0, bar: 0});
-  assert.deepEqual(tokyoD01ScreenPixel(still, 0.3, (4 + 0.4) / 6), {a: 0, b: 0, bar: 1});
-  close(tokyoD01ScreenPixel(still, 0.3, (4 + 0.34) / 6).bar, 0.5, 'the edge of a bar is soft', 1e-9);
-  // The wipe line: the second field below it, the first above, half and half on it.
-  close(tokyoD01ScreenPixel({share: 0.3, scroll: 0}, 0.95, 0.3).b, 0.5, 'on the line', 1e-9);
-  assert.equal(tokyoD01ScreenPixel({share: 0.3, scroll: 0}, 0.95, 0.28).b, 1);
-  assert.equal(tokyoD01ScreenPixel({share: 0.3, scroll: 0}, 0.95, 0.32).a, 1);
-  // A positive pass runs the bars down: one row later, the place of row 0 shows row 1 (46%, to u 0.468), and
-  // one row earlier it shows row 5 (54%, to u 0.532).
-  assert.equal(tokyoD01ScreenPixel({share: 0.5, scroll: 1 / 6}, 0.5, 1 / 12).bar, 0);
-  assert.equal(tokyoD01ScreenPixel({share: 0.5, scroll: 1 / 6}, 0.45, 1 / 12).bar, 1);
-  assert.equal(tokyoD01ScreenPixel({share: 0.5, scroll: 5 / 6}, 0.5, 1 / 12).bar, 1);
-  assert.equal(tokyoD01ScreenPixel({share: 0.5, scroll: 5 / 6}, 0.54, 1 / 12).bar, 0);
-  for (const text of [
-    'float rows = (vUv.y + uScroll) * 6.0;',
-    'float row = mod(floor(rows), 6.0);',
-    'float reach = row < 0.5 ? 0.82 : row < 1.5 ? 0.46 : row < 2.5 ? 0.68 : row < 3.5 ? 0.3 : row < 4.5 ? 0.74 : 0.54;',
-    'smoothstep(0.34 - 0.04, 0.34 + 0.04, along) * (1.0 - smoothstep(0.66 - 0.04, 0.66 + 0.04, along))',
-    'step(0.1, vUv.x) * step(vUv.x, 0.1 + reach * (1.0 - 2.0 * 0.1))',
-    'float wipe = 1.0 - smoothstep(uShare - 0.01, uShare + 0.01, vUv.y);',
-    'gl_FragColor = vec4(mix(mix(uFieldA, uFieldB, wipe), uBar, inRow * inReach), 1.0);',
-  ]) assert.ok(TOKYO_D01_SCREEN_FRAGMENT.includes(text), `screen shader lacks: ${text}`);
-});
-
-test('Tokyo look d01: the light a screen throws is the mean of its picture at every phase', () => {
-  // Mean reach 0.59 of the 80% between the margins, on 32% of every row.
-  close(tokyoD01ScreenMean({share: 0.5}).bar, 0.59 * 0.8 * 0.32, 'bar share', 1e-12);
-  close(tokyoD01ScreenMean({share: 0.25}).b, (1 - 0.15104) * 0.25, 'second field share', 1e-9);
-  close(tokyoD01ScreenMean({share: 0.25}).a, (1 - 0.15104) * 0.75, 'first field share', 1e-9);
-  for (const screen of TOKYO_D01_SCREENS) {
-    for (let step = 0; step < 8; step++) {
-      const state = tokyoD01ScreenState(screen, ((step + 0.3) / 8) * TAU);
-      const [mean, sampled] = [tokyoD01ScreenMean(state), integrate(state)];
-      close(mean.bar, sampled.bar, `${screen.name} step ${step}: bars`, 0.004);
-      // The rows are not equally long, so the fields follow the wipe line within the bars of one row.
-      close(mean.a, sampled.a, `${screen.name} step ${step}: first field`, 0.02);
-      close(mean.b, sampled.b, `${screen.name} step ${step}: second field`, 0.02);
-      close(sampled.a + sampled.b + sampled.bar, 1, 'the shares add up', 1e-9);
-    }
-  }
-  const identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const;
-  closeAll(
-    tokyoD01ScreenColor({fields: [{role: 1, level: 0.5}, {role: 2, level: 0.25}]}, {a: 0.5, b: 0.3, bar: 0.2}, identity, [1, 1, 1]),
-    [0.2 * 0.5, 0.5 * 0.5 + 0.2 * 0.5, 0.3 * 0.25 + 0.2 * 0.5], 'colour of some weights',
-  );
-  // Two lights at most three: one for the front screen, one between the two side screens, every screen in one.
-  assert.deepEqual(TOKYO_D01_SPILL.map((light) => [light.name, [...light.screens]]), [['front', [0]], ['sides', [1, 2]]]);
-  const [front, sides] = TOKYO_D01_SPILL;
-  assert.ok(front.position[2] > TOKYO_D01_SCREENS[0]!.centre[2] + 4, 'the front light hangs in front of its screen');
-  // Written out: the front light is 7.6 m in front of the picture and inside its outline (10.5 to 14.1 m across, 6.6 to 11.8 m up).
-  assert.deepEqual(TOKYO_D01_SPILL.map((light) => [...light.position]), [[11, 9, 12], [0, 20.6, -16.25]]);
-  assert.ok(Math.abs(front.position[0] - TOKYO_D01_SCREENS[0]!.centre[0]) < TOKYO_D01_SCREENS[0]!.width / 2, 'the front light is not beside its screen');
-  assert.ok(Math.abs(front.position[1] - TOKYO_D01_SCREENS[0]!.centre[1]) < TOKYO_D01_SCREENS[0]!.height / 2, 'the front light is not above or below its screen');
-  assert.equal(sides.position[0], 0);
-  assert.equal(sides.position[2], TOKYO_D01_SCREENS[1]!.centre[2]);
-  assert.ok(sides.position[1] > 15, 'the side light hangs high, off the street');
-  for (const light of TOKYO_D01_SPILL) assert.ok(light.intensity > 0 && light.intensity <= 150 && light.range > 0 && light.range <= 30, `${light.name}: contained`);
-  // Written out for the side light: side-E1 is 7.5 x 8 (cyan 0.11 over coral 0.15), side-D1 7.5 x 6.5 (amber 0.1 over cyan 0.11).
-  const wipe = (turns: number, offset: number, phase: number) => 0.5 - 0.38 * Math.cos(turns * phase + offset * TAU);
-  for (const phase of [0, 0.9, 2.6, 4.4]) {
-    const [e1, d1] = [wipe(1, 0.12, phase), wipe(3, 0.61, phase)];
-    const fields = 1 - 0.15104;
-    const bars = 0.15104 * 0.5;
-    const expected = [
-      (60 * (fields * e1 * 0.15 + bars) + 48.75 * bars) / 108.75,
-      (60 * bars + 48.75 * (fields * (1 - d1) * 0.1 + bars)) / 108.75,
-      (60 * (fields * (1 - e1) * 0.11 + bars) + 48.75 * (fields * d1 * 0.11 + bars)) / 108.75,
-    ];
-    // Roles as pure red, green and blue: role 0 (cyan) reads on the third channel here, role 1 on the first, role 2 on the second.
-    closeAll(tokyoD01SpillColor(sides, phase, [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [1, 1, 1]), expected, `side light at ${phase}`, 1e-9);
-    closeAll(tokyoD01SpillColor(sides, phase + TAU, identity, [1, 1, 1]), tokyoD01SpillColor(sides, phase, identity, [1, 1, 1]), 'the light repeats after a loop', 1e-9);
-  }
-  // The front light, written out: coral 0.17 over amber 0.1, two wipes per loop starting 0.37 of a turn in.
-  for (const phase of [0, 0.9, 2.6]) {
-    const share = wipe(2, 0.37, phase);
-    closeAll(
-      tokyoD01SpillColor(front, phase, identity, [1, 1, 1]),
-      [0.15104 * 0.5, (1 - 0.15104) * (1 - share) * 0.17 + 0.15104 * 0.5, (1 - 0.15104) * share * 0.1 + 0.15104 * 0.5], `front light at ${phase}`, 1e-9,
-    );
-  }
-  // The light moves with the picture: over the loop each light changes by a visible share.
-  for (const light of TOKYO_D01_SPILL) {
-    const reds = Array.from({length: 120}, (_, step) => tokyoD01SpillColor(light, (step / 120) * TAU, identity, [0, 0, 0])[light.name === 'front' ? 1 : 0]);
-    assert.ok(Math.max(...reds) > 1.5 * Math.min(...reds), `${light.name}: the light follows the wipe`);
-  }
-});
-
-test('Tokyo look d01: every screen hangs from its wall, with the rail on the housing and a lamp at the end of each arm', () => {
-  // The walls as the generator builds them: the front of the first right building at z 4, the side walls at x -10 and 10.
-  const WALL = {front: 4, side: 10};
-  const front = tokyoD01ScreenParts(TOKYO_D01_SCREENS[0]!);
-  assert.equal(front.rotationY, 0);
-  closeAll(front.housing.position, [12.3, 9.2, 4.175], 'front housing position');
-  closeAll(front.housing.size, [4, 5.6, 0.35], 'front housing size');
-  closeAll(front.rail.position, [12.3, 12.04, 4.31], 'front rail position');
-  closeAll(front.rail.size, [4, 0.08, 0.08], 'front rail size');
-  assert.equal(front.arms.length, 5);
-  front.arms.forEach((arm, index) => {
-    closeAll(arm.position, [12.3 + [-1.44, -0.72, 0, 0.72, 1.44][index]!, 12.04, 4.85], `front arm ${index}`);
-    closeAll(arm.size, [0.06, 0.06, 1], `front arm ${index} size`);
-    closeAll(front.lamps[index]!.position, [arm.position[0], 11.97, 5.35], `front lamp ${index}`);
-    closeAll(front.lamps[index]!.size, [0.3, 0.16, 0.22], `front lamp ${index} size`);
-  });
-  const left = tokyoD01ScreenParts(TOKYO_D01_SCREENS[1]!);
-  close(left.rotationY, Math.PI / 2, 'the screen of the left wall looks at +x');
-  closeAll(left.housing.position, [-9.56, 21.5, -16.25], 'left housing position');
-  closeAll(left.housing.size, [0.88, 8.4, 7.9], 'left housing size');
-  closeAll(left.rail.position, [-9.16, 25.74, -16.25], 'left rail position');
-  closeAll(left.rail.size, [0.08, 0.08, 7.9], 'left rail size');
-  closeAll(left.arms.map((arm) => arm.position[2]), [-3.125, -1.875, -0.625, 0.625, 1.875, 3.125].map((offset) => -16.25 + offset), 'left arms along the wall');
-  closeAll(left.arms[0]!.position, [-8.57, 25.74, -19.375], 'left arm');
-  closeAll(left.arms[0]!.size, [1.1, 0.06, 0.06], 'left arm size');
-  closeAll(left.lamps[0]!.position, [-8.02, 25.67, -19.375], 'left lamp');
-  closeAll(left.lamps[0]!.size, [0.22, 0.16, 0.3], 'left lamp size');
-  const right = tokyoD01ScreenParts(TOKYO_D01_SCREENS[2]!);
-  close(right.rotationY, -Math.PI / 2, 'the screen of the right wall looks at -x');
-  closeAll(right.housing.position, [9.56, 19.75, -16.25], 'right housing position');
-  closeAll(right.rail.position, [9.16, 23.24, -16.25], 'right rail position');
-  closeAll(right.arms[5]!.position, [8.57, 23.24, -13.125], 'right arm');
-  closeAll(right.lamps[5]!.position, [8.02, 23.17, -13.125], 'right lamp');
-
-  // Nothing floats, on any screen.
-  for (const screen of TOKYO_D01_SCREENS) {
-    const parts = tokyoD01ScreenParts(screen);
-    const axis = screen.facing === 'front' ? 2 : 0;
-    const out = screen.facing === 'left' ? -1 : 1;
-    const wall = screen.facing === 'front' ? WALL.front : -out * WALL.side;
-    const back = out > 0 ? low(parts.housing, axis) : high(parts.housing, axis);
-    const face = out > 0 ? high(parts.housing, axis) : low(parts.housing, axis);
-    close(back, wall, `${screen.name}: the housing reaches the wall`);
-    assert.ok((screen.centre[axis] - face) * out > 0 && (screen.centre[axis] - face) * out <= 0.05, `${screen.name}: the picture sits just in front of its housing`);
-    assert.ok(low(parts.housing, 1) < screen.centre[1] - screen.height / 2 && high(parts.housing, 1) > screen.centre[1] + screen.height / 2, `${screen.name}: the housing frames the picture`);
-    close(low(parts.rail, 1), high(parts.housing, 1), `${screen.name}: the rail sits on the housing`);
-    assert.equal(parts.arms.length, screen.lamps);
-    parts.arms.forEach((arm, index) => {
-      const lamp = parts.lamps[index]!;
-      close(out > 0 ? low(arm, axis) : high(arm, axis), face, `${screen.name}: an arm starts at the rail`);
-      close(out > 0 ? high(arm, axis) : low(arm, axis), lamp.position[axis], `${screen.name}: a lamp hangs at the end of its arm`);
-      assert.ok(high(lamp, 1) > low(arm, 1) && lamp.position[1] < arm.position[1], `${screen.name}: the lamp hangs from the arm, touching it`);
-      assert.ok(low(arm, 1) >= low(parts.rail, 1) && high(arm, 1) <= high(parts.rail, 1), `${screen.name}: the arm leaves the rail at its height`);
-      const along = screen.facing === 'front' ? 0 : 2;
-      assert.ok(Math.abs(lamp.position[along] - screen.centre[along]) < screen.width / 2, `${screen.name}: the lamps hang over the picture`);
-    });
-    // Off the avenue: every part is on a wall, above the street furniture.
-    for (const part of [parts.housing, parts.rail, ...parts.arms, ...parts.lamps]) {
-      assert.ok(low(part, 1) > 5 && Math.abs(part.position[0]) > 7.5, `${screen.name}: a part hangs over the avenue`);
-    }
-  }
-  assert.deepEqual(TOKYO_D01_MOUNT.wall, WALL);
 });
 
 test('Tokyo look d01: the tower is a dense stack of lit floors under a crown of vertical fins, dim where it crosses the calm centre', () => {
@@ -487,7 +264,7 @@ test('Tokyo look d01: the direction prop is a product prop, and the look follows
     assert.equal(issue.message, 'Invalid option: expected one of "none"|"district"|"megacity"|"hologram"');
   }
   const line = source('src/backgrounds/TokyoFutureLoop.tsx').split('\n').find((text) => text.includes('direction: z.enum(TOKYO_DIRECTIONS)'))!;
-  assert.ok(line.includes("describe('Look drawn over the street: district is the lit district (LED screens, cobalt sky, lit tower), megacity the megacity in the distance, hologram the holographic layer; none leaves every pixel as it is')") && !/QA|study/.test(line), 'the prop is described as a look');
+  assert.ok(line.includes("describe('Look drawn over the street: district is the lit district (cobalt sky, lit tower, warning lights), megacity the megacity in the distance, hologram the holographic layer; none leaves every pixel as it is')") && !/QA|study/.test(line), 'the prop is described as a look');
   assert.equal(/\bd0[123]\b/.test(line), false, 'the description names the values, not the study numbers');
   // The doc carries the table a pack round reads: the name the buyer sees, the value and the file.
   const doc = source('docs/themes/tokyo-future.md');
@@ -508,14 +285,6 @@ test('Tokyo look d01: the direction prop is a product prop, and the look follows
   }
   const look = source('src/backgrounds/tokyo/directions/d01.ts');
   for (const text of [
-    'fragmentShader: TOKYO_D01_SCREEN_FRAGMENT, fog: false}',
-    'const state = tokyoD01ScreenState(screen, frame.phase);',
-    'uniforms.uShare.value = state.share;',
-    'uniforms.uScroll.value = state.scroll;',
-    'const color = tokyoD01SpillColor(light, frame.phase, roles, white);',
-    'uFieldA: {value: vector(roles[screen.fields[0].role]!, screen.fields[0].level)},',
-    'uFieldB: {value: vector(roles[screen.fields[1].role]!, screen.fields[1].level)},',
-    'uBar: {value: vector(white, TOKYO_D01_PICTURE.bar)},',
     'const {light, mast} = tokyoBeaconMast(box);',
     'dark.push(mast);',
   ]) assert.ok(look.includes(text), `d01.ts lacks: ${text}`);
@@ -565,9 +334,9 @@ test('Tokyo look d01: the scene holds the layout with every colour from its role
   const group = scene.children[0]!;
   assert.equal(group.name, 'tokyo-direction-d01');
 
-  // The colours: the cyan, coral and amber roles, the cold white of the screens, the sky cobalt and the beacon red.
+  // The colours: the cyan, coral and amber roles, the cold white of the tower, the sky cobalt and the beacon red.
   const roles = palette.colors.map(linearRole);
-  const [cyan, coral, amber] = roles as [Rgb, Rgb, Rgb];
+  const [cyan, , amber] = roles as [Rgb, Rgb, Rgb];
   const white = linearRole(tokyoRoleColor(palette, TOKYO_SCREEN_WHITE));
   const cobalt = linearRole(tokyoRoleColor(palette, TOKYO_SKY_COBALT));
   const red = linearRole(tokyoRoleColor(palette, TOKYO_BEACON));
@@ -594,34 +363,9 @@ test('Tokyo look d01: the scene holds the layout with every colour from its role
   closeAll(vec(uniform(dome, 'uGlowCool')), cyan, 'cool glow');
   closeAll(vec(uniform(dome, 'uGlowWarm')), amber, 'warm glow');
 
-  // Screens, written out: centre, turn about y, where the picture looks, its size and its two fields.
-  const faces = shaped('PlaneGeometry');
-  const FACES = [
-    {at: [12.3, 9.2, 4.37], turn: 0, looks: [0, 0, 1], size: [3.6, 5.2], a: scaled(coral, 0.17), b: scaled(amber, 0.1)},
-    {at: [-9.1, 21.5, -16.25], turn: Math.PI / 2, looks: [1, 0, 0], size: [7.5, 8], a: scaled(cyan, 0.11), b: scaled(coral, 0.15)},
-    {at: [9.1, 19.75, -16.25], turn: -Math.PI / 2, looks: [-1, 0, 0], size: [7.5, 6.5], a: scaled(amber, 0.1), b: scaled(cyan, 0.11)},
-  ];
-  assert.equal(faces.length, FACES.length);
-  faces.forEach((face, index) => {
-    const expected = FACES[index]!;
-    closeAll(face.position.toArray(), expected.at, `screen ${index} centre`);
-    close(face.rotation.y, expected.turn, `screen ${index} turn`);
-    // The picture looks at the camera or across the avenue, never into its wall.
-    closeAll(new THREE.Vector3(0, 0, 1).applyEuler(face.rotation).toArray(), expected.looks, `screen ${index} looks`, 1e-12);
-    const plane = (face.geometry as THREE.PlaneGeometry).parameters;
-    assert.deepEqual([plane.width, plane.height], expected.size);
-    const material = face.material as THREE.ShaderMaterial;
-    assert.equal(material.fragmentShader, TOKYO_D01_SCREEN_FRAGMENT);
-    assert.equal(material.fog, false);
-    closeAll(vec(uniform(face, 'uFieldA')), expected.a, `screen ${index} first field`);
-    closeAll(vec(uniform(face, 'uFieldB')), expected.b, `screen ${index} second field`);
-    closeAll(vec(uniform(face, 'uBar')), scaled(white, 0.5), `screen ${index} bars`);
-  });
-
-  // The two lights, written out: position, intensity, reach and falloff. They are dark until the first frame.
-  const lights = group.children.filter((child): child is THREE.PointLight => child instanceof THREE.PointLight);
-  assert.deepEqual(lights.map((light) => [...light.position.toArray(), light.intensity, light.distance, light.decay]), [[11, 9, 12, 80, 30, 2], [0, 20.6, -16.25, 150, 30, 2]]);
-  for (const light of lights) assert.deepEqual([light.color.r, light.color.g, light.color.b], [0, 0, 0]);
+  // No screen and no screen light: the only planes and lights of the street are its own.
+  assert.equal(shaped('PlaneGeometry').length, 0, 'no screen');
+  assert.equal(group.children.some((child) => child instanceof THREE.Light), false, 'no light of its own');
 
   // The two rings of the tower, written out: flat, around its axis, cyan and bright enough to bloom.
   const rings = shaped('TorusGeometry');
@@ -644,9 +388,8 @@ test('Tokyo look d01: the scene holds the layout with every colour from its role
   const glow = batches.find((mesh) => mesh.material instanceof THREE.MeshBasicMaterial)!;
   const dark = batches.find((mesh) => mesh.material instanceof THREE.MeshStandardMaterial)!;
 
-  // Everything that glows, in order: the lamps over each screen, the bars of the tower, the windows of each distant tower.
+  // Everything that glows, in order: the bars of the tower, the windows of each distant tower.
   const glowing = [
-    ...TOKYO_D01_SCREENS.flatMap((screen) => tokyoD01ScreenParts(screen).lamps.map((lamp) => ({position: lamp.position, size: lamp.size, color: scaled(white, screen.lampGain)}))),
     ...tokyoD01TowerBars().map((bar) => ({position: bar.position, size: bar.size, color: scaled(bar.tone === 'white' ? white : lamps[bar.tone]!, bar.gain)})),
     ...boxes.flatMap((box, index) => tokyoSkylineWindows(box, index).map((pane) => ({position: pane.position, size: pane.size, color: scaled(lamps[pane.tone]!, pane.gain)}))),
   ];
@@ -663,11 +406,9 @@ test('Tokyo look d01: the scene holds the layout with every colour from its role
     closeAll(colorAt(index), bar.color, `glow ${index} colour`, 1e-6);
     assert.ok(Math.min(...colorAt(index)) > 0, `glow ${index} is lit`);
   });
-  // Written out: the first lamp of the front screen, the first lamp of the left wall and the lowest lit floor of the tower.
+  // Written out: the lowest lit floor of the tower comes first.
   const GLOWING = [
-    {index: 0, position: [10.86, 11.97, 5.35], size: [0.3, 0.16, 0.22], color: scaled(white, 1)},
-    {index: 5, position: [-8.02, 25.67, -19.375], size: [0.22, 0.16, 0.3], color: scaled(white, 1.6)},
-    {index: 17, position: [-2, 11, -107.15], size: [4.7, 0.55, 0.05], color: scaled(lamps[2]!, 0.2)},
+    {index: 0, position: [-2, 11, -107.15], size: [4.7, 0.55, 0.05], color: scaled(lamps[2]!, 0.2)},
   ];
   for (const bar of GLOWING) {
     closeAll(instance(glow, bar.index).position, bar.position, `glow ${bar.index} written out`, 1e-4);
@@ -675,7 +416,7 @@ test('Tokyo look d01: the scene holds the layout with every colour from its role
     closeAll(colorAt(bar.index), bar.color, `glow ${bar.index} colour written out`, 1e-6);
   }
   // The windows of each distant tower are on its own front face, 0.2 m proud of it.
-  let pane = 17 + 24;
+  let pane = 24;
   boxes.forEach((box, index) => {
     const count = tokyoSkylineWindows(box, index).length;
     assert.ok(count > 0, `tower ${index} has lit windows`);
@@ -688,26 +429,18 @@ test('Tokyo look d01: the scene holds the layout with every colour from its role
   assert.equal(pane, glow.count);
   assert.equal((glow.material as THREE.MeshBasicMaterial).fog, false);
 
-  // The dark parts, in order: housing, rail and arms of each screen, then one mast per distant tower.
-  const parts = [
-    ...TOKYO_D01_SCREENS.flatMap((screen) => {
-      const {housing, rail, arms} = tokyoD01ScreenParts(screen);
-      return [housing, rail, ...arms];
-    }),
-    ...boxes.map((box) => tokyoBeaconMast(box).mast),
-  ];
-  assert.equal(dark.count, 3 + 3 + 17 + 39);
+  // The dark parts: one mast per distant tower, nothing else.
+  const parts = boxes.map((box) => tokyoBeaconMast(box).mast);
+  assert.equal(dark.count, 39);
   assert.equal(parts.length, dark.count);
   parts.forEach((part, index) => {
     closeAll(instance(dark, index).position, part.position, `dark ${index} position`, 1e-4);
     closeAll(instance(dark, index).size, part.size, `dark ${index} size`, 1e-5);
   });
-  // Written out: the housing of the front screen reaches the wall at z 4, and every mast grips the front face of its tower.
-  closeAll(instance(dark, 0).position, [12.3, 9.2, 4.175], 'front housing', 1e-5);
-  closeAll(instance(dark, 0).size, [4, 5.6, 0.35], 'front housing size', 1e-5);
+  // Written out: every mast grips the front face of its tower.
   SKYLINE_TOWERS.forEach((tower, index) => {
-    closeAll(instance(dark, 23 + index).position, [tower.x + 4, tower.height + 1, tower.front + 0.15], `mast ${index}`, 1e-4);
-    closeAll(instance(dark, 23 + index).size, [0.3, 6, 0.3], `mast ${index} size`, 1e-6);
+    closeAll(instance(dark, index).position, [tower.x + 4, tower.height + 1, tower.front + 0.15], `mast ${index}`, 1e-4);
+    closeAll(instance(dark, index).size, [0.3, 6, 0.3], `mast ${index} size`, 1e-6);
   });
   // Dark blue-grey metal that takes the street light and the haze.
   const steel = dark.material as THREE.MeshStandardMaterial;
@@ -733,8 +466,7 @@ test('Tokyo look d01: the scene holds the layout with every colour from its role
   closeAll(vec(uniform(beacons, 'uColor')), scaled(red, 2.6), 'beacon colour');
 
   // Every frame: the phase reaches the clouds and the beacons, the dome follows the camera and takes the sky
-  // colour, each screen gets its wipe and its bar pass, and each light the mean colour of its screens.
-  const WIPES = [[2, 0.37, 1], [1, 0.12, -1], [3, 0.61, 2]] as const;
+  // colour.
   for (const phase of [1.3, 4.1]) {
     camera.position.x += 0.25;
     layer.draw({phase, backgroundColor: '#0A1230'});
@@ -743,16 +475,6 @@ test('Tokyo look d01: the scene holds the layout with every colour from its role
     assert.deepEqual(dome.position.toArray(), camera.position.toArray(), 'the dome follows the camera');
     const zenith = uniform(dome, 'uZenith') as THREE.Color;
     closeAll([zenith.r, zenith.g, zenith.b], linearRole('#0A1230'), 'the zenith is the background colour', 1e-6);
-    faces.forEach((face, index) => {
-      const [turns, offset, scroll] = WIPES[index]!;
-      const pass = (scroll * phase) / TAU;
-      close(uniform(face, 'uShare') as number, 0.5 - 0.38 * Math.cos(turns * phase + offset * TAU), `screen ${index} wipe at ${phase}`);
-      close(uniform(face, 'uScroll') as number, pass - Math.floor(pass), `screen ${index} bar pass at ${phase}`);
-    });
-    lights.forEach((light, index) => {
-      closeAll([light.color.r, light.color.g, light.color.b], tokyoD01SpillColor(TOKYO_D01_SPILL[index]!, phase, roles, white), `light ${index} colour at ${phase}`);
-      assert.ok(light.color.r + light.color.g + light.color.b > 0.05, `light ${index} is lit at ${phase}`);
-    });
   }
 
   // Dispose: the look leaves the scene and frees every geometry and material it made.
@@ -769,7 +491,7 @@ test('Tokyo look d01: the scene holds the layout with every colour from its role
   });
   layer.dispose();
   assert.equal(scene.children.length, 0, 'the look left the scene');
-  assert.equal(freed, 2 * (1 + 3 + 2 + 2 + 1), 'dome, screens, rings, the two box batches and the beacons');
+  assert.equal(freed, 2 * (1 + 2 + 2 + 1), 'dome, rings, the two box batches and the beacons');
 });
 
 test('Tokyo looks: each value of the direction prop builds its own look, one at a time, and none builds nothing', () => {

@@ -2,10 +2,10 @@
 // future lives in the depth: a navy-to-violet sky with amber and cyan glow under low clouds, the central tower
 // as a lit megastructure (a stack of thick rings on spokes, pulsing in sequence, a lamp on the crown and one slow
 // beam), megatowers behind the skyline (dark stepped silhouettes with dim windows and a mast), the distant towers
-// with window grids and red warning lights on masts, and air traffic on three straight lanes above the roofs.
-// No hologram, nothing on the avenue. Plain Three.js by coordinate (numbers from the city generator).
+// with window grids and red warning lights on masts. No air traffic, no hologram, nothing on the avenue. Plain
+// Three.js by coordinate (numbers from the city generator).
 // Layout and animation are the pure functions below; every motion is a whole number of cycles of `phase`.
-// No additive blending: the beam, the warning lights and the air traffic use normal transparency.
+// No additive blending: the beam and the warning lights use normal transparency.
 import * as THREE from 'three';
 import {linearRole} from '../lights';
 import {TOKYO_BEACON, TOKYO_SCREEN_WHITE, TOKYO_SKY_VIOLET, tokyoRoleColor, type Rgb} from '../palette';
@@ -111,13 +111,14 @@ export const tokyoD02RingSpokes = (ring: {y: number; radius: number}): TokyoD02S
 
 /**
  * Light of the central tower: three columns of panes on the body (most lit above the calm line, few and dim
- * under it), vertical fins on the crown (bars across it read as a ladder) and the lamp on the crown, under the mast.
+ * under it), vertical fins on the crown (bars across it read as a ladder) and the lamp on the crown, under the mast. The
+ * lamp stays under the bloom threshold of the scene (owner, 2026-11-30: no flare on the crown).
  */
 export const TOKYO_D02_TOWER_LIGHT = {
   paneFrom: 8, paneStep: 1.5, panePitch: 1.55, paneSize: [1.25, 0.9], paneProud: 0.15,
   lit: 0.82, gain: 0.85, calmLit: 0.3, calmGain: 0.15, white: 0.6,
   fins: 3, finPitch: 1.1, finWidth: 0.36, finFoot: 1.2, finHead: 0.5, finProud: 0.12, finGain: 1,
-  lampY: 67.6, lampRadius: 0.7, lampGain: 2.6,
+  lampY: 67.6, lampRadius: 0.7, lampGain: 0.9,
 } as const;
 
 export type TokyoD02TowerPane = TokyoBar & {part: 'pane' | 'fin'; tone: 'white' | 'cool'; gain: number};
@@ -151,10 +152,13 @@ export const tokyoD02TowerPanes = (): TokyoD02TowerPane[] => {
 /**
  * The beam of the lamp: two opposite arms, each a vertical and a flat quad that widen from `nearHalf` to
  * `farHalf` over `length`, turning `turns` times per loop in the horizontal plane of the lamp. `offset` puts the
- * strong arm to the right and a little towards the camera at a quarter of the loop.
+ * strong arm to the right and a little towards the camera at a quarter of the loop. Kept soft (owner,
+ * 2026-11-30): a faint `alpha`, a profile across the arm that is flat on the axis and fades to nothing at the
+ * edge (no ridge where the two quads cross, no hard rim), and a `rise` of metres over which it fades in from the
+ * lamp, so no bright disc sits on the crown.
  */
 export const TOKYO_D02_BEAM = {
-  turns: 1, offset: -1.04, length: 70, nearHalf: 0.7, farHalf: 6.5, alongPower: 1.4, acrossPower: 1.5, weakArm: 0.55, alpha: 0.5, tint: 0.8,
+  turns: 1, offset: -1.04, length: 70, nearHalf: 0.7, farHalf: 6.5, alongPower: 1.4, acrossPower: 2, weakArm: 0.55, alpha: 0.22, tint: 0.8, rise: 6,
 } as const;
 
 export const tokyoD02BeamAngle = (phase: number) => TOKYO_D02_BEAM.turns * phase + TOKYO_D02_BEAM.offset;
@@ -169,9 +173,12 @@ export const tokyoD02BeamTurn = (point: Vec3, phase: number): Vec3 => {
 export const tokyoD02BeamAlpha = (along: number, off: number) => {
   const beam = TOKYO_D02_BEAM;
   const reach = Math.abs(along) / beam.length;
-  const across = Math.max(0, 1 - off / (beam.nearHalf + (beam.farHalf - beam.nearHalf) * reach));
+  const side = off / (beam.nearHalf + (beam.farHalf - beam.nearHalf) * reach);
+  const across = Math.max(0, 1 - side * side);
   const fade = Math.max(0, 1 - reach) ** beam.alongPower * (along < 0 ? beam.weakArm : 1);
-  return beam.alpha * fade * across ** beam.acrossPower;
+  const t = Math.min(1, Math.abs(along) / beam.rise);
+  const rise = t * t * (3 - 2 * t);
+  return beam.alpha * fade * rise * across ** beam.acrossPower;
 };
 
 /** The four quads of the beam, lamp at the origin: 16 corners (x, y, z) and the triangles over them. */
@@ -263,35 +270,6 @@ export const tokyoD02SkylineBeacon = (box: TokyoBox): {light: Vec3; mast: TokyoB
   return tokyoD02AboveCalm(beacon.light) ? beacon : null;
 };
 
-/**
- * Air traffic: three straight lanes above the roofs, behind the distant towers and in front of the megatowers.
- * `turns` is whole laps per loop and its sign is the direction (+x or -x); the vehicles of a lane are evenly
- * spaced, the whole lane shifted by `lead` of one gap.
- */
-export const TOKYO_D02_LANES = [
-  {y: 104, z: -235, turns: 1, vehicles: 10, lead: 0},
-  {y: 118, z: -250, turns: -2, vehicles: 10, lead: 0.35},
-  {y: 134, z: -265, turns: 1, vehicles: 10, lead: 0.7},
-] as const;
-export type TokyoD02Lane = {y: number; z: number; turns: number; vehicles: number; lead: number};
-
-/**
- * A lap runs from x `-half` to `+half` and wraps behind the street buildings. Every vehicle is a cold head
- * light and a red tail light `tail` metres behind it; sizes in px.
- */
-export const TOKYO_D02_TRAFFIC = {half: 80, tail: 2.6, headSize: 5, headGain: 1.6, rearSize: 3.5, rearGain: 1.8} as const;
-
-/** Where each vehicle of a lane starts, as a share of the lap. */
-export const tokyoD02LaneSlots = (lane: Pick<TokyoD02Lane, 'vehicles' | 'lead'>) =>
-  Array.from({length: lane.vehicles}, (_, vehicle) => (vehicle + lane.lead) / lane.vehicles);
-
-/** Where a light of a vehicle is at a phase: `rear` 0 is the head light, 1 the tail light. */
-export const tokyoD02VehiclePlace = (lane: Pick<TokyoD02Lane, 'y' | 'z' | 'turns'>, slot: number, phase: number, rear: 0 | 1): Vec3 => {
-  const {half, tail} = TOKYO_D02_TRAFFIC;
-  const lap = (lane.turns * phase) / TAU + slot - Math.sign(lane.turns) * rear * (tail / (2 * half));
-  return [-half + 2 * half * (lap - Math.floor(lap)), lane.y, lane.z];
-};
-
 const g = tokyoGlsl;
 const PULSE = TOKYO_D02_RING_PULSE;
 export const TOKYO_D02_RING_FRAGMENT = /* glsl */ `
@@ -319,33 +297,14 @@ export const TOKYO_D02_BEAM_FRAGMENT = /* glsl */ `
   varying vec3 vLocal;
   void main() {
     float reach = abs(vLocal.x) / ${g(BEAM.length)};
-    float across = max(0.0, 1.0 - length(vLocal.yz) / mix(${g(BEAM.nearHalf)}, ${g(BEAM.farHalf)}, reach));
+    float side = length(vLocal.yz) / mix(${g(BEAM.nearHalf)}, ${g(BEAM.farHalf)}, reach);
+    float across = max(0.0, 1.0 - side * side);
     float fade = pow(max(0.0, 1.0 - reach), ${g(BEAM.alongPower)}) * (vLocal.x < 0.0 ? ${g(BEAM.weakArm)} : 1.0);
-    gl_FragColor = vec4(uColor, ${g(BEAM.alpha)} * fade * pow(across, ${g(BEAM.acrossPower)}));
+    float rise = smoothstep(0.0, ${g(BEAM.rise)}, abs(vLocal.x));
+    gl_FragColor = vec4(uColor, ${g(BEAM.alpha)} * fade * rise * pow(across, ${g(BEAM.acrossPower)}));
   }
 `;
 
-// route = (height, depth, laps per loop); slot = (share of the lap, 0 head / 1 tail).
-const TRAFFIC = TOKYO_D02_TRAFFIC;
-export const TOKYO_D02_TRAFFIC_VERTEX = /* glsl */ `
-  attribute vec3 route; attribute vec2 slot;
-  uniform float uPhase; uniform vec3 uHead; uniform vec3 uRear;
-  varying vec3 vColor;
-  void main() {
-    float lap = route.z * uPhase / 6.28318530718 + slot.x - sign(route.z) * slot.y * ${g(TRAFFIC.tail / (2 * TRAFFIC.half))};
-    vec3 place = vec3(${g(-TRAFFIC.half)} + ${g(2 * TRAFFIC.half)} * fract(lap), route.x, route.y);
-    vColor = mix(uHead, uRear, slot.y);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(place, 1.0);
-    gl_PointSize = mix(${g(TRAFFIC.headSize)}, ${g(TRAFFIC.rearSize)}, slot.y);
-  }
-`;
-const TRAFFIC_FRAGMENT = /* glsl */ `
-  varying vec3 vColor;
-  void main() {
-    float alpha = smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5));
-    gl_FragColor = vec4(vColor, alpha);
-  }
-`;
 const PLAIN_VERTEX = /* glsl */ `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
 export const createTokyoDirectionD02 = ({scene, city, camera, palette}: TokyoDirectionContext): TokyoDirectionLayer => {
@@ -431,28 +390,6 @@ export const createTokyoDirectionD02 = ({scene, city, camera, palette}: TokyoDir
   group.add(createTokyoBeacons({
     positions: beacons, seeds, color: linearRole(tokyoRoleColor(palette, TOKYO_BEACON)), gain: TOKYO_D02_BEACON.gain, size: TOKYO_D02_BEACON.size, phase,
   }));
-
-  // Air traffic: two points per vehicle, placed by the vertex shader; the depth test hides them behind the towers.
-  const routes: number[] = [];
-  const slots: number[] = [];
-  for (const lane of TOKYO_D02_LANES) {
-    for (const slot of tokyoD02LaneSlots(lane)) {
-      for (const rear of [0, 1]) { routes.push(lane.y, lane.z, lane.turns); slots.push(slot, rear); }
-    }
-  }
-  const trafficGeometry = new THREE.BufferGeometry();
-  trafficGeometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((slots.length / 2) * 3), 3));
-  trafficGeometry.setAttribute('route', new THREE.Float32BufferAttribute(routes, 3));
-  trafficGeometry.setAttribute('slot', new THREE.Float32BufferAttribute(slots, 2));
-  const traffic = new THREE.Points(trafficGeometry, new THREE.ShaderMaterial({
-    uniforms: {
-      uPhase: phase, uHead: {value: vector(white, TOKYO_D02_TRAFFIC.headGain)},
-      uRear: {value: vector(linearRole(tokyoRoleColor(palette, TOKYO_BEACON)), TOKYO_D02_TRAFFIC.rearGain)},
-    },
-    vertexShader: TOKYO_D02_TRAFFIC_VERTEX, fragmentShader: TRAFFIC_FRAGMENT, transparent: true, depthWrite: false, fog: false,
-  }));
-  traffic.frustumCulled = false;
-  group.add(traffic);
 
   scene.add(group);
   return {

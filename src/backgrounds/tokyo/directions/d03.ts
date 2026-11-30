@@ -1,7 +1,7 @@
 // Look d03 "Holographic layer" of the Tokyo street: translucent columns of lettering projected beside the tall
 // facades, each from an emitter bracketed to the wall; bands of lettering turning around the central tower, each
-// thrown by a projector collar on the tower through a cone of light; drones as points of light with a trail over
-// the roofs; and the shared night sky, held back. No LED screen, no new street light, nothing on the avenue.
+// thrown by a projector collar on the tower through a cone of light; and the shared night sky, held back. No LED
+// screen, no drone, no new street light, nothing on the avenue.
 // The numbers live in pure functions with exported constants, and the GLSL is built from the same constants.
 // The lettering is drawn once, at creation, into a small texture from a 5 x 7 dot font (generic words only);
 // every motion is a whole number of cycles of `phase`, and no material blends additively.
@@ -329,35 +329,6 @@ export const tokyoD03Sheets = (): {position: number[]; uv: number[]; grid: numbe
   return out;
 };
 
-/**
- * Drone routes: closed ellipses (centre, half sizes in x and z, a rise of `bob` metres along the lap), a whole
- * number of laps per loop. `corridor` flies between the facades (|x| under 10); the others pass over the roofs
- * and behind the buildings, so only the stretch over the avenue shows.
- */
-export const TOKYO_D03_ROUTES = [
-  {name: 'corridor', centre: [0, 38, -62], halfX: 8.6, halfZ: 16, bob: 3, turns: 2, drones: 5, role: 0},
-  {name: 'roofs', centre: [0, 47, -88], halfX: 17, halfZ: 20, bob: 4, turns: 1, drones: 6, role: 0},
-  {name: 'tower', centre: [-1, 56, -104], halfX: 22, halfZ: 14, bob: 5, turns: -1, drones: 6, role: 1},
-  {name: 'far', centre: [2, 64, -130], halfX: 30, halfZ: 18, bob: 6, turns: 1, drones: 7, role: 0},
-] as const;
-/** A trail: this many points behind the head, over this many metres of the route. */
-export const TOKYO_D03_TRAIL = {points: 40, metres: 8} as const;
-/** Head and trail of a drone: point sizes in px, gains over the colour, and how the trail thins out. */
-export const TOKYO_D03_DRONE = {head: 6, headGain: 2.2, near: 3.6, far: 1.8, trailGain: 1.5, trailAlpha: 0.75, trailPower: 1.6, jitter: 0.7} as const;
-
-/** The angle a whole trail spans on its route. */
-export const tokyoD03TrailSpan = (route: {halfX: number; halfZ: number}) => TOKYO_D03_TRAIL.metres / ((route.halfX + route.halfZ) / 2);
-
-/** Where each drone of a route starts on its lap (0 to 1): evenly spread, each pushed on by a fixed share of a slot. */
-export const tokyoD03DroneSlots = (route: {drones: number}, index: number) =>
-  Array.from({length: route.drones}, (_, drone) => (drone + TOKYO_D03_DRONE.jitter * tokyoShare(index, drone, 31)) / route.drones);
-
-/** A point of a drone: `trail` 0 at the head to 1 at the end of the trail, which hangs behind the flight. */
-export const tokyoD03DronePlace = (route: {centre: Vec3; halfX: number; halfZ: number; bob: number; turns: number}, slot: number, trail: number, phase: number): Vec3 => {
-  const angle = route.turns * phase + TAU * slot - Math.sign(route.turns) * trail * tokyoD03TrailSpan(route);
-  return [route.centre[0] + route.halfX * Math.cos(angle), route.centre[1] + route.bob * Math.sin(angle), route.centre[2] + route.halfZ * Math.sin(angle)];
-};
-
 const g = tokyoGlsl;
 const FONT = TOKYO_D03_FONT;
 const SHEET = TOKYO_D03_SHEET;
@@ -416,32 +387,6 @@ export const TOKYO_D03_BAND_FRAGMENT = /* glsl */ `
     float alpha = (ink * ${g(BAND.ink)} + ticks * ${g(BAND.tickAlpha)} + rim * ${g(BAND.rimAlpha)} + ${g(BAND.field)}) * face;
     vec3 color = mix(uColor, uWhite, rim * ${g(BAND.rimWhite)});
     gl_FragColor = vec4(color * uGain, clamp(alpha, 0.0, 1.0));
-  }
-`;
-
-const DRONE = TOKYO_D03_DRONE;
-export const TOKYO_D03_DRONE_VERTEX = /* glsl */ `
-  // orbit: centre and half size in x; shape: half size in z, rise, laps per loop, place on the lap (0..1);
-  // trail: 0 at the head to 1 at the end of the trail, and the angle the whole trail spans.
-  attribute vec4 orbit; attribute vec4 shape; attribute vec2 trail; attribute vec3 tint;
-  uniform float uPhase; uniform vec3 uWhite;
-  varying vec3 vColor; varying float vAlpha;
-  const float TAU = 6.28318530718;
-  void main() {
-    float angle = shape.z * uPhase + TAU * shape.w - sign(shape.z) * trail.x * trail.y;
-    vec3 place = vec3(orbit.x + orbit.w * cos(angle), orbit.y + shape.y * sin(angle), orbit.z + shape.x * sin(angle));
-    float head = step(trail.x, 0.001);
-    vColor = mix(tint * ${g(DRONE.trailGain)}, uWhite * ${g(DRONE.headGain)}, head);
-    vAlpha = mix(${g(DRONE.trailAlpha)} * pow(1.0 - trail.x, ${g(DRONE.trailPower)}), 1.0, head);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(place, 1.0);
-    gl_PointSize = mix(mix(${g(DRONE.near)}, ${g(DRONE.far)}, trail.x), ${g(DRONE.head)}, head);
-  }
-`;
-export const TOKYO_D03_DRONE_FRAGMENT = /* glsl */ `
-  varying vec3 vColor; varying float vAlpha;
-  void main() {
-    float alpha = smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5));
-    gl_FragColor = vec4(vColor, alpha * vAlpha);
   }
 `;
 
@@ -531,36 +476,6 @@ export const createTokyoDirectionD03 = ({scene, camera, palette}: TokyoDirection
   });
 
   group.add(createTokyoGlowBars(glow), createTokyoDarkBars(dark));
-
-  // Drones: a head and a trail of points per drone, placed on its route by the vertex shader.
-  const orbits: number[] = [];
-  const shapes: number[] = [];
-  const trails: number[] = [];
-  const droneTints: number[] = [];
-  TOKYO_D03_ROUTES.forEach((route, index) => {
-    const span = tokyoD03TrailSpan(route);
-    const color = roles[route.role]!;
-    for (const slot of tokyoD03DroneSlots(route, index)) {
-      for (let point = 0; point <= TOKYO_D03_TRAIL.points; point++) {
-        orbits.push(route.centre[0], route.centre[1], route.centre[2], route.halfX);
-        shapes.push(route.halfZ, route.bob, route.turns, slot);
-        trails.push(point / TOKYO_D03_TRAIL.points, span);
-        droneTints.push(color[0], color[1], color[2]);
-      }
-    }
-  });
-  const droneGeometry = new THREE.BufferGeometry();
-  droneGeometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((trails.length / 2) * 3), 3));
-  droneGeometry.setAttribute('orbit', new THREE.Float32BufferAttribute(orbits, 4));
-  droneGeometry.setAttribute('shape', new THREE.Float32BufferAttribute(shapes, 4));
-  droneGeometry.setAttribute('trail', new THREE.Float32BufferAttribute(trails, 2));
-  droneGeometry.setAttribute('tint', new THREE.Float32BufferAttribute(droneTints, 3));
-  const drones = new THREE.Points(droneGeometry, new THREE.ShaderMaterial({
-    uniforms: {uPhase: phase, uWhite: {value: vector(white)}},
-    vertexShader: TOKYO_D03_DRONE_VERTEX, fragmentShader: TOKYO_D03_DRONE_FRAGMENT, transparent: true, depthWrite: false, fog: false,
-  }));
-  drones.frustumCulled = false;
-  group.add(drones);
 
   scene.add(group);
   return {
