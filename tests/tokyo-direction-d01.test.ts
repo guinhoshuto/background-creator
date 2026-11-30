@@ -274,8 +274,8 @@ test('Tokyo look d01: the direction prop is a product prop, and the look follows
     '| Hologram | `hologram` | `directions/d03.ts` | `tests/tokyo-direction-d03.test.ts` |',
   ]) assert.ok(doc.includes(row), `the theme doc lacks the row: ${row}`);
   assert.ok(line.indexOf('.describe(') < line.indexOf(".default('none')"), 'describe before default');
-  // No preset carries a direction in this round: the stills ask for it with props.
-  assert.equal('direction' in (JSON.parse(source('presets/tokyo-after-rain.json')) as Record<string, unknown>), false);
+  // The preset names direction none: the offline preview reads it raw and draws no look; the stills ask for a look with props.
+  assert.equal((JSON.parse(source('presets/tokyo-after-rain.json')) as Record<string, unknown>).direction, 'none', 'the preset draws no look');
   assert.ok(source('src/backgrounds/tokyo/scene.ts').includes("directions.draw(props.direction ?? 'none', {phase: motion.phase, backgroundColor: props.backgroundColor});"));
   for (const file of ['src/backgrounds/tokyo/directions/d01.ts', 'src/backgrounds/tokyo/directions/shared.ts']) {
     const text = source(file).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');

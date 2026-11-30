@@ -14,5 +14,6 @@
   "filmGrain": 0.4,
   "signFlicker": 0.5,
   "wind": 0.5,
-  "litWindows": 0.3
+  "litWindows": 0.3,
+  "direction": "none"
 }

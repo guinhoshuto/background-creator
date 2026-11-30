@@ -68,7 +68,7 @@ const replaceOnce = (source: string, chunk: string, replacement: string) => {
 };
 
 export type TokyoScene = {
-  // `direction` (the look) is in no preset yet: the offline preview sends none, and a missing value is `none`.
+  // `direction` (the look): the preset names `none` and the offline preview sends it raw; a missing value is `none` too.
   draw: (frame: number, duration: number, props: Partial<Pick<TokyoFutureLoopProps, 'direction'>> & Pick<TokyoFutureLoopProps, 'rain' | 'atmosphere' | 'glow' | 'cameraMotion' | 'backgroundColor' | 'weathering' | 'cinematic' | 'filmGrain' | 'signFlicker' | 'wind' | 'litWindows'>) => void;
   dispose: () => void;
 };

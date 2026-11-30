@@ -440,7 +440,7 @@ test('Tokyo look d03: the look is wired as a product look and follows the fixed 
   assert.equal(tokyoFutureLoopSchema.parse({direction: 'hologram'}).direction, 'hologram');
   assert.equal(tokyoFutureLoopSchema.safeParse({direction: 'd03'}).success, false, 'the study number is no longer a value');
   assert.ok(source('src/backgrounds/tokyo/directions/index.ts').includes('  hologram: createTokyoDirectionD03,'));
-  assert.equal('direction' in (JSON.parse(source('presets/tokyo-after-rain.json')) as Record<string, unknown>), false);
+  assert.equal((JSON.parse(source('presets/tokyo-after-rain.json')) as Record<string, unknown>).direction, 'none', 'the preset draws no look');
   const look = source('src/backgrounds/tokyo/directions/d03.ts');
   const code = look.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
   // Light colours come from palette roles, the frame is the only clock, nothing blends additively, and the street gets no light.

@@ -26,7 +26,7 @@ export const TOKYO_D01_TOWER_LIGHT = {
   rings: 2.4,
 } as const;
 
-/** `tone` is the cold white of the screens or one of the window tones of the palette (1 or 2). */
+/** `tone` is the cold white role of the palette (`TOKYO_SCREEN_WHITE`) or one of its window tones (1 or 2). */
 export type TokyoD01TowerBar = TokyoBar & {part: 'floor' | 'column' | 'fin'; tone: 'white' | 1 | 2; gain: number};
 
 export const tokyoD01TowerBars = (): TokyoD01TowerBar[] => {
