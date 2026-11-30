@@ -505,10 +505,10 @@ test('--dry-run --delete-local names the archive folder, and refuses a pack with
     const ok = cli([pack], archive);
     assert.equal(ok.status, 0, ok.stderr);
     assert(ok.stdout.includes(`archive the zip and its manifest as ${path.join(archive, manifest.archiveFolder, 'delivery', `${zip}.zip`)} and ${path.join(archive, manifest.archiveFolder, 'delivery', `${zip}.manifest.json`)}`), ok.stdout);
-    // sticker-pop has no product note yet, so no "archiveFolder".
-    const unnamed = cli([pack, 'sticker-pop'], archive);
+    // glass has no product note in the vault, so no "archiveFolder".
+    const unnamed = cli([pack, 'glass'], archive);
     assert.equal(unnamed.status, 1);
-    assert.match(unnamed.stderr, /packs\/sticker-pop\.json has no "archiveFolder"/);
+    assert.match(unnamed.stderr, /packs\/glass\.json has no "archiveFolder"/);
     const missing = path.join(scratch, 'Volumes', 'Drive');
     const unmounted = cli([pack], missing);
     assert.equal(unmounted.status, 1);
