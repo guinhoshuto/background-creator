@@ -160,8 +160,8 @@ test('qa:kit: the sticker-pop stickers get their own sheet, six a row on the che
   const job = parseJob(buildKitJob(planPack(manifest, realPackDeps), {frames: [0]}));
   const sheet = job.sheets!.find((entry) => entry.out === 'sheet-sticker-0.png')!;
   assert.ok(sheet, 'sheet-sticker-0.png');
-  // One still per sticker, motif × colour in pack order, three rows of six.
-  assert.equal(sheet.names.length, 18);
+  // One still per sticker in pack order (KIT_STICKERS: v2 adds the five peeled stars after the stars), six a row.
+  assert.equal(sheet.names.length, 23);
   assert.deepEqual(sheet.names.slice(0, 2), ['sticker-star-orange-0', 'sticker-star-cream-0']);
   assert.deepEqual([sheet.cols, sheet.width, sheet.bg], [6, 200, 'checker']);
   // The mockups still sit on the first background, not on a sticker.

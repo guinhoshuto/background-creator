@@ -1,6 +1,6 @@
 {
   "name": "sticker-pop",
-  "version": 1,
+  "version": 2,
   "profile": "delivery",
   "items": [
     {
@@ -66,6 +66,8 @@
       "formats": ["webm", "png"],
       "props": {"ornamentReach": 12}
     },
+    {"composition": "BlockLoop", "preset": "block-sticker-pop", "sizes": ["layout-bar"], "formats": ["webm"], "props": {"ornamentReach": 12, "alert": true, "durationSeconds": 5}, "variant": "alert"},
+    {"composition": "BlockLoop", "preset": "block-sticker-pop", "sizes": ["layout-bar"], "formats": ["webm"], "props": {"ornaments": "none", "alert": true, "durationSeconds": 5}, "variant": "alert-plain"},
     {
       "composition": "BorderLoop",
       "preset": "border-sticker-pop",
@@ -438,6 +440,11 @@
       "formats": ["webm", "png"],
       "variant": "star-pink"
     },
+    {"composition": "StickerLoop", "preset": "sticker-pop-sticker", "props": {"motif": "star", "fill": "#F4A66C", "peel": true}, "formats": ["webm", "png"], "variant": "star-orange-peel"},
+    {"composition": "StickerLoop", "preset": "sticker-pop-sticker", "props": {"motif": "star", "fill": "#E9BA67", "peel": true}, "formats": ["webm", "png"], "variant": "star-yellow-peel"},
+    {"composition": "StickerLoop", "preset": "sticker-pop-sticker", "props": {"motif": "star", "fill": "#9AC7F2", "peel": true}, "formats": ["webm", "png"], "variant": "star-blue-peel"},
+    {"composition": "StickerLoop", "preset": "sticker-pop-sticker", "props": {"motif": "star", "fill": "#EE9DE6", "peel": true}, "formats": ["webm", "png"], "variant": "star-lilac-peel"},
+    {"composition": "StickerLoop", "preset": "sticker-pop-sticker", "props": {"motif": "star", "fill": "#F74CA9", "peel": true}, "formats": ["webm", "png"], "variant": "star-pink-peel"},
     {
       "composition": "StickerLoop",
       "preset": "sticker-pop-sticker",

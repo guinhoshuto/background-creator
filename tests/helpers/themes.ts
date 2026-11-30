@@ -123,8 +123,19 @@ export const KIT_BACKGROUND_VARIANTS: Readonly<Partial<Record<KitTheme, readonly
  */
 export const KIT_STICKERS: Readonly<Partial<Record<KitTheme, readonly string[]>>> = {
   // Sticker Pop's star, sparkle and bolt in the stage's six colours, 256 px on a 304 px square (owner, 2026-11-22).
-  'sticker-pop': ['star', 'sparkle', 'bolt'].flatMap((motif) =>
-    ['orange', 'cream', 'yellow', 'blue', 'lilac', 'pink'].map((colour) => `${motif}-${colour}`)),
+  'sticker-pop': ['star', 'sparkle', 'bolt'].flatMap((motif) => [
+    ...['orange', 'cream', 'yellow', 'blue', 'lilac', 'pink'].map((colour) => `${motif}-${colour}`),
+    // v2: the star with its tip peeled, in five colours (the cream one keeps no fold; owner, 2026-11-28, item 143).
+    ...(motif === 'star' ? ['orange', 'yellow', 'blue', 'lilac', 'pink'].map((colour) => `star-${colour}-peel`) : []),
+  ]),
+};
+
+/**
+ * Kits that ship an alert play of a block (BlockLoop's alert, WebM only: its first frame is empty): the exact
+ * variants, in pack order. Sticker Pop v2's AL-A, the layout bar with and without stickers (owner, 2026-11-28, item 143).
+ */
+export const KIT_ALERTS: Readonly<Partial<Record<KitTheme, readonly string[]>>> = {
+  'sticker-pop': ['alert', 'alert-plain'],
 };
 
 /** The kind's stroke weight: 2–3 px, or exactly the weight the theme's exception names. */

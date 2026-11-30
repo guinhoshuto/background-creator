@@ -37,6 +37,7 @@ export const StickerFrame = ({props, frame, durationInFrames}: {props: StickerLo
         <StickerGlyph
           motif={props.motif} size={scene.size} line={scene.line} rim={props.rim} angle={scene.angle} scale={scene.scale}
           fill={props.fill} ink={props.ink} rimColor={props.rimColor} x={scene.x} y={scene.y}
+          peel={props.peel ? {clipId: 'sticker-peel'} : undefined}
         />
       </g>
     </OverlayCanvas>
