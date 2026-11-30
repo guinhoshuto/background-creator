@@ -1,6 +1,7 @@
 import {createReadStream} from 'node:fs';
 import {mkdir, open, readFile, rename, rm, stat} from 'node:fs/promises';
 import path from 'node:path';
+import {SEED_PARTIAL_SUFFIX} from './export';
 import {SEED_WITH_OVERWRITE, type PackFileEntry, type PackSeed} from './pack-plan';
 import {readZipEntries, streamZipEntry, type ZipEntry} from './zip-read';
 
@@ -42,7 +43,7 @@ const exists = async (file: string) => {
  */
 const writeChecked = async (destination: string, fill: (write: (chunk: Buffer) => Promise<void>) => Promise<number>, expected: number | undefined) => {
   await mkdir(path.dirname(destination), {recursive: true});
-  const temporary = `${destination}.seed-partial`;
+  const temporary = `${destination}${SEED_PARTIAL_SUFFIX}`;
   const handle = await open(temporary, 'w');
   try {
     let written = 0;

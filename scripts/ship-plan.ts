@@ -70,6 +70,9 @@ export type ShipOptions = {remote: string; deleteLocal: boolean; archiveRoot?: s
 
 export class ShipError extends Error {}
 
+/** An archive failure that a re-run with --delete-local cannot get past: its message already names the way out. */
+class ArchiveBlockedError extends ShipError {}
+
 export const zipPathOf = ({name, version}: PackToShip) => path.posix.join('out', 'deliveries', zipFileName(name, version));
 export const packFolderOf = (pack: string) => path.posix.join('out', 'packs', pack);
 export const remoteDirectoryOf = (remote: string, pack: string, sha256: string) => `${remote}/packs/${pack}/${sha256.slice(0, 8)}`;
@@ -280,7 +283,7 @@ const archivePack = async (pack: PackToShip, root: string, effects: ShipEffects,
   const target = archiveTargetOf(pack, root);
   const manifest = path.posix.join(packFolderOf(pack.name), 'manifest.json');
   const manifestBytes = await effects.localSize(manifest);
-  if (manifestBytes === null) throw new ShipError(`${manifest} is missing, so the shipped version cannot be archived with its props hashes.`);
+  if (manifestBytes === null) throw new ArchiveBlockedError(`archive failed: ${manifest} is missing, so the shipped version cannot be archived with its props hashes, and --delete-local stops here on every run. The upload is recorded and the local zip and pack folder were kept: run ship:pack without --delete-local, which keeps them.`);
   const files = [
     {relative: zip.relative, absolute: target.zip, bytes: zip.bytes, sha256: zip.sha256},
     {relative: manifest, absolute: target.manifest, bytes: manifestBytes, sha256: await effects.sha256(manifest)},
@@ -349,6 +352,7 @@ export const shipPack = async (pack: PackToShip, options: ShipOptions, effects: 
     try {
       await archivePack(pack, options.archiveRoot ?? DEFAULT_ARCHIVE_ROOT, effects, {relative: zip, bytes, sha256});
     } catch (error) {
+      if (error instanceof ArchiveBlockedError) throw error;
       throw new ShipError(`archive failed: ${error instanceof Error ? error.message : String(error)} ${ARCHIVE_RESUME}`);
     }
     await effects.removeLocal(zip);

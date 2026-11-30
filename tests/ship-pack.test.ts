@@ -267,6 +267,21 @@ test('resume: a local zip this run already shipped skips the build and only chec
     [`archive ${ZIP} ${ARCHIVED_ZIP}`, `archive out/packs/kit/manifest.json ${ARCHIVED_MANIFEST}`, `rm ${ZIP}`, 'rm out/packs/kit']);
 });
 
+test('archive: a missing manifest.json points to a run without --delete-local, never to the same run again', async () => {
+  const w = world({state: {kit: SHIPPED_V1}});
+  w.local.set(ZIP, {bytes: 1000, sha256: SHA});
+  w.remote.set('cf-r2:etsy/packs/kit/abcdef01', [{name: 'kit-overlay-pack-v1.zip', size: 1000}]);
+  assert.equal((await shipPacks([KIT], {...options, deleteLocal: true}, w.effects)).code, 1);
+  assert(!w.calls.some((call) => call.startsWith('rm ') || call.startsWith('archive ')), w.calls.join('\n'));
+  assert(w.local.has(ZIP));
+  const failed = w.logs.filter((line) => line.startsWith('FAILED kit: '));
+  assert.equal(failed.length, 1, w.logs.join('\n'));
+  assert.equal(failed[0], 'FAILED kit: archive failed: out/packs/kit/manifest.json is missing, so the shipped version cannot be archived with its props hashes, and --delete-local stops here on every run. The upload is recorded and the local zip and pack folder were kept: run ship:pack without --delete-local, which keeps them.');
+  // That way out works: the same world, without --delete-local, ends green and deletes nothing.
+  assert.equal((await shipPacks([KIT], options, w.effects)).code, 0);
+  assert(w.local.has(ZIP) && !w.calls.some((call) => call.startsWith('rm ')));
+});
+
 test('a local zip other than the one shipped, and not up to date with its pack, is built again', async () => {
   const w = world({state: {kit: {...SHIPPED_V1, sha256: OTHER_SHA}}});
   w.local.set(ZIP, {bytes: 1000, sha256: SHA});

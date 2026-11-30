@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
-import {existsSync} from 'node:fs';
+import {spawn, spawnSync} from 'node:child_process';
+import {existsSync, rmSync} from 'node:fs';
 import {copyFile, mkdir, mkdtemp, open, readFile, readdir, rm, stat, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {measureSources, streamZip} from '../scripts/pack-contents';
-import {dryRunReport, packPropsHash, planPack, runPack, type PackDeps, type PackManifest, type PackRunEffects, type PackSeed, type PlannedFile} from '../scripts/pack-plan';
+import {RUN_MIN_FREE_BYTES, START_MIN_FREE_BYTES} from '../scripts/disk';
+import {dryRunReport, packPropsHash, parsePackManifest, planPack, realPackDeps, runPack, type PackDeps, type PackFileEntry, type PackManifest, type PackRunEffects, type PackSeed, type PlannedFile} from '../scripts/pack-plan';
 import {checkSeedOptions, openSeed, type OpenSeed} from '../scripts/pack-seed';
 import {readZipEntries, streamZipEntry} from '../scripts/zip-read';
+import {HELD_ENV} from '../scripts/render-slot';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -236,6 +238,105 @@ test('render:pack refuses --seed with --overwrite before reading the pack', () =
   const result = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/pack.ts', 'no-such-pack', '--seed', 'x.zip', '--overwrite'], {cwd: root, encoding: 'utf8'});
   assert.equal(result.status, 1);
   assert.match(result.stderr, /^--seed copies the files that are missing/);
+});
+
+test('pack --seed: a seeded file keeps the disk floor against the seed entry\'s size, refused before the copy', async () => {
+  const GiB = 1024 ** 3;
+  // Above the start floor, and enough for the fake file's own render estimate, but not for the 3 GiB the seed's entry says.
+  const free = START_MIN_FREE_BYTES + GiB / 2;
+  const copies: string[] = [];
+  const seed: PackSeed = {label: 'big', entries: new Map([[plan1[0]!.output, {file: relative(plan1[0]!), propsHash: packPropsHash(plan1[0]!), bytes: 3 * GiB} as PackFileEntry]])};
+  const run = fsRun('/nonexistent');
+  const effects: PackRunEffects = {
+    ...run.effects, freeBytes: async () => free, exists: async () => false,
+    seedFile: async (file) => {copies.push(file.output);},
+    exportFile: async (file) => {copies.push(`render ${file.output}`);},
+    writeManifest: async () => undefined, fileBytes: async () => 1, readJson: async () => null,
+  };
+  assert.ok(free - 3 * GiB < RUN_MIN_FREE_BYTES);
+  await assert.rejects(runPack({manifest: V1, plan: plan1, fullPlan: plan1, overwrite: false, deps, effects, diskLabel: 'out', seed}),
+    /Not enough free disk in out: 3\.5 GiB free, the next file needs up to 3\.0 GiB and 2\.0 GiB must stay free\./);
+  assert.deepEqual(copies, [], 'nothing copied or rendered below the floor');
+  // With room for it, the same seed is copied.
+  const roomy = {...effects, freeBytes: async () => free + 3 * GiB};
+  const result = await runPack({manifest: V1, plan: plan1, fullPlan: plan1, overwrite: false, deps, effects: roomy, diskLabel: 'out', seed});
+  assert.equal(result.copied, 1);
+  assert.equal(copies[0], plan1[0]!.output);
+});
+
+// The real scripts/pack.ts with --seed: the CLI reads the flag, opens the seed and hands it to the dry run and the run.
+// The pack uses real compositions, its name is the test's own, and every planned file comes from a seed folder built
+// here, so the run renders nothing; a render line ends the test at once, before the bundle.
+const RENDER_LINE = /^\[\d+\/\d+\] out\/packs\/\S+$/m;
+
+const cliSeed = async (t: {after: (fn: () => void) => void}, name: string, seeded: number) => {
+  const scratch = await mkdtemp(path.join(root, '.cache', 'pack-seed-cli-'));
+  t.after(() => {
+    for (const dir of [scratch, path.join(root, 'out', 'packs', name), path.join(root, 'out', '.scratch', 'packs', name)]) rmSync(dir, {recursive: true, force: true});
+  });
+  const manifest = {name, items: [{composition: 'ChatLoop', formats: ['png', 'webm']}]};
+  const manifestFile = path.join(scratch, `${name}.json`);
+  await writeFile(manifestFile, JSON.stringify(manifest));
+  const plan = planPack(parsePackManifest(manifest), realPackDeps);
+  assert.equal(plan.length, 2);
+  const seedDir = path.join(scratch, 'seed');
+  const files = [];
+  for (const file of plan.slice(0, seeded)) {
+    const relativeFile = path.posix.relative(`out/packs/${name}`, file.output);
+    const bytes = Buffer.from(`seeded ${relativeFile} `.repeat(200));
+    await mkdir(path.dirname(path.join(seedDir, relativeFile)), {recursive: true});
+    await writeFile(path.join(seedDir, relativeFile), bytes);
+    files.push({file: relativeFile, propsHash: packPropsHash(file), bytes: bytes.length});
+  }
+  await writeFile(path.join(seedDir, 'manifest.json'), JSON.stringify({name, profile: 'master', files}));
+  const freeFile = path.join(scratch, 'free');
+  await writeFile(freeFile, String(100 * 1024 ** 3));
+  const env: NodeJS.ProcessEnv = {...process.env, RENDER_SLOT_DIR: path.join(scratch, 'render-slot'), FAKE_FREE_FILE: freeFile};
+  delete env[HELD_ENV];
+  // Relative to the repo, as typed: the label the output repeats.
+  const label = path.relative(root, seedDir);
+  const run = async (args: string[]) => {
+    const child = spawn(process.execPath, ['--import', 'tsx', '--import', path.join(root, 'tests/helpers/fake-disk.ts'), 'scripts/pack.ts', manifestFile, '--seed', label, ...args],
+      {cwd: root, env, stdio: ['ignore', 'pipe', 'pipe']});
+    t.after(() => {child.kill('SIGKILL');});
+    let stdout = '';
+    let stderr = '';
+    let rendering = false;
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString();
+      if (!rendering && RENDER_LINE.test(stdout)) {
+        rendering = true;
+        child.kill('SIGKILL');
+      }
+    });
+    child.stderr.on('data', (chunk: Buffer) => {stderr += chunk.toString();});
+    const code = await new Promise<number | null>((resolve) => {child.on('exit', (exitCode) => resolve(exitCode));});
+    assert.equal(rendering, false, `it started a render:\n${stdout}`);
+    return {code, stdout, stderr};
+  };
+  return {plan, label, seedDir, run};
+};
+
+test('render:pack --dry-run --seed: the CLI hands the seed to the dry run, which says what is reused', async (t) => {
+  const cli = await cliSeed(t, 'bgc-seed-cli-dry', 1);
+  const {code, stdout, stderr} = await cli.run(['--dry-run']);
+  assert.equal(code, 0, stderr);
+  assert.ok(stdout.split('\n').includes(`seed ${cli.label}: 1 file reused, 1 to render`), stdout);
+  assert.ok(stdout.split('\n').some((line) => line.startsWith(`${cli.plan[0]!.output}  `) && line.endsWith(' (from seed)')), stdout);
+  assert.equal(existsSync(path.join(root, 'out', 'packs', 'bgc-seed-cli-dry')), false, 'a dry run writes nothing');
+});
+
+test('render:pack --seed: the CLI hands the seed to the run, which copies every file and renders none', async (t) => {
+  const cli = await cliSeed(t, 'bgc-seed-cli-run', 2);
+  const {code, stdout, stderr} = await cli.run([]);
+  assert.equal(code, 0, `${stdout}\n${stderr}`);
+  assert.match(stdout, new RegExp(`^Pack bgc-seed-cli-run: 0 exported, 0 skipped, 2 copied from the seed ${cli.label.replaceAll('.', '\\.')}\\. Manifest: out/packs/bgc-seed-cli-run/manifest\\.json$`, 'm'));
+  for (const file of cli.plan) {
+    const relativeFile = path.posix.relative('out/packs/bgc-seed-cli-run', file.output);
+    assert.deepEqual(await readFile(path.join(root, file.output)), await readFile(path.join(cli.seedDir, relativeFile)), relativeFile);
+  }
+  const written = JSON.parse(await readFile(path.join(root, 'out/packs/bgc-seed-cli-run/manifest.json'), 'utf8')) as {files: {propsHash?: string}[]};
+  assert.deepEqual(written.files.map((entry) => entry.propsHash).sort(), cli.plan.map(packPropsHash).sort());
 });
 
 test('zip reader: ZIP64 end records and extra field give the real sizes and offset', async () => {

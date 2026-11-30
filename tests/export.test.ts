@@ -188,8 +188,8 @@ test('export: pastas temporárias deixadas por um export interrompido são achad
     assert.deepEqual(await findScratchDirectories(pack), []);
     assert.ok(existsSync(path.join(pack, 'borders', 'BorderLoop-gameplay.webm')));
     assert.ok(existsSync(path.join(pack, `${SCRATCH_PREFIX}arquivo`)));
-    // The suffix the seed copy writes (scripts/pack-seed.ts) is the one swept here.
-    assert.match(readFileSync(new URL('../scripts/pack-seed.ts', import.meta.url), 'utf8'), new RegExp(`\\$\\{destination\\}${SEED_PARTIAL_SUFFIX.replace('.', '\\.')}\``));
+    // The seed copy (scripts/pack-seed.ts) names its partial file with this same constant, so it is the one swept here.
+    assert.ok(readFileSync(new URL('../scripts/pack-seed.ts', import.meta.url), 'utf8').includes('const temporary = `${destination}${SEED_PARTIAL_SUFFIX}`;'));
   } finally {
     rmSync(root, {recursive: true, force: true});
   }
