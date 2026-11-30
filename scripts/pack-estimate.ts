@@ -74,7 +74,7 @@ const add = (sum: Sum, cost: {bytes: number; seconds: number}): Sum =>
  * render when some files already exist, and the files of a format never measured. The zip weighs
  * what the files weigh: it stores them without compression.
  */
-export const estimateText = (plan: readonly PlannedFile[], existing: ReadonlySet<string> = new Set()) => {
+export const estimateText = (plan: readonly PlannedFile[], existing: ReadonlySet<string> = new Set(), seeded: ReadonlySet<string> = new Set()) => {
   const empty: Sum = {files: 0, bytes: 0, seconds: 0};
   const groups = new Map<string, Sum>();
   const unmeasured = new Map<string, number>();
@@ -88,15 +88,22 @@ export const estimateText = (plan: readonly PlannedFile[], existing: ReadonlySet
     }
     groups.set(groupOf(file), add(groups.get(groupOf(file)) ?? empty, cost));
     whole = add(whole, cost);
-    if (!existing.has(file.output)) left = add(left, cost);
+    // A file copied from the seed takes no render time; its bytes still land on the disk (the whole plan's size).
+    if (!existing.has(file.output) && !seeded.has(file.output)) left = add(left, cost);
   }
   const line = (label: string, sum: Sum) => `  ${label}: ${plural(sum.files, 'file')}, ${sizeText(sum.bytes)}, ${timeText(sum.seconds)}`;
   const done = whole.files - left.files;
+  const fromSeed = plan.filter((file) => seeded.has(file.output) && !existing.has(file.output) && estimateFile(file)).length;
+  const onDisk = done - fromSeed;
+  const doneText = [
+    ...(onDisk > 0 ? [`${onDisk} already ${onDisk === 1 ? 'exists' : 'exist'}; --overwrite renders ${onDisk === 1 ? 'it' : 'them'} again`] : []),
+    ...(fromSeed > 0 ? [`${fromSeed} copied from the seed`] : []),
+  ].join('; ');
   return [
     'Estimate from the halloween-noite render measured on 2026-09-26 (8 GB MacBook, one file at a time; a single file can be off by half or three times):',
     ...[...groups].map(([label, sum]) => line(label, sum)),
     line('whole plan', whole),
-    ...(done > 0 ? [`  left to render: ${plural(left.files, 'file')}, ${timeText(left.seconds)} (${done} already ${done === 1 ? 'exists' : 'exist'}; --overwrite renders ${done === 1 ? 'it' : 'them'} again)`] : []),
+    ...(done > 0 ? [`  left to render: ${plural(left.files, 'file')}, ${timeText(left.seconds)} (${doneText})`] : []),
     ...(unmeasured.size > 0
       ? [`  not estimated: ${[...unmeasured].map(([format, count]) => `${count} ${format} ${count === 1 ? 'file' : 'files'}`).join(', ')} (no measured render yet)`]
       : []),

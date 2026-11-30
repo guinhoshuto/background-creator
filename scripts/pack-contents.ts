@@ -7,6 +7,7 @@ import {outputFormatSchema, type OutputFormat} from '../src/settings';
 import {SCRATCH_PREFIX} from './export';
 import {START_MIN_FREE_BYTES, gibibytes} from './disk';
 import {buyerPathIssues, packPropsHash, type PlannedFile} from './pack-plan';
+import {ZipReadError, findEndRecord, parseCentralDirectory, parseEndRecord} from './zip-read';
 // The buyer-name rule lives with the planner, which refuses a bad name first; zip:pack checks it again.
 export {MAX_BUYER_PATH, buyerPathIssues} from './pack-plan';
 
@@ -349,26 +350,17 @@ export const streamZip = async (entries: readonly MeasuredSource[], sink: (chunk
 /**
  * Reads a zip's central directory back: name, size, CRC, offset and method of every entry. `zip`
  * is the end of the file from byte `start` on (the whole file by default), central directory included.
+ * The parsing is scripts/zip-read.ts's, which render:pack --seed also reads delivered zips with.
  */
 export const readCentralDirectory = (zip: Buffer, start = 0) => {
-  const end = zip.length - END_RECORD;
-  if (end < 0 || zip.readUInt32LE(end) !== 0x06054b50) fail(['The written zip has no end record.']);
-  const count = zip.readUInt16LE(end + 10);
-  let at = zip.readUInt32LE(end + 16) - start;
-  const entries: {name: string; size: number; crc: number; offset: number; method: number}[] = [];
-  for (let index = 0; index < count; index++) {
-    if (zip.readUInt32LE(at) !== 0x02014b50) fail(['The written zip has a broken central directory.']);
-    const nameLength = zip.readUInt16LE(at + 28);
-    const extra = zip.readUInt16LE(at + 30);
-    const comment = zip.readUInt16LE(at + 32);
-    entries.push({
-      name: zip.toString('utf8', at + CENTRAL_HEADER, at + CENTRAL_HEADER + nameLength),
-      method: zip.readUInt16LE(at + 10), crc: zip.readUInt32LE(at + 16), size: zip.readUInt32LE(at + 24),
-      offset: zip.readUInt32LE(at + 42),
-    });
-    at += CENTRAL_HEADER + nameLength + extra + comment;
+  const end = findEndRecord(zip);
+  if (end < 0) fail(['The written zip has no end record.']);
+  try {
+    return parseCentralDirectory(zip, parseEndRecord(zip, end), start);
+  } catch (error) {
+    if (error instanceof ZipReadError) fail(['The written zip has a broken central directory.']);
+    throw error;
   }
-  return entries;
 };
 
 /** Reads the central directory from the end of a file on disk, without loading the data. */
