@@ -575,6 +575,7 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['WildfireSmokeLoop', 'wildfire-smoke.json'],
     ['WildfireSmokeLoop', 'wildfire-smoke-sparks-corner.json'],
     ['WildfireSmokeLoop', 'wildfire-smoke-sparks-bottom.json'],
+    ['TokyoFutureLoop', 'tokyo-after-rain.json'],
   ];
   for (const entry of Object.values(backgroundCatalog)) {
     assert.deepEqual(entry.schema.parse(entry.defaultProps), entry.defaultProps);

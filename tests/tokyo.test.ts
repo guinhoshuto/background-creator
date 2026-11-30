@@ -22,19 +22,22 @@ test('Tokyo rain has seeded depth, physical widths and varied terminal speeds', 
   const drops = createTokyoRain(19);
   assert.deepEqual(drops, createTokyoRain(19));
   assert.notDeepEqual(drops, createTokyoRain(20));
-  assert.equal(drops.length, 1800);
-  assert.equal(drops.filter(({z}) => z >= -12).length, 160);
-  assert.equal(drops.filter(({z}) => z < -12 && z >= -52).length, 740);
-  assert.equal(drops.filter(({z}) => z < -52).length, 900);
+  // 160 near, 740 mid and 900 far, then the 32 hero drops in front of the near field.
+  assert.equal(drops.length, 1832);
+  assert.equal(drops.slice(0, 160).filter(({z}) => z >= -12 && z <= 11).length, 160);
+  assert.equal(drops.slice(160, 900).filter(({z}) => z < -12 && z >= -52).length, 740);
+  assert.equal(drops.slice(900, 1800).filter(({z}) => z < -52).length, 900);
+  assert.equal(drops.slice(1800).filter(({z}) => z >= 4 && z <= 13).length, 32);
   assert.deepEqual([...new Set(drops.map(({turns}) => turns))].sort(), [3, 4, 5, 6]);
   for (const drop of drops) {
     assert.ok(drop.x >= -17 && drop.x <= 17);
-    assert.ok(drop.z >= -128 && drop.z <= 11);
+    assert.ok(drop.z >= -128 && drop.z <= 13);
     assert.ok(drop.width >= 0.006 && drop.width <= 0.018);
     assert.ok(drop.opacity >= 0.18 && drop.opacity <= 0.5);
     assert.ok(drop.drift >= 0.6 && drop.drift <= 1.5);
     const exposure = drop.length / (2 * drop.turns);
-    assert.ok(exposure >= 1 / 140 && exposure <= 1 / 90);
+    // No streak is shorter than the fall between two frames at 60 fps.
+    assert.ok(exposure >= 1 / 60 - 1e-12 && exposure <= 1 / 22 + 1e-12);
     assert.ok(drop.windPhase >= 0 && drop.windPhase < 2 * Math.PI);
   }
 });

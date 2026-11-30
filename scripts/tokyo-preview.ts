@@ -36,7 +36,7 @@ const script = await build({
       let remainder = 0;
       let lastDrawn = -1;
       const duration = 720;
-      createTokyoScene({canvas,width:1920,height:1080,modelUrl,signsUrl,detailsUrl,seed:props.seed}).then(scene => {
+      createTokyoScene({canvas,width:1920,height:1080,modelUrl,signsUrl,detailsUrl,seed:props.seed,colors:props.colors,loopSeconds:duration/60}).then(scene => {
         URL.revokeObjectURL(modelUrl); URL.revokeObjectURL(signsUrl); URL.revokeObjectURL(detailsUrl);
         document.querySelector('#loading').hidden = true;
         play.disabled = false;

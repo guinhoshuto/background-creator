@@ -1,9 +1,15 @@
 import * as THREE from 'three';
 import {createSeededRandom} from '../../loop';
 import {ageTokyoSign} from './details';
+import {TOKYO_SIGN_BRIGHTNESS} from './lights';
+import type {TokyoSignFinish} from './motion';
 
 type SignFace = {text: string; color: string; vertical: boolean; width: number; height: number};
-type Finish = 'paint' | 'neon' | 'lightbox' | 'tiles' | 'wayfinding';
+/** How a shop made its sign, from its lettering. Neon tubes and lightboxes give off light; the rest are lit boards. */
+export const tokyoSignFinish = (text: string): TokyoSignFinish => /珈琲|喫茶|食堂|東京|茶房|雑貨/.test(text) ? 'paint'
+  : text === '地下鉄' ? 'wayfinding'
+  : /電子|電波|光|修理|カラオケ/.test(text) ? 'neon'
+  : text === '未来' ? 'tiles' : 'lightbox';
 const sans = '"Hiragino Sans", "Noto Sans CJK JP", sans-serif';
 const serif = '"Hiragino Mincho ProN", "YuMincho", serif';
 const captions: Record<string, string> = {
@@ -13,16 +19,27 @@ const captions: Record<string, string> = {
   ラーメン: 'RAMEN', 修理: 'REPAIR', 茶房: 'TEA ROOM', レコード: 'RECORDS', 雑貨: 'GENERAL STORE', カラオケ: 'KARAOKE',
 };
 
+/** Canvas widths in texels: tall blades, horizontal boards, and boards wider than `wideAbove` metres. */
+export const SIGN_CANVAS = {vertical: 256, horizontal: 1024, wide: 2048, wideAbove: 4} as const;
+
+/**
+ * Canvas of a panel, with its true aspect ratio. A board 5 to 8 m wide is under a metre tall:
+ * at 1024 texels its caption is about 12 texels high, so those get twice the width.
+ */
+export const signCanvasSize = (sign: Pick<SignFace, 'vertical' | 'width' | 'height'>): {width: number; height: number} => {
+  const width = sign.vertical ? SIGN_CANVAS.vertical
+    : sign.width > SIGN_CANVAS.wideAbove ? SIGN_CANVAS.wide : SIGN_CANVAS.horizontal;
+  return {width, height: Math.round(width * sign.height / sign.width)};
+};
+
 /** Independent shop identities on the existing mounted panels, with their true aspect ratios. */
 export const createTokyoSignFace = (sign: SignFace, index: number) => {
   const random = createSeededRandom(index * 53 + 1709);
-  const finish: Finish = /珈琲|喫茶|食堂|東京|茶房|雑貨/.test(sign.text) ? 'paint'
-    : sign.text === '地下鉄' ? 'wayfinding'
-    : /電子|電波|光|修理|カラオケ/.test(sign.text) ? 'neon'
-    : sign.text === '未来' ? 'tiles' : 'lightbox';
+  const finish = tokyoSignFinish(sign.text);
   const canvas = document.createElement('canvas');
-  canvas.width = sign.vertical ? 256 : 1024;
-  canvas.height = Math.round(canvas.width * sign.height / sign.width);
+  const canvasSize = signCanvasSize(sign);
+  canvas.width = canvasSize.width;
+  canvas.height = canvasSize.height;
   // Rasterize static lettering on the CPU before uploading it to the scene texture.
   const ctx = canvas.getContext('2d', {willReadFrequently: true});
   if (!ctx) throw new Error('The city signs need a 2D canvas.');
@@ -112,10 +129,10 @@ export const createTokyoSignFace = (sign: SignFace, index: number) => {
     ctx.fillStyle = '#b5ab85'; ctx.fillRect(-short * 0.13, -short * 0.055, short * 0.26, short * 0.11);
     ctx.fillStyle = '#32413a'; ctx.font = `600 ${short * 0.055}px monospace`; ctx.fillText('24H', 0, 0); ctx.restore();
   }
-  ageTokyoSign(ctx, w, h, index);
+  ageTokyoSign(ctx, w, h, index, w / sign.width);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
-  const brightness = finish === 'neon' ? 1.6 : finish === 'lightbox' ? 0.85 : finish === 'paint' ? 0.85 : 1.05;
+  const brightness = TOKYO_SIGN_BRIGHTNESS[finish];
   return {texture, brightness};
 };
