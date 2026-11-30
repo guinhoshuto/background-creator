@@ -1,6 +1,7 @@
 {
   "name": "prismatic-pop-vertical",
   "version": 5,
+  "archiveFolder": "Prismatic Pop",
   "items": [
     {
       "composition": "PrismaticPopLoop",

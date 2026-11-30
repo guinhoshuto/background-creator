@@ -6,7 +6,7 @@ import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync}
 import {tmpdir} from 'node:os';
 import {
   FRAME_TIMEOUT_MS, SCRATCH_PREFIX, assertExportable, buildSidecar, findScratchDirectories, guardScratch, motionText, publishInOrder,
-  removeScratchDirectories, resolveExport, sidecarPath,
+  removeScratchDirectories, resolveExport, SEED_PARTIAL_SUFFIX, sidecarPath,
 } from '../scripts/export';
 import {HELP_TEXT, buildExportOptions, expandSize, listText, parseRenderArgs} from '../scripts/render-args';
 import {baseBackgroundSchema, hasAlpha, outputFormatSchema} from '../src/settings';
@@ -177,12 +177,19 @@ test('export: pastas temporárias deixadas por um export interrompido são achad
     // Real output, a file that only looks alike, and a missing root are left alone.
     writeFileSync(path.join(pack, 'borders', 'BorderLoop-gameplay.webm'), 'x');
     writeFileSync(path.join(pack, `${SCRATCH_PREFIX}arquivo`), 'x');
-    const expected = [path.join(pack, 'borders', `${SCRATCH_PREFIX}abc123`), path.join(pack, `${SCRATCH_PREFIX}def456`)].sort();
+    // A seed copy cut short (render:pack --seed died mid-copy) is a partial file too.
+    writeFileSync(path.join(pack, 'borders', `BorderLoop-gameplay.mov${SEED_PARTIAL_SUFFIX}`), 'x');
+    const expected = [
+      path.join(pack, 'borders', `${SCRATCH_PREFIX}abc123`), path.join(pack, `${SCRATCH_PREFIX}def456`),
+      path.join(pack, 'borders', `BorderLoop-gameplay.mov${SEED_PARTIAL_SUFFIX}`),
+    ].sort();
     assert.deepEqual((await findScratchDirectories(pack)).sort(), expected);
     assert.deepEqual((await removeScratchDirectories([pack, path.join(root, 'nada')])).sort(), expected);
     assert.deepEqual(await findScratchDirectories(pack), []);
     assert.ok(existsSync(path.join(pack, 'borders', 'BorderLoop-gameplay.webm')));
     assert.ok(existsSync(path.join(pack, `${SCRATCH_PREFIX}arquivo`)));
+    // The suffix the seed copy writes (scripts/pack-seed.ts) is the one swept here.
+    assert.match(readFileSync(new URL('../scripts/pack-seed.ts', import.meta.url), 'utf8'), new RegExp(`\\$\\{destination\\}${SEED_PARTIAL_SUFFIX.replace('.', '\\.')}\``));
   } finally {
     rmSync(root, {recursive: true, force: true});
   }

@@ -1,6 +1,7 @@
 {
   "name": "halloween-cobweb",
   "version": 1,
+  "archiveFolder": "Halloween Cobweb",
   "items": [
     {
       "composition": "CobwebLoop",

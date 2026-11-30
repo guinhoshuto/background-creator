@@ -1,6 +1,7 @@
 {
   "name": "halloween-haunted-mansion",
   "version": 1,
+  "archiveFolder": "Halloween Haunted Mansion",
   "items": [
     {
       "composition": "HauntedMansionLoop",

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {spawn, spawnSync} from 'node:child_process';
-import {chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
-import {packCounter} from '../scripts/pack-plan';
+import {packCounter, parsePackManifest} from '../scripts/pack-plan';
 import {
-  MACHINE_WAIT_MS, decideShip, parseLsjson, parseLsjsonTree, parsePs, publicUrlOf, shipPacks, signalReport, signalSuspects, uploadArgs, watchEntryOf,
+  ARCHIVE_MARGIN_BYTES, MACHINE_WAIT_MS, archiveRootReadyOn, copyToArchiveOn, decideShip, parseLsjson, parseLsjsonTree, parsePs, publicUrlOf, shipPacks, signalReport, signalSuspects, uploadArgs, watchEntryOf,
   type LinkAnswer, type RemoteFile, type ShipEffects, type ShippedPack, type ShipState,
 } from '../scripts/ship-plan';
 
@@ -16,6 +16,11 @@ import {
 const root = fileURLToPath(new URL('../', import.meta.url));
 const SHA = 'abcdef0123456789'.repeat(4);
 const OTHER_SHA = '99999999'.repeat(8);
+const MANIFEST_SHA = '12345678'.repeat(8);
+/** The fake archive root, and where kit's version 1 is archived under it. */
+const ARCHIVE_ROOT = '/archive';
+const ARCHIVED_ZIP = '/archive/Kit/delivery/kit-overlay-pack-v1.zip';
+const ARCHIVED_MANIFEST = '/archive/Kit/delivery/kit-overlay-pack-v1.manifest.json';
 
 type World = {
   calls: string[];
@@ -28,6 +33,8 @@ type World = {
   remote: Map<string, RemoteFile[]>;
   state: ShipState;
   sleeps: number[];
+  /** The archive drive's files by absolute path. */
+  archive: Map<string, {bytes: number; sha256: string}>;
   effects: ShipEffects;
 };
 
@@ -36,10 +43,11 @@ type World = {
  * different one", unless a test says the zip is up to date); `uploadBytes` makes R2 keep another size; `busy` checks
  * say wait first; `linkAnswer` is what the public link answers.
  */
-const world = ({npmCodes = {}, uploadBytes, busy = [], state = {}, version = 1, linkAnswer = {redirects: [], status: 200, length: '1000'}}: {
+const world = ({npmCodes = {}, uploadBytes, busy = [], state = {}, version = 1, linkAnswer = {redirects: [], status: 200, length: '1000'}, rootReady = true, archiveFree = 10 * 1024 ** 3}: {
   npmCodes?: Record<string, number>; uploadBytes?: number; busy?: string[][]; state?: ShipState; version?: number; linkAnswer?: LinkAnswer;
+  rootReady?: boolean; archiveFree?: number;
 } = {}): World => {
-  const w: World = {calls: [], heads: [], trail: [], logs: [], local: new Map(), remote: new Map(), state: {...state}, sleeps: [], effects: undefined as unknown as ShipEffects};
+  const w: World = {calls: [], heads: [], trail: [], logs: [], local: new Map(), remote: new Map(), state: {...state}, sleeps: [], archive: new Map(), effects: undefined as unknown as ShipEffects};
   const verdicts = [...busy];
   w.effects = {
     npm: async (script, args, logName) => {
@@ -50,7 +58,10 @@ const world = ({npmCodes = {}, uploadBytes, busy = [], state = {}, version = 1, 
       const code = npmCodes[script] ?? 0;
       // The real zip:pack writes the zip; the fake one only when it succeeds.
       if (script === 'zip:pack' && code === 0) w.local.set(`out/deliveries/${args[0]}-overlay-pack-v${version}.zip`, {bytes: 1000, sha256: SHA});
-      if (script === 'render:pack' && code === 0) w.local.set(`out/packs/${args[0]}`, {bytes: 0, sha256: ''});
+      if (script === 'render:pack' && code === 0) {
+        w.local.set(`out/packs/${args[0]}`, {bytes: 0, sha256: ''});
+        w.local.set(`out/packs/${args[0]}/manifest.json`, {bytes: 200, sha256: MANIFEST_SHA});
+      }
       return code;
     },
     machine: () => {
@@ -74,7 +85,18 @@ const world = ({npmCodes = {}, uploadBytes, busy = [], state = {}, version = 1, 
       w.remote.set(directory, [...(w.remote.get(directory) ?? []), {name, size: uploadBytes ?? w.local.get(relative)!.bytes}]);
     },
     publicHead: async (url) => {w.heads.push(url); return linkAnswer;},
-    removeLocal: async (relative) => {w.calls.push(`rm ${relative}`); w.local.delete(relative);},
+    removeLocal: async (relative) => {
+      w.calls.push(`rm ${relative}`);
+      for (const key of [...w.local.keys()]) if (key === relative || key.startsWith(`${relative}/`)) w.local.delete(key);
+    },
+    archiveRootReady: async (root) => {w.calls.push(`root? ${root}`); return rootReady;},
+    archivedFile: async (absolute) => w.archive.get(absolute) ?? null,
+    archiveFreeBytes: async () => archiveFree,
+    copyToArchive: async (relative, absolute, expected) => {
+      w.calls.push(`archive ${relative} ${absolute}`);
+      assert.deepEqual(w.local.get(relative), expected);
+      w.archive.set(absolute, expected);
+    },
     readState: async () => ({...w.state}),
     writeState: async (next) => {w.state = next;},
     now: () => new Date('2026-10-04T12:00:00Z'),
@@ -84,9 +106,9 @@ const world = ({npmCodes = {}, uploadBytes, busy = [], state = {}, version = 1, 
   return w;
 };
 
-const options = {remote: 'cf-r2:etsy', deleteLocal: false};
-const KIT = {name: 'kit', version: 1};
-const NEXT = {name: 'next', version: 1};
+const options = {remote: 'cf-r2:etsy', deleteLocal: false, archiveRoot: ARCHIVE_ROOT};
+const KIT = {name: 'kit', version: 1, archiveFolder: 'Kit'};
+const NEXT = {name: 'next', version: 1, archiveFolder: 'Next'};
 const ZIP = 'out/deliveries/kit-overlay-pack-v1.zip';
 const KEY = 'cf-r2:etsy/packs/kit/abcdef01/kit-overlay-pack-v1.zip';
 /** The state a v1 ship of `kit` leaves. */
@@ -106,11 +128,87 @@ test('a pack goes through render, validate, zip, upload under its sha8, and is r
   assert(!w.logs.some((line) => line.includes('[object')));
 });
 
-test('--delete-local removes the zip and the pack folder only after the upload is checked', async () => {
+test('--delete-local archives the zip and its manifest, then removes the zip and the pack folder, only after the upload is checked', async () => {
   const w = world();
   assert.equal((await shipPacks([KIT], {...options, deleteLocal: true}, w.effects)).code, 0);
-  assert.deepEqual(w.calls.slice(-2), [`rm ${ZIP}`, 'rm out/packs/kit']);
+  assert.deepEqual(w.calls.slice(-4), [`archive ${ZIP} ${ARCHIVED_ZIP}`, `archive out/packs/kit/manifest.json ${ARCHIVED_MANIFEST}`, `rm ${ZIP}`, 'rm out/packs/kit']);
   assert(!w.local.has(ZIP) && !w.local.has('out/packs/kit'));
+  assert.deepEqual(w.archive.get(ARCHIVED_ZIP), {bytes: 1000, sha256: SHA});
+  assert.deepEqual(w.archive.get(ARCHIVED_MANIFEST), {bytes: 200, sha256: MANIFEST_SHA});
+  assert(w.logs.includes(`kit: archived ${ARCHIVED_ZIP} and ${ARCHIVED_MANIFEST}`), w.logs.join('\n'));
+  // The root is checked before the first step, and again before the copy.
+  assert.equal(w.calls[0], `root? ${ARCHIVE_ROOT}`);
+});
+
+test('--delete-local without "archiveFolder" or with no archive root is refused before any step', async () => {
+  for (const [packs, w, pattern] of [
+    [[KIT, {name: 'next', version: 1}], world(), /FAILED before any step: --delete-local archives each zip and its manifest before deleting them, and packs\/next\.json has no "archiveFolder": add "archiveFolder": "<product>" naming the vault product note/],
+    [[KIT], world({rootReady: false}), /FAILED before any step: --delete-local archives each zip and its manifest under \/archive, which is not there .*it is never created\. Mount the drive, set PACK_ARCHIVE_ROOT to an existing folder, or run without --delete-local\./],
+  ] as const) {
+    assert.equal((await shipPacks(packs, {...options, deleteLocal: true}, w.effects)).code, 1);
+    assert(!w.calls.some((call) => call.startsWith('npm') || call.startsWith('upload') || call.startsWith('rm ') || call.startsWith('archive')), w.calls.join('\n'));
+    assert(w.logs.some((line) => pattern.test(line)), w.logs.join('\n'));
+  }
+  // Without --delete-local neither is needed.
+  const w = world({rootReady: false});
+  assert.equal((await shipPacks([{name: 'kit', version: 1}], options, w.effects)).code, 0);
+});
+
+test('archive: other content at the destination is never overwritten and keeps every local file; the same bytes count as archived', async () => {
+  const other = world();
+  other.archive.set(ARCHIVED_MANIFEST, {bytes: 200, sha256: OTHER_SHA});
+  assert.equal((await shipPacks([KIT], {...options, deleteLocal: true}, other.effects)).code, 1);
+  assert(!other.calls.some((call) => call.startsWith('rm ')));
+  assert(other.local.has(ZIP) && other.local.has('out/packs/kit'));
+  assert.deepEqual(other.archive.get(ARCHIVED_MANIFEST), {bytes: 200, sha256: OTHER_SHA});
+  assert(other.logs.some((line) => line.startsWith(`FAILED kit: archive failed: ${ARCHIVED_MANIFEST} already holds other content (200 B, sha256 99999999) than out/packs/kit/manifest.json (200 B, sha256 12345678); it is never overwritten.`)
+    && line.endsWith('run ship:pack again with --delete-local to check R2, archive and delete.')), other.logs.join('\n'));
+  // The state is written: the run resumes from the R2 check.
+  assert.equal(other.state.kit?.sha256, SHA);
+
+  const same = world();
+  same.archive.set(ARCHIVED_ZIP, {bytes: 1000, sha256: SHA});
+  same.archive.set(ARCHIVED_MANIFEST, {bytes: 200, sha256: MANIFEST_SHA});
+  assert.equal((await shipPacks([KIT], {...options, deleteLocal: true}, same.effects)).code, 0);
+  assert(!same.calls.some((call) => call.startsWith('archive ')));
+  assert.deepEqual(same.calls.slice(-2), [`rm ${ZIP}`, 'rm out/packs/kit']);
+});
+
+test('archive: less free space than the file plus 1 GiB stops before the copy and keeps every local file', async () => {
+  const low = world({archiveFree: 1000 + ARCHIVE_MARGIN_BYTES - 1});
+  assert.equal((await shipPacks([KIT], {...options, deleteLocal: true}, low.effects)).code, 1);
+  assert(!low.calls.some((call) => call.startsWith('rm ') || call.startsWith('archive ')));
+  assert(low.logs.some((line) => line.includes('/archive has 1.0 GiB free, and archiving out/deliveries/kit-overlay-pack-v1.zip (0.0 GiB) needs 1.0 GiB (1 GiB to spare). Free space on the drive')), low.logs.join('\n'));
+  const enough = world({archiveFree: 1000 + ARCHIVE_MARGIN_BYTES});
+  assert.equal((await shipPacks([KIT], {...options, deleteLocal: true}, enough.effects)).code, 0);
+});
+
+test('archive on disk: copies through a temporary name and checks it; a wrong copy is removed; a missing root is never created', async () => {
+  const scratch = mkdtempSync(path.join(os.tmpdir(), 'ship-archive-'));
+  try {
+    const source = path.join(scratch, 'kit.zip');
+    writeFileSync(source, 'zip bytes');
+    const sha = (await import('node:crypto')).createHash('sha256').update('zip bytes').digest('hex');
+    const root = path.join(scratch, 'root');
+    mkdirSync(root);
+    const destination = path.join(root, 'Kit', 'delivery', 'kit-overlay-pack-v1.zip');
+    await copyToArchiveOn(source, destination, {bytes: 9, sha256: sha}, root);
+    assert.equal(readFileSync(destination, 'utf8'), 'zip bytes');
+    assert.deepEqual(readdirSync(path.dirname(destination)), ['kit-overlay-pack-v1.zip']);
+    // A copy that does not match what was shipped is removed and never renamed into place.
+    const wrong = path.join(root, 'Kit', 'delivery', 'wrong.zip');
+    await assert.rejects(copyToArchiveOn(source, wrong, {bytes: 9, sha256: OTHER_SHA}, root), /does not match/);
+    assert.deepEqual(readdirSync(path.dirname(destination)), ['kit-overlay-pack-v1.zip']);
+    // An unmounted drive: the root and everything under it stay absent.
+    const missing = path.join(scratch, 'Volumes', 'Drive');
+    await assert.rejects(copyToArchiveOn(source, path.join(missing, 'Kit', 'delivery', 'x.zip'), {bytes: 9, sha256: sha}, missing), /never created/);
+    assert(!existsSync(path.join(scratch, 'Volumes')));
+    assert.equal(await archiveRootReadyOn(missing), false);
+    assert.equal(await archiveRootReadyOn(source), false);
+    assert.equal(await archiveRootReadyOn(root), true);
+  } finally {
+    rmSync(scratch, {recursive: true, force: true});
+  }
 });
 
 test('a size on R2 that differs from the local zip stops the chain and keeps every local file', async () => {
@@ -160,10 +258,13 @@ test('resume: the same name with another size on R2 is refused, not taken as shi
 test('resume: a local zip this run already shipped skips the build and only checks R2 and cleans up', async () => {
   const w = world({state: {kit: SHIPPED_V1}});
   w.local.set(ZIP, {bytes: 1000, sha256: SHA});
+  w.local.set('out/packs/kit/manifest.json', {bytes: 200, sha256: MANIFEST_SHA});
   w.remote.set('cf-r2:etsy/packs/kit/abcdef01', [{name: 'kit-overlay-pack-v1.zip', size: 1000}]);
   assert.equal((await shipPacks([KIT], {...options, deleteLocal: true}, w.effects)).code, 0);
   assert(!w.calls.some((call) => call.startsWith('npm') || call.startsWith('upload')));
-  assert(w.calls.includes(`rm ${ZIP}`));
+  // A run stopped by a failed archive resumes here: R2 checked, then archived, then deleted.
+  assert.deepEqual(w.calls.filter((call) => call.startsWith('archive ') || call.startsWith('rm ')),
+    [`archive ${ZIP} ${ARCHIVED_ZIP}`, `archive out/packs/kit/manifest.json ${ARCHIVED_MANIFEST}`, `rm ${ZIP}`, 'rm out/packs/kit']);
 });
 
 test('a local zip other than the one shipped, and not up to date with its pack, is built again', async () => {
@@ -364,6 +465,41 @@ test('--dry-run says what the run would do: skip a version shipped with nothing 
     if (!existsSync(path.join(root, 'out', 'deliveries', `${pack}-overlay-pack-v${version}.zip`))) {
       assert.match(dry({}), new RegExp(`^${pack} v${version}: v\\? shipped before \\(u\\); would run render:pack, validate:pack and zip:pack, then upload out/deliveries/${pack}-overlay-pack-v${version}\\.zip`, 'm'));
     }
+  } finally {
+    rmSync(scratch, {recursive: true, force: true});
+  }
+});
+
+test('"archiveFolder" is one folder name: a path or a dot folder is refused', () => {
+  const pack = (archiveFolder: string) => parsePackManifest({name: 'kit', version: 1, archiveFolder, items: [{composition: 'ChatLoop', formats: ['webm']}]});
+  assert.equal(pack('Halloween Cobweb').archiveFolder, 'Halloween Cobweb');
+  for (const bad of ['', 'a/b', '/abs', '..', '.']) assert.throws(() => pack(bad), /archiveFolder is one folder name/, bad);
+});
+
+test('--dry-run --delete-local names the archive folder, and refuses a pack without "archiveFolder" or a missing root', () => {
+  const scratch = mkdtempSync(path.join(os.tmpdir(), 'ship-dry-archive-'));
+  try {
+    writeFileSync(path.join(scratch, 'state.json'), '{}');
+    const archive = path.join(scratch, 'archive');
+    mkdirSync(archive);
+    const cli = (packs: string[], archiveRoot: string) => spawnSync('npx', ['tsx', 'scripts/ship-pack.ts', ...packs, '--dry-run', '--delete-local'],
+      {cwd: root, encoding: 'utf8', env: {...process.env, SHIP_PACK_LOG_DIR: scratch, PACK_ARCHIVE_ROOT: archiveRoot}});
+    const pack = 'halloween-cobweb';
+    const manifest = JSON.parse(readFileSync(path.join(root, 'packs', `${pack}.json`), 'utf8')) as {version: number; archiveFolder: string};
+    const zip = `${pack}-overlay-pack-v${manifest.version}`;
+    const ok = cli([pack], archive);
+    assert.equal(ok.status, 0, ok.stderr);
+    assert(ok.stdout.includes(`archive the zip and its manifest as ${path.join(archive, manifest.archiveFolder, 'delivery', `${zip}.zip`)} and ${path.join(archive, manifest.archiveFolder, 'delivery', `${zip}.manifest.json`)}`), ok.stdout);
+    // sticker-pop has no product note yet, so no "archiveFolder".
+    const unnamed = cli([pack, 'sticker-pop'], archive);
+    assert.equal(unnamed.status, 1);
+    assert.match(unnamed.stderr, /packs\/sticker-pop\.json has no "archiveFolder"/);
+    const missing = path.join(scratch, 'Volumes', 'Drive');
+    const unmounted = cli([pack], missing);
+    assert.equal(unmounted.status, 1);
+    assert.match(unmounted.stderr, /which is not there .*Mount the drive, set PACK_ARCHIVE_ROOT/);
+    assert(!existsSync(path.join(scratch, 'Volumes')));
+    assert.deepEqual(readdirSync(archive), []);
   } finally {
     rmSync(scratch, {recursive: true, force: true});
   }

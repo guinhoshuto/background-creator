@@ -10,7 +10,7 @@ import {projectRoot} from './export';
 import {machineVerdict} from './machine-check';
 import {deliveryVersion, existingManifestFile, parsePackManifest} from './pack-plan';
 import {
-  DEFAULT_REMOTE, decideShip, headLink, parseLsjson, parseLsjsonTree, parsePs, shipPacks, signalReport, uploadArgs, watchEntryOf, zipPathOf, type ShipEffects, type ShipState,
+  DEFAULT_ARCHIVE_ROOT, DEFAULT_REMOTE, archiveFreeBytesOn, archiveRefusal, archiveRootReadyOn, archiveTargetOf, archivedFileOn, copyToArchiveOn, decideShip, headLink, parseLsjson, parseLsjsonTree, parsePs, shipPacks, signalReport, uploadArgs, watchEntryOf, zipPathOf, type ShipEffects, type ShipState,
 } from './ship-plan';
 
 const SHIP_HELP_TEXT = `usage: npm run ship:pack -- <name> [<name>...] [options]
@@ -36,7 +36,13 @@ the log; the running step gets the same signal, and the run ends with 128 + the 
 Packs shipped before ship:pack existed are not in state.json.
 
 Options:
-  --delete-local     after a checked upload, deletes out/deliveries/<name>-overlay-pack-v<N>.zip and out/packs/<name>/
+  --delete-local     after a checked upload, archives the zip and out/packs/<name>/manifest.json (as
+                     <name>-overlay-pack-v<N>.manifest.json) in <root>/<archiveFolder>/delivery/, checking
+                     size and sha256, then deletes out/deliveries/<name>-overlay-pack-v<N>.zip and
+                     out/packs/<name>/. "archiveFolder" in packs/<name>.json names the vault product note;
+                     <root> is ${DEFAULT_ARCHIVE_ROOT}, or PACK_ARCHIVE_ROOT, and is never created.
+                     Without either, the run is refused before any step; a failed archive keeps every
+                     local file, and a re-run resumes.
   --remote <remote>  rclone remote and bucket (default ${DEFAULT_REMOTE})
   --dry-run          says what each pack would do, running nothing
   -h, --help         shows this help`;
@@ -172,6 +178,10 @@ const effects: ShipEffects = {
   },
   publicHead: (url) => headLink(url),
   removeLocal: (relative) => rm(fromRoot(relative), {recursive: true, force: true}),
+  archiveRootReady: archiveRootReadyOn,
+  archivedFile: archivedFileOn,
+  archiveFreeBytes: archiveFreeBytesOn,
+  copyToArchive: (relative, absolute, expected, root) => copyToArchiveOn(fromRoot(relative), absolute, expected, root),
   readState: async () => (existsSync(STATE_FILE) ? JSON.parse(await readFile(STATE_FILE, 'utf8')) as ShipState : {}),
   writeState: async (state) => {
     await writeFile(`${STATE_FILE}.tmp`, `${JSON.stringify(state, null, 2)}\n`);
@@ -199,8 +209,12 @@ const main = async () => {
   // Every name is checked before the first render: a typo in the third pack never waits for the first two.
   const toShip = await Promise.all(positionals.map(async (name) => {
     const manifest = parsePackManifest(JSON.parse(await readFile(existingManifestFile(name), 'utf8')));
-    return {name: manifest.name, version: deliveryVersion(manifest)};
+    return {name: manifest.name, version: deliveryVersion(manifest), ...(manifest.archiveFolder === undefined ? {} : {archiveFolder: manifest.archiveFolder})};
   }));
+  const archiveRoot = process.env.PACK_ARCHIVE_ROOT || DEFAULT_ARCHIVE_ROOT;
+  // Before any wait, render or upload, and in the dry run too.
+  const refusal = values['delete-local'] ? await archiveRefusal(toShip, archiveRoot, effects) : null;
+  if (refusal !== null) throw new Error(refusal);
   const packs = toShip.map((pack) => pack.name);
   await mkdir(LOG_DIRECTORY, {recursive: true});
   const state = await effects.readState();
@@ -209,7 +223,8 @@ const main = async () => {
     for (const pack of toShip) {
       const {action, shipped} = await decideShip(pack, state, effects);
       const before = shipped ? `v${shipped.version ?? '?'} shipped before (${shipped.url})` : 'not shipped yet';
-      const then = values['delete-local'] ? ' and delete the local zip and pack folder' : '';
+      const target = archiveTargetOf(pack, archiveRoot);
+      const then = values['delete-local'] ? `, archive the zip and its manifest as ${target.zip} and ${target.manifest}, and delete the local zip and pack folder` : '';
       console.log(`${pack.name} v${pack.version}: ${before}; ${{
         skip: 'would skip it: nothing local is left (raise "version" to ship a changed pack)',
         resume: `would check the local zip on R2 and its public link${then}`,
@@ -223,7 +238,7 @@ const main = async () => {
   effects.rendering = (pack) => watchRun(packs, pack);
   await watchRun(packs, packs[0]!);
   log(`start ship:pack ${packs.join(' ')}${values['delete-local'] ? ' --delete-local' : ''}`);
-  const {code} = await shipPacks(toShip, {remote: values.remote, deleteLocal: values['delete-local']}, effects);
+  const {code} = await shipPacks(toShip, {remote: values.remote, deleteLocal: values['delete-local'], archiveRoot}, effects);
   process.exitCode = code;
   await finish(code);
 };

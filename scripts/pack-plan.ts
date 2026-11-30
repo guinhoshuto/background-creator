@@ -53,6 +53,9 @@ export const packManifestSchema = z.object({
   name: z.string().regex(slug, 'The pack name becomes a folder and starts every file name: use lowercase letters, digits and single hyphens.'),
   version: z.number().int().min(1).optional()
     .describe('Version of the delivery, in the zip name (<pack>-overlay-pack-v<N>.zip); raise it whenever the zip content changes'),
+  // Read only by ship:pack: not part of the plan, the props hash, the zip or the validation.
+  archiveFolder: z.string().regex(/^(?!\.{1,2}$)[^/\\]+$/, 'archiveFolder is one folder name (the vault product note\'s name), without "/".').optional()
+    .describe('Product folder on the archive drive (<root>/<archiveFolder>/delivery/) where ship:pack --delete-local keeps the zip and its manifest'),
   profile: exportProfileSchema.optional()
     .describe('How hard WebM and MP4 are compressed: master (default, near lossless) or delivery (smaller files)'),
   discardedLayouts: z.array(z.enum(DISCARDED_LAYOUT_IDS, {

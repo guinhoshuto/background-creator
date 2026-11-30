@@ -1,6 +1,7 @@
 {
   "name": "halloween-midnight",
   "version": 1,
+  "archiveFolder": "Halloween Midnight",
   "items": [
     {
       "composition": "HalloweenLoop",
