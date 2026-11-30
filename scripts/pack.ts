@@ -3,8 +3,8 @@ import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {freeBytes as diskFreeBytes, existingAncestor, realWaitClock, type DiskWait} from './disk';
 import {createBundle, exportAsset, findScratchDirectories, projectRoot, removeScratchDirectories} from './export';
-import {estimateText} from './pack-estimate';
-import {dryRunText, existingManifestFile, filterPlan, parsePackManifest, planPack, realPackDeps, runPack, scratchText} from './pack-plan';
+import {dryRunReport, existingManifestFile, filterPlan, parsePackManifest, planPack, realPackDeps, runPack, scratchText} from './pack-plan';
+import {checkSeedOptions, openSeed} from './pack-seed';
 import {acquireRenderSlot, currentCommand} from './render-slot';
 import {watchSignalLine} from './signal-line';
 
@@ -19,6 +19,12 @@ Options:
                    and render time per variant and for the whole plan, without rendering
   --only <text>    exports only the files whose path contains the text
   --overwrite      replaces existing files (without it, finished files are skipped)
+  --seed <path>    copies the missing files that an earlier build of the pack rendered from the same
+                   props instead of rendering them: its folder (out/packs/<name>/ with manifest.json)
+                   or its delivery zip (with <zip name>.manifest.json beside it, or a manifest.json
+                   inside); every copy is checked (size, CRC-32 from a zip), and a failed one renders.
+                   --dry-run marks those files (from seed) and prints how many are reused and rendered.
+                   Not with --overwrite
   --wait-disk      below the disk floor, gives the render slot back and waits for space (a check every
                    5 min, each wait up to 6 h) instead of exiting; one line in the log per wait
   -h, --help       shows this help`;
@@ -44,16 +50,20 @@ const main = async () => {
       only: {type: 'string'},
       overwrite: {type: 'boolean', default: false},
       'wait-disk': {type: 'boolean', default: false},
+      seed: {type: 'string'},
       help: {type: 'boolean', short: 'h'},
     },
   });
   if (values.help) {console.log(PACK_HELP_TEXT); return;}
   if (positionals.length !== 1) throw new Error('Name one pack: npm run render:pack -- <name|file.json>. Use --help.');
+  checkSeedOptions(values.seed, values.overwrite);
   const file = existingManifestFile(positionals[0]!);
   const manifest = parsePackManifest(JSON.parse(await readFile(file, 'utf8')));
   // The whole plan, before --only: the manifest keeps only the entries it has.
   const fullPlan = planPack(manifest, realPackDeps);
   const plan = filterPlan(fullPlan, values.only);
+  // Refused here, before the slot: a missing seed, one without a manifest or another pack's.
+  const seed = values.seed === undefined ? undefined : await openSeed(path.resolve(values.seed), manifest.name, values.seed);
 
   const packDirectory = fromRoot(path.posix.join('out', 'packs', manifest.name));
   // Scratch directories live outside the pack folder, on the same disk (out/) so results link or rename.
@@ -65,8 +75,7 @@ const main = async () => {
     const existing = new Set<string>();
     for (const entry of plan) if (await exists(fromRoot(entry.output))) existing.add(entry.output);
     console.log(`Pack: ${manifest.name} (profile ${manifest.profile ?? 'master'})`);
-    console.log(dryRunText(plan, existing));
-    console.log(estimateText(plan, existing));
+    console.log(dryRunReport({plan, existing, ...(seed === undefined ? {} : {seed})}));
     // A dry run changes nothing: it only says what the real run will clean up.
     const leftovers = (await Promise.all(scratchRoots.map(findScratchDirectories))).flat();
     if (leftovers.length > 0) console.log(scratchText(leftovers.length, 'will-be-removed'));
@@ -93,6 +102,7 @@ const main = async () => {
     await runPack({
       manifest, plan, fullPlan, overwrite: values.overwrite, deps: realPackDeps, target: positionals[0]!,
       ...(values['wait-disk'] ? {diskWait} : {}),
+      ...(seed === undefined ? {} : {seed}),
       diskLabel: path.relative(process.cwd(), statTarget()) || '.',
       effects: {
         exists: (relative) => exists(fromRoot(relative)),
@@ -124,6 +134,7 @@ const main = async () => {
           await rename(temporary, target);
         },
         sweepScratch: () => removeScratchDirectories(scratchRoots),
+        ...(seed === undefined ? {} : {seedFile: (file, entry) => seed.copy(entry, fromRoot(file.output))}),
         log: (message) => console.log(message),
       },
     });

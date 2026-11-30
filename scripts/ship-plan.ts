@@ -3,6 +3,9 @@
 // size, the request of the public link, and the local cleanup only when asked. Every step is idempotent,
 // so a stopped run resumes.
 // The manifest's version names the zip (<pack>-overlay-pack-v<N>.zip) and says when a pack ships again.
+import {createHash} from 'node:crypto';
+import {createReadStream} from 'node:fs';
+import {copyFile, mkdir, rename, rm, stat, statfs} from 'node:fs/promises';
 import path from 'node:path';
 import {zipFileName} from './pack-contents';
 import {PACK_COUNTER_PATTERN} from './pack-plan';
@@ -20,8 +23,16 @@ export type RemoteFile = {name: string; size: number};
 export type ShippedPack = {version?: number; sha256: string; key: string; url: string; bytes: number; shippedAt: string};
 export type ShipState = Record<string, ShippedPack>;
 
-/** A pack to ship: its name and the version its manifest asks for. */
-export type PackToShip = {name: string; version: number};
+/** A pack to ship: its name, the version its manifest asks for and its product folder on the archive drive. */
+export type PackToShip = {name: string; version: number; archiveFolder?: string};
+
+/**
+ * Where --delete-local keeps each shipped version before deleting it: the product folders the vault's arquivar.py
+ * uses. PACK_ARCHIVE_ROOT overrides it (tests use a temporary folder).
+ */
+export const DEFAULT_ARCHIVE_ROOT = '/Volumes/Sandisk/Projects/Cacare.co';
+/** Free space an archive copy leaves on the drive, above the file itself. */
+export const ARCHIVE_MARGIN_BYTES = 1024 ** 3;
 
 export type ShipEffects = {
   /** Runs `npm run -s <script> -- <args>`, its output in the named log; resolves with the exit code. */
@@ -39,6 +50,14 @@ export type ShipEffects = {
   /** HEAD of the public link, following redirects: what a buyer reaches, which the R2 read-back cannot see. */
   publicHead: (url: string) => Promise<LinkAnswer>;
   removeLocal: (relative: string) => Promise<void>;
+  /** Whether the archive root exists as a folder; it is never created (a missing drive would become a local folder). */
+  archiveRootReady: (root: string) => Promise<boolean>;
+  /** Size and sha256 of a file already in the archive, null when there is none. */
+  archivedFile: (absolute: string) => Promise<{bytes: number; sha256: string} | null>;
+  /** Free bytes on the archive root's volume. */
+  archiveFreeBytes: (root: string) => Promise<number>;
+  /** Copies a local file into the archive through a temporary name, checks size and sha256 of the copy, then renames it. */
+  copyToArchive: (relative: string, absolute: string, expected: {bytes: number; sha256: string}, root: string) => Promise<void>;
   readState: () => Promise<ShipState>;
   writeState: (state: ShipState) => Promise<void>;
   now: () => Date;
@@ -47,9 +66,12 @@ export type ShipEffects = {
   rendering: (pack: string) => Promise<void>;
 };
 
-export type ShipOptions = {remote: string; deleteLocal: boolean};
+export type ShipOptions = {remote: string; deleteLocal: boolean; archiveRoot?: string};
 
 export class ShipError extends Error {}
+
+/** An archive failure that a re-run with --delete-local cannot get past: its message already names the way out. */
+class ArchiveBlockedError extends ShipError {}
 
 export const zipPathOf = ({name, version}: PackToShip) => path.posix.join('out', 'deliveries', zipFileName(name, version));
 export const packFolderOf = (pack: string) => path.posix.join('out', 'packs', pack);
@@ -227,6 +249,65 @@ export const linkProblem = (url: string, answer: LinkAnswer, bytes: number): str
   return `${url} does not serve the zip: ${linkChain(answer)}; final status ${status ?? 'none'}, content-length ${length ?? 'none'}, expected 200 with ${bytes} B; state.json was not updated and the local files were kept.`;
 };
 
+/** The archive folder of a pack and its two files: the delivery zip and the pack folder's manifest.json beside it. */
+export const archiveTargetOf = (pack: PackToShip, root: string) => {
+  const directory = path.join(root, pack.archiveFolder ?? '', 'delivery');
+  const zip = zipFileName(pack.name, pack.version);
+  return {directory, zip: path.join(directory, zip), manifest: path.join(directory, zip.replace(/\.zip$/, '.manifest.json'))};
+};
+
+export const ARCHIVE_WAY_OUT = 'or run without --delete-local';
+
+/**
+ * Why --delete-local cannot archive these packs, or null. Checked for the whole run before any wait, render or
+ * upload, and by --dry-run.
+ */
+export const archiveRefusal = async (packs: readonly PackToShip[], root: string, effects: Pick<ShipEffects, 'archiveRootReady'>): Promise<string | null> => {
+  const missing = packs.filter((pack) => pack.archiveFolder === undefined).map((pack) => pack.name);
+  if (missing.length > 0) {
+    return `--delete-local archives each zip and its manifest before deleting them, and ${missing.map((name) => `packs/${name}.json`).join(', ')} ${missing.length > 1 ? 'have' : 'has'} no "archiveFolder": add "archiveFolder": "<product>" naming the vault product note (the folder under ${root}/), ${ARCHIVE_WAY_OUT}.`;
+  }
+  if (!await effects.archiveRootReady(root)) {
+    return `--delete-local archives each zip and its manifest under ${root}, which is not there (the drive is not mounted?); it is never created. Mount the drive, set PACK_ARCHIVE_ROOT to an existing folder, ${ARCHIVE_WAY_OUT}.`;
+  }
+  return null;
+};
+
+/**
+ * Copies the shipped zip and its manifest.json into the archive. A file already there with the same bytes counts as
+ * archived; other content there is never overwritten. Throws ShipError, and the caller keeps every local file.
+ */
+const archivePack = async (pack: PackToShip, root: string, effects: ShipEffects, zip: {relative: string; bytes: number; sha256: string}) => {
+  const refusal = await archiveRefusal([pack], root, effects);
+  if (refusal !== null) throw new ShipError(refusal);
+  const target = archiveTargetOf(pack, root);
+  const manifest = path.posix.join(packFolderOf(pack.name), 'manifest.json');
+  const manifestBytes = await effects.localSize(manifest);
+  if (manifestBytes === null) throw new ArchiveBlockedError(`archive failed: ${manifest} is missing, so the shipped version cannot be archived with its props hashes, and --delete-local stops here on every run. The upload is recorded and the local zip and pack folder were kept: run ship:pack without --delete-local, which keeps them.`);
+  const files = [
+    {relative: zip.relative, absolute: target.zip, bytes: zip.bytes, sha256: zip.sha256},
+    {relative: manifest, absolute: target.manifest, bytes: manifestBytes, sha256: await effects.sha256(manifest)},
+  ];
+  for (const file of files) {
+    const there = await effects.archivedFile(file.absolute);
+    if (there !== null && there.bytes === file.bytes && there.sha256 === file.sha256) continue;
+    if (there !== null) {
+      throw new ShipError(`${file.absolute} already holds other content (${there.bytes} B, sha256 ${there.sha256.slice(0, 8)}) than ${file.relative} (${file.bytes} B, sha256 ${file.sha256.slice(0, 8)}); it is never overwritten. Look at it, move it away, then run ship:pack again.`);
+    }
+    const free = await effects.archiveFreeBytes(root);
+    if (free < file.bytes + ARCHIVE_MARGIN_BYTES) {
+      throw new ShipError(`${root} has ${gibibytesOf(free)} free, and archiving ${file.relative} (${gibibytesOf(file.bytes)}) needs ${gibibytesOf(file.bytes + ARCHIVE_MARGIN_BYTES)} (1 GiB to spare). Free space on the drive, then run ship:pack again.`);
+    }
+    await effects.copyToArchive(file.relative, file.absolute, {bytes: file.bytes, sha256: file.sha256}, root);
+  }
+  effects.log(`${pack.name}: archived ${target.zip} and ${target.manifest}`);
+};
+
+const gibibytesOf = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GiB`;
+
+/** What an archive failure adds: the upload is recorded, so a re-run resumes from the R2 check. */
+const ARCHIVE_RESUME = 'the upload is recorded and the local zip and pack folder were kept: run ship:pack again with --delete-local to check R2, archive and delete.';
+
 /** One pack, every step. Throws ShipError at the first failure, before any local file is removed. */
 export const shipPack = async (pack: PackToShip, options: ShipOptions, effects: ShipEffects) => {
   const zip = zipPathOf(pack);
@@ -268,6 +349,12 @@ export const shipPack = async (pack: PackToShip, options: ShipOptions, effects: 
   await effects.writeState({...await effects.readState(), [pack.name]: record});
   effects.log(`${pack.name}: shipped ${record.url}`);
   if (options.deleteLocal) {
+    try {
+      await archivePack(pack, options.archiveRoot ?? DEFAULT_ARCHIVE_ROOT, effects, {relative: zip, bytes, sha256});
+    } catch (error) {
+      if (error instanceof ArchiveBlockedError) throw error;
+      throw new ShipError(`archive failed: ${error instanceof Error ? error.message : String(error)} ${ARCHIVE_RESUME}`);
+    }
     await effects.removeLocal(zip);
     await effects.removeLocal(folder);
     effects.log(`${pack.name}: deleted ${zip} and ${folder}`);
@@ -278,6 +365,12 @@ export const shipPack = async (pack: PackToShip, options: ShipOptions, effects: 
 /** Every pack in order; the first failure stops the chain, and later packs are not started. */
 export const shipPacks = async (packs: readonly PackToShip[], options: ShipOptions, effects: ShipEffects): Promise<{code: 0 | 1; shipped: ShippedPack[]}> => {
   const shipped: ShippedPack[] = [];
+  // Up front: a pack that could not be archived would otherwise fail only after its render and upload.
+  const refusal = options.deleteLocal ? await archiveRefusal(packs, options.archiveRoot ?? DEFAULT_ARCHIVE_ROOT, effects) : null;
+  if (refusal !== null) {
+    effects.log(`FAILED before any step: ${refusal}`);
+    return {code: 1, shipped};
+  }
   for (const [index, pack] of packs.entries()) {
     try {
       shipped.push(await shipPack(pack, options, effects));
@@ -291,6 +384,59 @@ export const shipPacks = async (packs: readonly PackToShip[], options: ShipOptio
   }
   effects.log(`done: ${shipped.map((record) => record.url).join(' ')}`);
   return {code: 0, shipped};
+};
+
+// The real archive effects, apart from ship-pack.ts so a test runs them on a temporary folder.
+
+const sha256OfFile = (file: string) => new Promise<string>((resolve, reject) => {
+  const hash = createHash('sha256');
+  createReadStream(file).on('data', (chunk) => hash.update(chunk)).on('error', reject).on('end', () => resolve(hash.digest('hex')));
+});
+
+export const archiveRootReadyOn = async (root: string) => {
+  try {
+    return (await stat(root)).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+export const archivedFileOn = async (absolute: string) => {
+  try {
+    const info = await stat(absolute);
+    return {bytes: info.size, sha256: await sha256OfFile(absolute)};
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+};
+
+export const archiveFreeBytesOn = async (root: string) => {
+  const info = await statfs(root);
+  return Number(info.bavail) * Number(info.bsize);
+};
+
+/**
+ * Copies `source` to `<destination>.archive-partial` beside its final name, checks the copy's size and sha256
+ * against `expected`, then renames it into place; a failed check removes the copy. Only the folders under an
+ * existing `root` are created, never the root: with the drive unmounted, /Volumes/<drive> would become a folder
+ * on the internal disk.
+ */
+export const copyToArchiveOn = async (source: string, destination: string, expected: {bytes: number; sha256: string}, root: string) => {
+  if (!await archiveRootReadyOn(root)) throw new Error(`${root} is not there; it is never created.`);
+  await mkdir(path.dirname(destination), {recursive: true});
+  const temporary = `${destination}.archive-partial`;
+  try {
+    await copyFile(source, temporary);
+    const copied = await archivedFileOn(temporary);
+    if (copied === null || copied.bytes !== expected.bytes || copied.sha256 !== expected.sha256) {
+      throw new Error(`the copy at ${temporary} does not match ${source} (${copied?.bytes ?? 0} B, expected ${expected.bytes} B with sha256 ${expected.sha256.slice(0, 8)}); it was removed.`);
+    }
+    await rename(temporary, destination);
+  } catch (error) {
+    await rm(temporary, {force: true});
+    throw error;
+  }
 };
 
 // An outside signal (BGC-29: a SIGTERM ended a run with exit 143 and left no trace of who sent it).

@@ -32,7 +32,16 @@ export const FRAME_TIMEOUT_MS = 180_000;
 /** Prefix of the per-export scratch directory; cleanup only ever removes a directory with it. */
 export const SCRATCH_PREFIX = '.asset-render-';
 
-/** Every scratch directory under `root`, at any depth: an interrupted export's partial files, never valid output. */
+/**
+ * Suffix of a file render:pack --seed is still copying (scripts/pack-seed.ts): one left behind is a run that died
+ * mid-copy, never valid output, and goes with the scratch directories.
+ */
+export const SEED_PARTIAL_SUFFIX = '.seed-partial';
+
+/**
+ * Every scratch directory under `root`, at any depth, and every `*.seed-partial` file: an interrupted export's or
+ * seed copy's partial files, never valid output.
+ */
 export const findScratchDirectories = async (root: string): Promise<string[]> => {
   let entries;
   try {
@@ -43,8 +52,11 @@ export const findScratchDirectories = async (root: string): Promise<string[]> =>
   }
   const found: string[] = [];
   for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
     const full = path.join(root, entry.name);
+    if (!entry.isDirectory()) {
+      if (entry.name.endsWith(SEED_PARTIAL_SUFFIX)) found.push(full);
+      continue;
+    }
     if (entry.name.startsWith(SCRATCH_PREFIX)) found.push(full);
     else found.push(...await findScratchDirectories(full));
   }

@@ -1,6 +1,7 @@
 {
   "name": "halloween-haunted-interior",
   "version": 1,
+  "archiveFolder": "Halloween Haunted Interior",
   "items": [
     {
       "composition": "HauntedInteriorLoop",

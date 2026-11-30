@@ -11,8 +11,11 @@ import {DISCARDED_LAYOUT_IDS, VERTICAL_LAYOUT_IDS, isDiscardedLayout} from '../s
 import {exportProfileSchema, getCompositionMetadata, hasAlpha, outputFormatSchema, type ExportProfile, type OutputFormat} from '../src/settings';
 import {NAMED_SIZES, getSize, sizeTag, sizesForKind} from '../src/sizes';
 import {RUN_MIN_FREE_BYTES, assertCanGoOn, assertCanStart, gibibytes, startWaitingLine, waitForFloor, type DiskWait} from './disk';
-import {diskNeed} from './pack-estimate';
+import {diskNeed, estimateText} from './pack-estimate';
 import {expandSize} from './render-args';
+
+/** --seed copies only missing files; --overwrite renders every file again: the run takes one of them. */
+export const SEED_WITH_OVERWRITE = '--seed copies the files that are missing from an earlier build; --overwrite renders every file again. Drop one of them: --seed to reuse the earlier files, --overwrite to render everything.';
 
 /** How to get out of a pack refused for disk: the build resumes where it stopped. */
 const PACK_RESUME = 'Free space (npm run clean -- --apply) and run the same command again; finished files will be skipped.';
@@ -50,6 +53,9 @@ export const packManifestSchema = z.object({
   name: z.string().regex(slug, 'The pack name becomes a folder and starts every file name: use lowercase letters, digits and single hyphens.'),
   version: z.number().int().min(1).optional()
     .describe('Version of the delivery, in the zip name (<pack>-overlay-pack-v<N>.zip); raise it whenever the zip content changes'),
+  // Read only by ship:pack: not part of the plan, the props hash, the zip or the validation.
+  archiveFolder: z.string().regex(/^(?!\.{1,2}$)[^/\\]+$/, 'archiveFolder is one folder name (the vault product note\'s name), without "/".').optional()
+    .describe('Product folder on the archive drive (<root>/<archiveFolder>/delivery/) where ship:pack --delete-local keeps the zip and its manifest'),
   profile: exportProfileSchema.optional()
     .describe('How hard WebM and MP4 are compressed: master (default, near lossless) or delivery (smaller files)'),
   discardedLayouts: z.array(z.enum(DISCARDED_LAYOUT_IDS, {
@@ -438,12 +444,12 @@ export const filterPlan = (plan: readonly PlannedFile[], only: string | undefine
  * One line per file for --dry-run: path, file (canvas) dimensions, timing and, for sized kinds,
  * the speeds the file actually shows (rounded to whole periods per cycle, so they vary by size).
  */
-export const dryRunText = (plan: readonly PlannedFile[], existing: ReadonlySet<string> = new Set()) => [
+export const dryRunText = (plan: readonly PlannedFile[], existing: ReadonlySet<string> = new Set(), seeded: ReadonlySet<string> = new Set()) => [
   ...plan.map((file) => {
     const still = file.frame === undefined ? `${file.fps} fps, ${file.frames} frames` : `frame ${file.frame}`;
     // A still does not move: its speeds would only be noise there.
     const speeds = file.motion && file.frame === undefined ? `, stroke ${file.motion.strokeSpeed} px/s, fill ${file.motion.fillSpeed} px/s` : '';
-    const note = existing.has(file.output) ? ' (already exists)' : '';
+    const note = existing.has(file.output) ? ' (already exists)' : seeded.has(file.output) ? ' (from seed)' : '';
     return `${file.output}  ${file.canvas.width}×${file.canvas.height}, ${still}${speeds}${note}`;
   }),
   `Total: ${plan.length} ${plan.length === 1 ? 'file' : 'files'}.`,
@@ -557,6 +563,62 @@ export const packFileEntry = (
   };
 };
 
+/**
+ * A pack's earlier build to copy unchanged files from (render:pack --seed): its manifest entries,
+ * keyed by the planned output path (out/packs/<name>/<file>). `label` names it in the log.
+ */
+export type PackSeed = {label: string; entries: ReadonlyMap<string, PackFileEntry>};
+
+/**
+ * The seed's entry for a planned file, when the seed holds that path rendered from the plan's
+ * props; undefined otherwise. An entry without a recorded hash cannot say what it came from.
+ */
+export const seedEntryFor = (file: PlannedFile, seed: PackSeed | undefined): PackFileEntry | undefined => {
+  const found = seed?.entries.get(file.output);
+  if (found === undefined) return undefined;
+  if (found.propsHash === undefined) return undefined;
+  return found.propsHash === packPropsHash(file) ? found : undefined;
+};
+
+export type FileSource = {source: 'on-disk'} | {source: 'seed'; entry: PackFileEntry} | {source: 'render'};
+
+/**
+ * Where a planned file comes from, the one rule the dry run and the run share: a file on disk keeps
+ * its own logic; a missing one is copied from the seed when the seed's entry matches, else rendered.
+ */
+export const fileSource = (file: PlannedFile, onDisk: boolean, seed: PackSeed | undefined): FileSource => {
+  if (onDisk) return {source: 'on-disk'};
+  const entry = seedEntryFor(file, seed);
+  return entry === undefined ? {source: 'render'} : {source: 'seed', entry};
+};
+
+/** The dry run's split of a plan with a seed: the outputs copied from it, and how many render. */
+export const classifyPlan = (plan: readonly PlannedFile[], existing: ReadonlySet<string>, seed: PackSeed | undefined) => {
+  const seeded = new Set<string>();
+  let toRender = 0;
+  for (const file of plan) {
+    const {source} = fileSource(file, existing.has(file.output), seed);
+    if (source === 'seed') seeded.add(file.output);
+    if (source === 'render') toRender += 1;
+  }
+  return {seeded, toRender};
+};
+
+/** The dry run's seed line: `seed <path>: 2 files reused, 1 to render` (and the files already on disk, when any). */
+export const seedSummaryText = (label: string, reused: number, toRender: number, onDisk: number) =>
+  `seed ${label}: ${reused} ${reused === 1 ? 'file' : 'files'} reused, ${toRender} to render${onDisk > 0 ? `, ${onDisk} already on disk` : ''}`;
+
+/** Everything --dry-run prints about the files: one line each, the seed's split when there is one, the estimate. */
+export const dryRunReport = ({plan, existing, seed}: {plan: readonly PlannedFile[]; existing: ReadonlySet<string>; seed?: PackSeed}) => {
+  const {seeded, toRender} = classifyPlan(plan, existing, seed);
+  const onDisk = plan.filter((file) => existing.has(file.output)).length;
+  return [
+    dryRunText(plan, existing, seeded),
+    ...(seed === undefined ? [] : [seedSummaryText(seed.label, seeded.size, toRender, onDisk)]),
+    estimateText(plan, existing, seeded),
+  ].join('\n');
+};
+
 /** How many scratch directories of interrupted exports were (or will be) removed. */
 export const scratchText = (count: number, done: 'removed' | 'will-be-removed') => {
   const noun = count === 1 ? 'scratch folder' : 'scratch folders';
@@ -577,6 +639,11 @@ export type PackRunEffects = {
   writeManifest: (file: string, data: unknown) => Promise<void>;
   /** Removes the scratch directories interrupted exports left behind; returns what it removed. */
   sweepScratch: () => Promise<string[]>;
+  /**
+   * --seed: copies the seed's file for `entry` to `file.output` through a temporary name beside it,
+   * checks it (size; CRC-32 from a zip) and renames it into place; throws when the copy or the check fails.
+   */
+  seedFile?: (file: PlannedFile, entry: PackFileEntry) => Promise<void>;
   log: (message: string) => void;
 };
 
@@ -592,14 +659,18 @@ export type PackRunEffects = {
 export const packCounter = (index: number, total: number) => `[${index + 1}/${total}]`;
 export const PACK_COUNTER_PATTERN = '\\[(\\d+)/(\\d+)\\]';
 
-export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effects, diskLabel, target = manifest.name, diskWait}: {
+export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effects, diskLabel, target = manifest.name, diskWait, seed}: {
   manifest: PackManifest; plan: readonly PlannedFile[]; fullPlan: readonly PlannedFile[]; overwrite: boolean;
   deps: PackDeps; effects: PackRunEffects; diskLabel: string;
   /** How the CLI named the pack (a name or a .json path), repeated in the next step it points to. */
   target?: string;
   /** `--wait-disk`: below a disk floor the run waits for space (waitForFloor) instead of failing at once. */
   diskWait?: DiskWait;
+  /** `--seed`: a missing file whose seed entry matches the plan is copied (effects.seedFile) instead of rendered. */
+  seed?: PackSeed;
 }) => {
+  if (seed !== undefined && overwrite) throw new Error(SEED_WITH_OVERWRITE);
+  if (seed !== undefined && effects.seedFile === undefined) throw new Error('A seeded run needs the seedFile effect.');
   const keepFloor = async (assertFloor: (free: number) => void, waitingLine: (free: number) => string) => {
     if (diskWait === undefined) assertFloor(await effects.freeBytes());
     else await waitForFloor({assertFloor, waitingLine, freeBytes: effects.freeBytes, log: effects.log, diskWait});
@@ -628,6 +699,7 @@ export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effect
   );
   let rendered = 0;
   let skipped = 0;
+  let copied = 0;
   for (const [index, file] of plan.entries()) {
     const counter = packCounter(index, plan.length);
     const relative = path.posix.relative(packRoot, file.output);
@@ -638,8 +710,28 @@ export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effect
     const onDisk = !overwrite && await effects.exists(file.output);
     // The name alone does not say the file matches the plan: a recorded hash that differs renders it again.
     const changed = onDisk && known?.propsHash !== undefined && known.propsHash !== expected;
-    const renderNow = !onDisk || changed;
-    if (!renderNow) {
+    const source = fileSource(file, onDisk, seed);
+    let fromSeed: PackFileEntry | undefined;
+    if (source.source === 'seed') {
+      // The copy lands on this disk like a render: the same floor, against the seed's own size.
+      const need = source.entry.bytes ?? diskNeed(file);
+      await keepFloor(
+        (free) => assertCanGoOn({free, estimate: need, where: diskLabel, then: PACK_RESUME}),
+        (free) => `waiting for disk: ${gibibytes(free)} free, next file needs ${gibibytes(need)} and ${gibibytes(RUN_MIN_FREE_BYTES)} must stay free`,
+      );
+      try {
+        await effects.seedFile!(file, source.entry);
+        fromSeed = source.entry;
+        effects.log(`${counter} ${file.output}: copied from the seed.`);
+        copied += 1;
+      } catch (error) {
+        effects.log(`${counter} ${file.output}: Warning: the seed's copy failed (${error instanceof Error ? error.message : String(error)}); rendering it instead.`);
+      }
+    }
+    const renderNow = (!onDisk || changed) && fromSeed === undefined;
+    if (fromSeed !== undefined) {
+      // Counted as copied above.
+    } else if (!renderNow) {
       effects.log(known?.propsHash === undefined
         ? `${counter} ${file.output}: already exists, skipping. Warning: no props hash is recorded for it, so it may not match the plan; run with --overwrite to render it again.`
         : `${counter} ${file.output}: already exists, skipping.`);
@@ -660,8 +752,9 @@ export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effect
     // What the file on disk now comes from: the plan when it was just rendered, the old entry otherwise.
     const propsHash = renderNow ? expected : known?.propsHash;
     // A leftover sidecar (fresh render or an interrupted run) wins over older data, then leaves the pack folder.
-    const data = await effects.readJson(sidecar);
-    const entry = data !== null
+    // A seeded file has none: the seed's entry is its record.
+    const data = fromSeed === undefined ? await effects.readJson(sidecar) : null;
+    const entry = fromSeed !== undefined ? {...fromSeed, file: relative} : data !== null
       ? packFileEntry(file, packRoot, asset, data as Sidecar, propsHash)
       : (renderNow ? null : known) ?? packFileEntry(file, packRoot, asset, null, propsHash);
     // Read from the disk every time: an entry from an older run may predate the field or the file.
@@ -670,10 +763,11 @@ export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effect
     if (data !== null) await effects.remove(sidecar);
   }
   await save();
-  effects.log(`Pack ${manifest.name}: ${rendered} exported, ${skipped} skipped. Manifest: ${manifestPath}`);
+  const seedPart = seed === undefined ? '' : `, ${copied} copied from the seed ${seed.label}`;
+  effects.log(`Pack ${manifest.name}: ${rendered} exported, ${skipped} skipped${seedPart}. Manifest: ${manifestPath}`);
   // The pack folder is a working folder: the buyer gets the zip.
   effects.log(`Next: npm run zip:pack -- ${target}`);
-  return {rendered, skipped, manifestPath};
+  return {rendered, skipped, copied, manifestPath};
 };
 
 /** Same root as scripts/export.ts, without importing the renderer into the planner. */
