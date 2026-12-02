@@ -1,0 +1,35 @@
+{
+  "name": "background-tokyo-after-rain",
+  "version": 1,
+  "archiveFolder": "Tokyo After Rain",
+  "profile": "delivery",
+  "items": [
+    {
+      "composition": "TokyoFutureLoop",
+      "preset": "tokyo-after-rain",
+      "formats": ["mp4", "webm", "png"],
+      "variant": "original"
+    },
+    {
+      "composition": "TokyoFutureLoop",
+      "preset": "tokyo-after-rain",
+      "formats": ["mp4", "webm", "png"],
+      "variant": "neon-district",
+      "props": {"direction": "district"}
+    },
+    {
+      "composition": "TokyoFutureLoop",
+      "preset": "tokyo-after-rain",
+      "formats": ["mp4", "webm", "png"],
+      "variant": "megacity",
+      "props": {"direction": "megacity"}
+    },
+    {
+      "composition": "TokyoFutureLoop",
+      "preset": "tokyo-after-rain",
+      "formats": ["mp4", "webm", "png"],
+      "variant": "hologram",
+      "props": {"direction": "hologram"}
+    }
+  ]
+}
