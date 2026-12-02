@@ -8,28 +8,44 @@
       "composition": "TokyoFutureLoop",
       "preset": "tokyo-after-rain",
       "formats": ["mp4", "webm", "png"],
-      "variant": "original"
+      "variant": "original",
+      "master": {
+        "file": "/Volumes/Sandisk/Harness/repo-cache/background-creator/out/review/2026-11-29-tokyo-mp4/tokyo-after-rain.mp4",
+        "sha256": "fa9a4402c9fb5daefe9be89d4329a8ef2c3c8098f7f17fdde56488cd763ecdf1"
+      }
     },
     {
       "composition": "TokyoFutureLoop",
       "preset": "tokyo-after-rain",
       "formats": ["mp4", "webm", "png"],
       "variant": "neon-district",
-      "props": {"direction": "district"}
+      "props": {"direction": "district"},
+      "master": {
+        "file": "/Volumes/Sandisk/Harness/repo-cache/background-creator/out/review/2026-11-29-tokyo-mp4/tokyo-after-rain-neon-district.mp4",
+        "sha256": "46a195e04808bebc28b4ea8a39b7db0b1db0e55b643580546c52d47da67568ac"
+      }
     },
     {
       "composition": "TokyoFutureLoop",
       "preset": "tokyo-after-rain",
       "formats": ["mp4", "webm", "png"],
       "variant": "megacity",
-      "props": {"direction": "megacity"}
+      "props": {"direction": "megacity"},
+      "master": {
+        "file": "/Volumes/Sandisk/Harness/repo-cache/background-creator/out/review/2026-11-29-tokyo-mp4/tokyo-after-rain-megacity.mp4",
+        "sha256": "f8f9a0f69d66abe975b4766deaf4fed6d3ad4bc692af1b3a4bce1190d4834009"
+      }
     },
     {
       "composition": "TokyoFutureLoop",
       "preset": "tokyo-after-rain",
       "formats": ["mp4", "webm", "png"],
       "variant": "hologram",
-      "props": {"direction": "hologram"}
+      "props": {"direction": "hologram"},
+      "master": {
+        "file": "/Volumes/Sandisk/Harness/repo-cache/background-creator/out/review/2026-11-29-tokyo-mp4/tokyo-after-rain-hologram.mp4",
+        "sha256": "d0f4ceda46f53f3989cbb9acaf72a40808f5e3658ce5f36eb7029fd46a373d06"
+      }
     }
   ]
 }

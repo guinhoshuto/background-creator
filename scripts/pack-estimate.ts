@@ -43,9 +43,11 @@ export const estimateFile = (file: Costed): {bytes: number; seconds: number} | n
 
 /**
  * The most one render takes from the disk while it runs: its frames before the encode plus the
- * file it writes (none for a format never measured). The disk floor checks against this.
+ * file it writes (none for a format never measured). The disk floor checks against this. A file
+ * transcoded from a master keeps no frames: FFmpeg streams them from the master to the encoder.
  */
-export const diskNeed = (file: Costed) => frameScratchBytes(file) + (estimateFile(file)?.bytes ?? 0);
+export const diskNeed = (file: Costed & Pick<PlannedFile, 'master'>) =>
+  (file.master === undefined ? frameScratchBytes(file) : 0) + (estimateFile(file)?.bytes ?? 0);
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
