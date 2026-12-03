@@ -1,7 +1,7 @@
 ---
 pack: background-tokyo-after-rain
 price: US$ 5.00
-caption: TR
+caption: A rainy Tokyo street at night, looping: wet asphalt, neon signs and falling rain.
 ---
 
 ## Title
@@ -24,8 +24,8 @@ Tokyo After Rain is a narrow Tokyo street at night, right after the rain. The as
   - Hologram: floating rings of scrolling text and tall holographic banners
 - One color scheme across all four: cyan, coral and amber neon on a deep night blue
 - Each version as .mp4 and .webm (animated, 12 s seamless loop) and .png (still)
-- 12 files, 1920×1080, 60 fps
-- PDF guide with your download link (zip, about {{ZIP_SIZE}})
+- 12 files at 1920×1080; animated files at 60 fps
+- PDF guide with your download link (zip, about 162 MB)
 
 ✦ HOW TO USE
 - Download the PDF and open the link to get the zip
