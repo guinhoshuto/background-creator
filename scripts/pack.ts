@@ -5,7 +5,7 @@ import {freeBytes as diskFreeBytes, existingAncestor, realWaitClock, type DiskWa
 import {createBundle, exportAsset, findScratchDirectories, projectRoot, removeScratchDirectories} from './export';
 import {dryRunReport, existingManifestFile, filterPlan, parsePackManifest, planPack, realPackDeps, runPack, scratchText} from './pack-plan';
 import {checkSeedOptions, openSeed} from './pack-seed';
-import {acquireRenderSlot, currentCommand} from './render-slot';
+import {takePackSlot} from './pack-slot';
 import {watchSignalLine} from './signal-line';
 
 const PACK_HELP_TEXT = `usage: npm run render:pack -- <name|file.json> [options]
@@ -27,7 +27,10 @@ Options:
                    Not with --overwrite
   --wait-disk      below the disk floor, gives the render slot back and waits for space (a check every
                    5 min, each wait up to 6 h) instead of exiting; one line in the log per wait
-  -h, --help       shows this help`;
+  -h, --help       shows this help
+
+Between two files, a product job waiting for the render slot goes first, and the pack takes the slot
+again in its first place; under render-slot run the slot stays the parent's.`;
 
 const fromRoot = (relative: string) => path.join(projectRoot, relative);
 
@@ -85,17 +88,16 @@ const main = async () => {
   const statTarget = () => existingAncestor(packDirectory);
   // One bundle for the whole pack; exportAsset reuses its serveUrl for every file.
   let serveUrl: string | undefined;
-  const takeSlot = () => acquireRenderSlot({command: currentCommand()});
-  // One slot for the whole pack, taken after --dry-run and --help have returned; --wait-disk lends it out while it waits.
-  let slot = await takeSlot();
+  // Taken after --dry-run and --help have returned, as a waiter that cedes (scripts/pack-slot.ts): between files it
+  // goes to a product job waiting for it, and --wait-disk lends it out while it waits. Each time it comes back, the
+  // bundle is made again: meanwhile `npm run clean -- --apply` may have deleted .cache/bundle, or another render
+  // rewritten it.
+  const slot = await takePackSlot();
   const diskWait: DiskWait = {
     ...realWaitClock,
     withoutSlot: async (wait) => {
-      slot.release();
-      await wait();
-      // Meanwhile `npm run clean -- --apply` may have deleted .cache/bundle, or another render rewritten it.
+      await slot.withoutSlot(wait);
       serveUrl = undefined;
-      slot = await takeSlot();
     },
   };
   try {
@@ -135,6 +137,7 @@ const main = async () => {
         },
         sweepScratch: () => removeScratchDirectories(scratchRoots),
         ...(seed === undefined ? {} : {seedFile: (file, entry) => seed.copy(entry, fromRoot(file.output))}),
+        betweenFiles: async () => { if (await slot.giveWay()) serveUrl = undefined; },
         log: (message) => console.log(message),
       },
     });
