@@ -675,6 +675,11 @@ export type PackRunEffects = {
    * checks it (size; CRC-32 from a zip) and renames it into place; throws when the copy or the check fails.
    */
   seedFile?: (file: PlannedFile, entry: PackFileEntry) => Promise<void>;
+  /**
+   * Called between two files of the plan, before the next file's disk check: where render:pack gives the render slot
+   * back to a product job waiting for it (scripts/pack-slot.ts). Never during a file.
+   */
+  betweenFiles?: () => Promise<void>;
   log: (message: string) => void;
 };
 
@@ -732,6 +737,7 @@ export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effect
   let skipped = 0;
   let copied = 0;
   for (const [index, file] of plan.entries()) {
+    if (index > 0) await effects.betweenFiles?.();
     const counter = packCounter(index, plan.length);
     const relative = path.posix.relative(packRoot, file.output);
     const sidecar = `${file.output}.json`;
