@@ -4,6 +4,7 @@ import {parseArgs} from 'node:util';
 import {freeBytes as diskFreeBytes, existingAncestor, realWaitClock, type DiskWait} from './disk';
 import {createBundle, exportAsset, findScratchDirectories, projectRoot, removeScratchDirectories} from './export';
 import {dryRunReport, existingManifestFile, filterPlan, parsePackManifest, planPack, realPackDeps, runPack, scratchText} from './pack-plan';
+import {transcodeFromMaster} from './pack-master';
 import {checkSeedOptions, openSeed} from './pack-seed';
 import {takePackSlot} from './pack-slot';
 import {watchSignalLine} from './signal-line';
@@ -110,6 +111,14 @@ const main = async () => {
         exists: (relative) => exists(fromRoot(relative)),
         freeBytes: async () => diskFreeBytes(statTarget()),
         exportFile: async (entry, overwrite) => {
+          if (entry.master !== undefined) {
+            // An approved master: FFmpeg with the profile's settings, no bundle and no browser.
+            await transcodeFromMaster({
+              file: entry, masterPath: path.resolve(projectRoot, entry.master.file), output: fromRoot(entry.output),
+              overwrite, scratchDirectory, log: (message) => console.log(`  ${message}`),
+            });
+            return;
+          }
           serveUrl ??= await createBundle();
           // The parsed props, every key spelled out: the Studio's saved defaults never leak into a pack.
           await exportAsset({

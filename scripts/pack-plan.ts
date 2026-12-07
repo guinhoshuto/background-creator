@@ -47,7 +47,18 @@ export const packItemSchema = z.object({
   frame: z.number().int().min(0).optional().describe('PNG frame (default 0)'),
   variant: variantSchema.optional()
     .describe('Suffix of this item\'s files, for example plain: <pack>-<size>-<variant>.<ext>'),
+  master: z.object({
+    file: z.string().min(1).describe('Path of the approved master video (absolute, or relative to the project root)'),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/, 'sha256 is the 64 lowercase hex digits `shasum -a 256 <file>` prints.')
+      .describe('sha256 of that file; the transcode refuses a master whose bytes differ'),
+  }).strict().optional()
+    .describe('A background already rendered and approved: its files are transcoded from it with the profile\'s encoder settings instead of rendered again'),
 }).strict();
+
+/** The formats a master video can give: its frames as they are, re-encoded, or one of them as the still. */
+export const MASTER_FORMATS: readonly OutputFormat[] = ['mp4', 'webm', 'png'];
+
+export type PackMaster = {file: string; sha256: string};
 
 export const packManifestSchema = z.object({
   name: z.string().regex(slug, 'The pack name becomes a folder and starts every file name: use lowercase letters, digits and single hyphens.'),
@@ -126,6 +137,8 @@ export type PlannedFile = {
   mask?: string;
   /** Only on a WebM or MP4 of a pack whose profile is not master; absent means master. */
   profile?: Exclude<ExportProfile, 'master'>;
+  /** The approved video this file is transcoded from (scripts/pack-master.ts) instead of rendered. */
+  master?: PackMaster;
 };
 
 /** A radius as a file-name tag: whole pixels as they are, fractions with "p" for the point (12p5). */
@@ -318,6 +331,16 @@ export const planPack = (manifest: PackManifest, deps: PackDeps): PlannedFile[] 
     if (asset.qaOnly) {
       throw new Error(`${where}: ${asset.id} is a QA mock of an app's interface and never ships in a pack; remove this item (to check a frame against it, use a stills job).`);
     }
+    if (item.master !== undefined) {
+      // A master is one full frame of one size: the sized kinds take their layout, bleed and mask from the props.
+      if (asset.kind !== 'background') {
+        throw new Error(`${where}: "master" is for backgrounds only (${asset.id} is a ${asset.kind}); remove "master" to render it.`);
+      }
+      const other = item.formats.filter((format) => !MASTER_FORMATS.includes(format));
+      if (other.length > 0) {
+        throw new Error(`${where}: a master gives only ${MASTER_FORMATS.join(', ')}; move ${other.join(', ')} to an item without "master".`);
+      }
+    }
     const policy = getKindPolicy(asset.kind);
     const presetName = item.preset;
     const preset = presetName === undefined ? {} : withContext(() => deps.readPreset(presetName));
@@ -330,6 +353,9 @@ export const planPack = (manifest: PackManifest, deps: PackDeps): PlannedFile[] 
         const props = {...preset, ...item.props, ...sizePatch, ...bleed, outputFormat: format};
         const parsed = withContext(() => asset.parse(props));
         if (parsed.guides === true) throw new Error(`${where}: turn guides off to export.`);
+        if (item.master !== undefined && hasAlpha(parsed as {transparent: boolean; outputFormat: OutputFormat})) {
+          throw new Error(`${where}: a master video carries no alpha, and this ${format} keeps transparency; set "transparent": false, or remove "master" to render it.`);
+        }
         // The parsed layout, so a preset's counts as much as the item's props.
         if (asset.kind === 'vertical' && typeof parsed.layout === 'string' && isDiscardedLayout(parsed.layout)) {
           if (!optedIn.has(parsed.layout)) throw new Error(`${where}: ${discardedLayoutRefusal(parsed.layout)}`);
@@ -366,6 +392,7 @@ export const planPack = (manifest: PackManifest, deps: PackDeps): PlannedFile[] 
           output, canvas: {...canvas}, fps, frames: durationInFrames,
           ...(frame === undefined ? {} : {frame}),
           ...(manifest.profile === 'delivery' && PROFILED_FORMATS.includes(format) ? {profile: manifest.profile} : {}),
+          ...(item.master === undefined ? {} : {master: {...item.master}}),
         };
         planned.push(entry);
         const maskProps = sizeId === undefined ? null : asset.mask?.(parsed) ?? null;
@@ -450,7 +477,8 @@ export const dryRunText = (plan: readonly PlannedFile[], existing: ReadonlySet<s
     // A still does not move: its speeds would only be noise there.
     const speeds = file.motion && file.frame === undefined ? `, stroke ${file.motion.strokeSpeed} px/s, fill ${file.motion.fillSpeed} px/s` : '';
     const note = existing.has(file.output) ? ' (already exists)' : seeded.has(file.output) ? ' (from seed)' : '';
-    return `${file.output}  ${file.canvas.width}×${file.canvas.height}, ${still}${speeds}${note}`;
+    const master = file.master === undefined ? '' : `, transcoded from ${path.basename(file.master.file)}`;
+    return `${file.output}  ${file.canvas.width}×${file.canvas.height}, ${still}${speeds}${master}${note}`;
   }),
   `Total: ${plan.length} ${plan.length === 1 ? 'file' : 'files'}.`,
 ].join('\n');
@@ -467,11 +495,14 @@ const canonical = (value: unknown): unknown => {
  * format and PNG frame. The manifest records it per file, so a finished file whose item changed
  * afterwards is told apart from one that still matches the plan (the name alone says neither).
  */
-export const packPropsHash = (file: Pick<PlannedFile, 'composition' | 'exportProps' | 'format' | 'frame' | 'profile'>) =>
+export const packPropsHash = (file: Pick<PlannedFile, 'composition' | 'exportProps' | 'format' | 'frame' | 'profile' | 'master'>) =>
   createHash('sha256').update(JSON.stringify(canonical({
     composition: file.composition, exportProps: file.exportProps, format: file.format, frame: file.frame ?? null,
     // Only a profile other than master enters the hash: files rendered before profiles existed keep theirs.
     ...(file.profile === undefined ? {} : {profile: file.profile}),
+    // A transcoded file comes from those bytes, not from a render of the props: never one for the other.
+    // The path stays out, so moving the master to another drive keeps the files.
+    ...(file.master === undefined ? {} : {master: file.master.sha256}),
   }))).digest('hex');
 
 /** Pack manifest entry for one file (keys in English/CSS style, for tools). */
