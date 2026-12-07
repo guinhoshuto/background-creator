@@ -196,6 +196,23 @@ export const listingCopies = (plan: ListingPlan) => [
   ...plan.files.flatMap(({pack, guide, preview}) => [guide, ...(preview ? [preview] : [])].map((file) => ({from: pack, file}))),
 ];
 
+/** The paste-ready text each listing folder gets beside its media. */
+export const LISTING_TEXT = 'listing.txt';
+
+/** A guide or its preview: <pack>-guide-v<N>.pdf or .png, or guide.pdf or .png for a zip shipped before versioning. */
+const GUIDE_FILE = /^(?:[a-z0-9-]+-)?guide(?:-v\d+)?\.(?:pdf|png)$/;
+
+/**
+ * What a listing folder holds that this run does not write: a previous run's files, like the v1 guide a v2 page
+ * kept beside its own (BGC-48). A run removes them; guides are those of them that are a guide or its preview,
+ * which --check refuses. Hidden files (Finder's .DS_Store) stay: no run wrote them and Etsy never sees them.
+ */
+export const leftoverFiles = (plan: ListingPlan, present: string[]) => {
+  const written = new Set([...listingCopies(plan).map(({file}) => file), LISTING_TEXT]);
+  const files = present.filter((name) => !name.startsWith('.') && !written.has(name)).sort();
+  return {files, guides: files.filter((name) => GUIDE_FILE.test(name))};
+};
+
 /**
  * What the vault needs from a written page: the `listing_files` line for the product note of each listing on it
  * (THB-22: the note keeps the absolute folder of the ready listing, and /abrir opens it by the note's name). A
@@ -204,7 +221,7 @@ export const listingCopies = (plan: ListingPlan) => [
 export const listingFilesLines = (folder: string, packs: string[], inWorktree: boolean) => [
   `listing_files: ${folder}`,
   `  goes in the product note of ${packs.join(', ')} (the agent writes it there with the owner's yes)`,
-  ...(inWorktree ? [`  this checkout is a worktree, and ${folder} goes away with it: run listing:page from the main checkout before writing it`] : []),
+  ...(inWorktree ? [`  this checkout is a worktree, and ${folder} goes away with it: run listing:page from the main checkout, or with --out at its out/listings, before writing it`] : []),
 ];
 
 const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]!);
