@@ -1,9 +1,9 @@
 import {existsSync, statSync} from 'node:fs';
-import {copyFile, mkdir, readFile, readdir, writeFile} from 'node:fs/promises';
+import {copyFile, mkdir, readFile, readdir, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {projectRoot} from './export';
-import {ListingError, listingCopies, listingFilesLines, parseListing, planListing, renderListingPage, type PackInputs, type ShippedZip} from './listing-plan';
+import {LISTING_TEXT, ListingError, leftoverFiles, listingCopies, listingFilesLines, parseListing, planListing, renderListingPage, type ListingPlan, type PackInputs, type ShippedZip} from './listing-plan';
 import {GENERATOR, generatorCheckouts, newestThumbs} from './listing-thumbs';
 import {existingManifestFile, parsePackManifest} from './pack-plan';
 
@@ -13,6 +13,10 @@ Builds out/listings/<folder>/ for filling in Etsy by hand: index.html with, per 
 and video (captions <caption>-NN and <caption>-V), title, price, tags and description with copy buttons,
 and the guide; plus <pack>/listing.txt and the media it names. npm run clean never deletes out/listings.
 It ends with the listing_files line for each pack's product note in the vault.
+
+Each <pack>/ ends with only this run's files: what a previous run left there (an old version's guide or
+photo) is removed and named; hidden files, like Finder's .DS_Store, stay. --check names them and fails
+when one is a guide or its preview, which the folder would otherwise offer for upload.
 
   text     listings/<pack>.md (versioned): front matter pack, price, caption; sections ## Title, ## Tags,
            ## Description ({{ZIP_SIZE}} becomes the zip's size) and an optional ## Before publishing
@@ -27,6 +31,7 @@ Every problem is listed at once and nothing is written.
 
 Options:
   --name <folder>    the folder in out/listings/ (default: the pack, when there is one)
+  --out <dir>        the folder that holds it (default: out/listings; from a worktree, the main checkout's)
   --thumbs <dir>     read every pack from <dir>/<pack>/ instead of the newest render's checkout
   --generator <dir>  the generator whose checkouts are searched (default: ~/dev/firulas/etsy-thumb-generator)
   --state <file>     ship:pack's state (default: .cache/ship-pack/state.json; a worktree points at the main checkout's)
@@ -38,6 +43,7 @@ const main = async () => {
     args: process.argv.slice(2), allowPositionals: true,
     options: {
       name: {type: 'string'},
+      out: {type: 'string', default: path.join(projectRoot, 'out', 'listings')},
       thumbs: {type: 'string'},
       generator: {type: 'string', default: GENERATOR},
       state: {type: 'string', default: path.join(projectRoot, '.cache/ship-pack/state.json')},
@@ -83,25 +89,50 @@ const main = async () => {
   }
   if (problems.length > 0) throw new ListingError(problems.join('\n'));
 
-  const out = path.join(projectRoot, 'out', 'listings', name);
+  const out = path.resolve(values.out, name);
+  const inRepo = (file: string) => !path.relative(projectRoot, file).startsWith('..') && !path.isAbsolute(path.relative(projectRoot, file));
+  const shown = (file: string) => (inRepo(file) ? path.relative(projectRoot, file) : file);
+  // What a previous run left in a pack folder (BGC-48): a run removes it, --check refuses a guide among it.
+  const leftovers = async (plan: ListingPlan) => {
+    const folder = path.join(out, plan.listing.pack);
+    return leftoverFiles(plan, existsSync(folder) ? await readdir(folder) : []);
+  };
   for (const plan of plans) {
     console.log(`${plan.listing.pack}: ${plan.photos.length} photos, video, ${plan.files.map((file) => file.guide).join(', ')}, ${plan.listing.title.length}-character title, ${plan.listing.tags.length} tags`);
   }
   for (const [pack, {folder, others}] of media) {
     console.log(`${pack} media: ${folder}${others.length > 0 ? ` (the newest render; older in ${others.join(', ')})` : ''}`);
   }
-  if (values.check) {console.log(`All checks passed. Would write ${path.relative(projectRoot, out)}/index.html.`); return;}
+  if (values.check) {
+    const stale: string[] = [];
+    for (const plan of plans) {
+      const {files, guides} = await leftovers(plan);
+      const folder = shown(path.join(out, plan.listing.pack));
+      if (files.length > 0) console.log(`${plan.listing.pack}: a run would remove ${files.join(', ')}, left in ${folder}/ by a previous run`);
+      if (guides.length > 0) {
+        stale.push(`${folder}/ holds ${guides.join(', ')}, which this listing does not ship (it ships ${plan.files.map((file) => file.guide).join(', ')}): run without --check, which removes ${guides.length > 1 ? 'them' : 'it'}, before uploading from that folder`);
+      }
+    }
+    if (stale.length > 0) throw new ListingError(stale.join('\n'));
+    console.log(`All checks passed. Would write ${shown(out)}/index.html.`);
+    return;
+  }
   for (const plan of plans) {
     const folder = path.join(out, plan.listing.pack);
     await mkdir(folder, {recursive: true});
     for (const {from, file} of listingCopies(plan)) await copyFile(path.join(media.get(from)!.folder, file), path.join(folder, file));
-    await writeFile(path.join(folder, 'listing.txt'), plan.text);
+    await writeFile(path.join(folder, LISTING_TEXT), plan.text);
+    for (const file of (await leftovers(plan)).files) {
+      await rm(path.join(folder, file), {recursive: true, force: true});
+      console.log(`${plan.listing.pack}: removed ${file}, left by a previous run`);
+    }
   }
   const title = plans.length === 1 ? `${name} · Etsy listing` : `${name} · Etsy listings`;
   await writeFile(path.join(out, 'index.html'), renderListingPage(title, plans));
   console.log(path.join(out, 'index.html'));
-  // A worktree's .git is a file; the main checkout's is a folder.
-  for (const line of listingFilesLines(out, plans.map((plan) => plan.listing.pack), statSync(path.join(projectRoot, '.git')).isFile())) console.log(line);
+  // A worktree's .git is a file; the main checkout's is a folder. --out may already point at the main checkout.
+  const inWorktree = statSync(path.join(projectRoot, '.git')).isFile() && inRepo(out);
+  for (const line of listingFilesLines(out, plans.map((plan) => plan.listing.pack), inWorktree)) console.log(line);
 };
 
 main().catch((error: unknown) => {

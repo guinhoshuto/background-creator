@@ -4,7 +4,7 @@ import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathS
 import os from 'node:os';
 import path from 'node:path';
 import {test, type TestContext} from 'node:test';
-import {ListingError, guideFileName, listingCopies, listingFilesLines, parseListing, planListing, renderListingPage, zipSize, type PackInputs} from '../scripts/listing-plan';
+import {ListingError, guideFileName, leftoverFiles, listingCopies, listingFilesLines, parseListing, planListing, renderListingPage, zipSize, type PackInputs} from '../scripts/listing-plan';
 import {generatorCheckouts, newestThumbs} from '../scripts/listing-thumbs';
 
 // Pure checks on listings/<pack>.md and the plan built from it; no file is copied. The generator's checkouts
@@ -197,6 +197,18 @@ test('the page ends with the listing_files line for the note of each pack on it,
   assert.match(fromWorktree[2]!, /worktree, and \/wt\/out\/listings\/halloween goes away with it: run listing:page from the main checkout/);
 });
 
+test('a previous run\'s files are what the folder holds beyond this run\'s, hidden files aside, and its guides are named apart', () => {
+  const plan = planListing(parseListing(listingText(), FILE), inputs({manifestVersion: 2, shipped: {...SHIPPED, version: 2}, thumbFiles: ['01-cover-stage.jpg', 'video.mp4', 'fake-kit-guide-v2.pdf']}));
+  const present = ['video.mp4', 'listing.txt', '01-cover-stage.jpg', 'fake-kit-guide-v2.pdf', 'fake-kit-guide-v2.png', 'fake-kit-guide-v1.pdf',
+    'fake-kit-guide-v1.png', 'fake-kit-guide-v12.pdf', 'other-kit-guide-v3.pdf', 'guide.pdf', '02-grid.jpg', 'notes', '.DS_Store'];
+  assert.deepEqual(leftoverFiles(plan, present), {
+    files: ['02-grid.jpg', 'fake-kit-guide-v1.pdf', 'fake-kit-guide-v1.png', 'fake-kit-guide-v12.pdf', 'fake-kit-guide-v2.png', 'guide.pdf', 'notes', 'other-kit-guide-v3.pdf'],
+    guides: ['fake-kit-guide-v1.pdf', 'fake-kit-guide-v1.png', 'fake-kit-guide-v12.pdf', 'fake-kit-guide-v2.png', 'guide.pdf', 'other-kit-guide-v3.pdf'],
+  });
+  assert.deepEqual(leftoverFiles(plan, ['01-cover-stage.jpg', 'video.mp4', 'fake-kit-guide-v2.pdf', 'listing.txt', '.DS_Store']), {files: [], guides: []});
+  assert.deepEqual(leftoverFiles(plan, ['guide.txt', 'guides.pdf', 'fake-kit-guide-v2.jpg']).guides, []);
+});
+
 test('every versioned listing parses and names packs that exist', () => {
   const root = path.join(import.meta.dirname, '..');
   const files = readdirSync(path.join(root, 'listings')).filter((name) => name.endsWith('.md'));
@@ -295,4 +307,60 @@ test('listing:page --check reads the media of the worktree with the newest rende
   assert.equal(run.status, 0, run.stderr);
   assert.ok(run.stdout.split('\n').includes(`${pack} media: ${after} (the newest render; older in ${before})`), run.stdout);
   assert.match(run.stdout, /All checks passed/);
+});
+
+// listing:page over a real pack, its media from --thumbs and its page in --out, both in a temporary folder: the
+// folder of a page built before holds the guide of another version and a photo this run no longer has (BGC-48).
+const listingRun = (t: TestContext) => {
+  const root = path.join(import.meta.dirname, '..');
+  const pack = readdirSync(path.join(root, 'listings')).filter((name) => name.endsWith('.md')).sort()
+    .map((name) => parseListing(readFileSync(path.join(root, 'listings', name), 'utf8'), `listings/${name}`))
+    .find((listing) => listing.bundle.length === 0)!.pack;
+  const {version} = JSON.parse(readFileSync(path.join(root, 'packs', `${pack}.json`), 'utf8')) as {version: number};
+  const temp = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'bgc-listing-page-')));
+  t.after(() => rmSync(temp, {recursive: true, force: true}));
+  const guide = `${pack}-guide-v${version}`;
+  const thumbs = path.join(temp, 'thumbs', pack);
+  mkdirSync(thumbs, {recursive: true});
+  for (const file of ['01-cover-stage.jpg', 'video.mp4', `${guide}.pdf`, `${guide}.png`]) writeFileSync(path.join(thumbs, file), file);
+  const state = path.join(temp, 'state.json');
+  writeFileSync(state, JSON.stringify({[pack]: {version, url: `https://cacare.co/packs/${pack}/abcd1234/${pack}-overlay-pack-v${version}.zip`, bytes: 1_073_784_702}}));
+  const folder = path.join(temp, 'listings', pack, pack);
+  mkdirSync(folder, {recursive: true});
+  const old = `${pack}-guide-v${version + 1}`;
+  for (const file of [`${old}.pdf`, `${old}.png`, '01-cover-stage.jpg', '02-grid.jpg', '.DS_Store']) writeFileSync(path.join(folder, file), `old ${file}`);
+  const run = (...flags: string[]) => spawnSync(process.execPath, ['--import', 'tsx', path.join(root, 'scripts/listing-page.ts'), pack,
+    '--thumbs', path.join(temp, 'thumbs'), '--state', state, '--out', path.join(temp, 'listings'), ...flags], {cwd: root, encoding: 'utf8'});
+  return {pack, guide, old, folder, run};
+};
+
+test('listing:page leaves in a pack folder only the files this run wrote, and names what it removed', (t) => {
+  const {pack, guide, old, folder, run} = listingRun(t);
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(readdirSync(folder).sort(), ['.DS_Store', '01-cover-stage.jpg', `${guide}.pdf`, `${guide}.png`, 'listing.txt', 'video.mp4']);
+  assert.equal(readFileSync(path.join(folder, '01-cover-stage.jpg'), 'utf8'), '01-cover-stage.jpg');
+  assert.equal(readFileSync(path.join(folder, '.DS_Store'), 'utf8'), 'old .DS_Store');
+  for (const file of ['02-grid.jpg', `${old}.pdf`, `${old}.png`]) assert.ok(result.stdout.split('\n').includes(`${pack}: removed ${file}, left by a previous run`), result.stdout);
+  assert.ok(existsSync(path.join(path.dirname(folder), 'index.html')));
+  // --out outside the checkout: the folder outlives a worktree, so the listing_files line comes without the warning.
+  assert.doesNotMatch(result.stdout, /goes away with it/);
+});
+
+test('listing:page --check fails on a guide another run left in the folder, names the other leftovers, and writes nothing', (t) => {
+  const {pack, old, folder, run} = listingRun(t);
+  const before = readdirSync(folder).sort();
+  const result = run('--check');
+  assert.equal(result.status, 1, result.stdout);
+  assert.match(result.stdout, new RegExp(`${pack}: a run would remove 02-grid\\.jpg, ${old}\\.pdf, ${old}\\.png, left in `));
+  assert.match(result.stderr, new RegExp(`/${pack}/ holds ${old}\\.pdf, ${old}\\.png, which this listing does not ship \\(it ships ${pack}-guide-v\\d+\\.pdf\\): run without --check, which removes them`));
+  assert.match(result.stderr, /Nothing was written\.$/m);
+  assert.deepEqual(readdirSync(folder).sort(), before);
+  // Without a guide among them, the leftovers are named and the check passes: a run removes them.
+  for (const file of [`${old}.pdf`, `${old}.png`]) rmSync(path.join(folder, file));
+  const clean = run('--check');
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.match(clean.stdout, new RegExp(`${pack}: a run would remove 02-grid\\.jpg, left in `));
+  assert.match(clean.stdout, /All checks passed/);
+  assert.ok(existsSync(path.join(folder, '02-grid.jpg')));
 });
