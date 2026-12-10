@@ -20,6 +20,7 @@
     "reference": "tsx scripts/reference-search.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "pretest": "node scripts/repo-links.ts",
     "test": "tsx --test tests/*.test.ts",
     "test:quick": "tsx --test tests/kinds.test.ts tests/settings.test.ts tests/sizes.test.ts tests/schema-descriptions.test.ts tests/backgrounds.test.ts tests/webgl.test.ts tests/wuthering-waves.test.ts tests/watercolor.test.ts",
     "test:kit": "tsx scripts/test-kit.ts",
