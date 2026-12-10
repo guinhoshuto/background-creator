@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {test} from 'node:test';
-import {assertCanGoOn, assertCanStart, frameScratchBytes, gibibytes} from '../scripts/disk';
+import {assertCanGoOn, assertCanStart, frameScratchBytes, gibibytes, startWaitingLine} from '../scripts/disk';
 import type {ExportOptions} from '../scripts/export';
 import {runRender} from '../scripts/render-args';
 import {parseValidateArgs} from '../scripts/validate-args';
@@ -15,6 +15,17 @@ test('disk: a job starts with 3 GiB free and keeps 2 GiB after its estimate', ()
   assert.throws(() => assertCanStart({free: 3 * GiB - 1, where: 'out', then: hint}), /Not enough free disk in out: 3\.0 GiB free, and a render needs at least 3\.0 GiB to start\. Free space and run again\./);
   assert.doesNotThrow(() => assertCanStart({free: 3 * GiB, estimate: 1 * GiB, where: 'out', then: hint}));
   assert.throws(() => assertCanStart({free: 3 * GiB, estimate: 1 * GiB + 1, where: 'out', then: hint}), /this job needs up to 1\.0 GiB and 2\.0 GiB must stay free/);
+});
+
+// qa:kit --video waits at a floor with its estimate (BGC-41): its one line names the part of the floor that holds it back.
+test('disk: the waiting line names the start floor, or the estimate that would leave less than 2 GiB', () => {
+  assert.equal(startWaitingLine(1 * GiB), 'waiting for disk: 1.0 GiB free, a render needs at least 3.0 GiB to start');
+  assert.equal(startWaitingLine(1 * GiB, 1.5 * GiB), 'waiting for disk: 1.0 GiB free, a render needs at least 3.0 GiB to start');
+  assert.equal(startWaitingLine(3.2 * GiB, 1.5 * GiB), 'waiting for disk: 3.2 GiB free, this job needs up to 1.5 GiB and 2.0 GiB must stay free');
+  // The edges, where assertCanStart switches: exactly 3 GiB clears the start floor, and exactly 2 GiB left clears the
+  // estimate (the wait is over there, so the start line).
+  assert.equal(startWaitingLine(3 * GiB, 1.5 * GiB), 'waiting for disk: 3.0 GiB free, this job needs up to 1.5 GiB and 2.0 GiB must stay free');
+  assert.equal(startWaitingLine(3 * GiB, 1 * GiB), 'waiting for disk: 3.0 GiB free, a render needs at least 3.0 GiB to start');
 });
 
 test('disk: a 0.2 GiB stills job with 3.1 GiB free now runs (the old rule kept 3 GiB after it)', () => {

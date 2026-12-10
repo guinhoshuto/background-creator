@@ -39,9 +39,9 @@ export const freeBytes = (directory: string) => {
   return Number(stats.bavail) * Number(stats.bsize);
 };
 
-/** `--wait-disk` (render:pack, validate:exports): how often a wait reads the disk again. */
+/** `--wait-disk` (render:pack, validate:exports, qa:kit --video): how often a wait reads the disk again. */
 export const DISK_WAIT_POLL_MS = 5 * 60 * 1000;
-/** `--wait-disk` (render:pack, validate:exports): how long one wait lasts before the run fails as it does without the flag. */
+/** `--wait-disk` (render:pack, validate:exports, qa:kit --video): how long one wait lasts before the run fails as it does without the flag. */
 export const DISK_WAIT_LIMIT_MS = 6 * 60 * 60 * 1000;
 
 /**
@@ -87,8 +87,13 @@ export const realWaitClock: Pick<DiskWait, 'sleep' | 'now'> = {
   now: () => Date.now(),
 };
 
-/** What a wait for assertCanStart's floor logs, once per wait. */
-export const startWaitingLine = (free: number) => `waiting for disk: ${gibibytes(free)} free, a render needs at least ${gibibytes(START_MIN_FREE_BYTES)} to start`;
+/**
+ * What a wait for assertCanStart's floor logs, once per wait. With the job's estimate (qa:kit --video), the part of
+ * the floor that holds it back: the start floor, or the estimate that would leave less than RUN_MIN_FREE_BYTES.
+ */
+export const startWaitingLine = (free: number, estimate = 0) => (free >= START_MIN_FREE_BYTES && free - estimate < RUN_MIN_FREE_BYTES
+  ? `waiting for disk: ${gibibytes(free)} free, this job needs up to ${gibibytes(estimate)} and ${gibibytes(RUN_MIN_FREE_BYTES)} must stay free`
+  : `waiting for disk: ${gibibytes(free)} free, a render needs at least ${gibibytes(START_MIN_FREE_BYTES)} to start`);
 
 /**
  * Returns once `assertFloor` (assertCanStart or assertCanGoOn, with its estimate) passes. Below the floor it says
