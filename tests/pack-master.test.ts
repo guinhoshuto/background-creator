@@ -19,7 +19,7 @@ const master = {file: '/approved/street.mp4', sha256: SHA};
 const withoutMaster = (file: PlannedFile): PlannedFile => Object.fromEntries(Object.entries(file).filter(([key]) => key !== 'master')) as PlannedFile;
 const plan = (items: unknown[]) => planPack(parsePackManifest({name: 'background-street', version: 1, profile: 'delivery', items}), realPackDeps);
 
-test('pack master: só um fundo, em mp4, webm ou png e sem alpha, sai de um master', () => {
+test('pack master: only a background, in mp4, webm or png and without alpha, comes from a master', () => {
   assert.throws(() => plan([{composition: 'ChatLoop', preset: 'chat-neon', sizes: ['chat-standard'], formats: ['webm'], master}]),
     /"master" is for backgrounds only \(ChatLoop is a chat\)/);
   assert.throws(() => plan([{composition: 'TokyoFutureLoop', preset: 'tokyo-after-rain', formats: ['mp4', 'gif', 'mov'], master}]),
@@ -33,7 +33,7 @@ test('pack master: só um fundo, em mp4, webm ou png e sem alpha, sai de um mast
   assert.throws(() => packManifestSchema.parse({name: 'x', items: [{composition: 'TokyoFutureLoop', formats: ['mp4'], master: {...master, frames: 720}}]}));
 });
 
-test('pack master: o plano leva o master a cada arquivo, e só o sha dele entra no props hash', () => {
+test('pack master: the plan carries the master to every file, and only its sha enters the props hash', () => {
   const files = plan([{composition: 'TokyoFutureLoop', preset: 'tokyo-after-rain', formats: ['mp4', 'webm', 'png'], variant: 'original', master}]);
   assert.deepEqual(files.map((file) => file.master), [master, master, master]);
   for (const file of files) {
@@ -48,7 +48,7 @@ test('pack master: o plano leva o master a cada arquivo, e só o sha dele entra 
   assert.match(readFileSync(path.join(root, 'scripts/pack-plan.ts'), 'utf8'), /, transcoded from \$\{path\.basename\(file\.master\.file\)\}/);
 });
 
-test('pack master: o encoder é o do render, com os números do perfil', () => {
+test('pack master: the encoder is the render\'s, with the profile\'s numbers', () => {
   const opaque = {exportProps: {transparent: false}};
   const at = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
   for (const profile of ['delivery', undefined] as const) {
@@ -73,7 +73,7 @@ test('pack master: o encoder é o do render, com os números do perfil', () => {
     ['-vf', 'select=eq(n\\,42)', '-fps_mode', 'passthrough', '-frames:v', '1', '-y', 'o.png']);
 });
 
-test('pack master: o master que não bate com o plano diz onde', () => {
+test('pack master: a master that does not match the plan says where', () => {
   const file = {canvas: {width: 1920, height: 1080}, fps: 60, frames: 720};
   assert.deepEqual(masterIssues({width: 1920, height: 1080, fps: 60, frames: 720}, file), []);
   assert.deepEqual(masterIssues({width: 1280, height: 720, fps: 30, frames: 719}, file), [
@@ -82,7 +82,7 @@ test('pack master: o master que não bate com o plano diz onde', () => {
   assert.deepEqual(masterIssues({width: 1920, height: 1081, fps: 60, frames: 720}, file), ['it is 1920×1081, the plan 1920×1080']);
 });
 
-test('render:pack manda o arquivo com master ao transcodificador, sem bundle', () => {
+test('render:pack sends a file with a master to the transcoder, without a bundle', () => {
   const source = readFileSync(path.join(root, 'scripts/pack.ts'), 'utf8');
   assert.match(source, /if \(entry\.master !== undefined\) \{\n\s+\/\/[^\n]*\n\s+await transcodeFromMaster\(\{\n\s+file: entry, masterPath: path\.resolve\(projectRoot, entry\.master\.file\)/);
   assert.match(source, /\n\s+return;\n\s+\}\n\s+serveUrl \?\?= await createBundle\(\);/);
@@ -101,7 +101,7 @@ const probe = (file: string) => JSON.parse(spawnSync('ffprobe', ['-v', 'error', 
 const frameRgba = (file: string, frame: number) =>
   ffmpeg(['-i', file, '-vf', `select=eq(n\\,${frame})`, '-fps_mode', 'passthrough', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1']);
 
-test('pack master: transcodifica de verdade um master pequeno, conferido antes', async () => {
+test('pack master: transcodes a small master for real, checked first', async () => {
   const work = mkdtempSync(path.join(tmpdir(), 'pack-master-'));
   try {
     // 64×36, 12 frames at 60 fps that differ from each other, with a sound track and a title the delivery must not carry.
@@ -166,7 +166,7 @@ test('pack master: transcodifica de verdade um master pequeno, conferido antes',
   }
 });
 
-test('pack master: o pack do Tokyo After Rain sai dos quatro masters aprovados, cada um com o seu sha', () => {
+test('pack master: the Tokyo After Rain pack comes from the four approved masters, each with its own sha', () => {
   const manifest = parsePackManifest(JSON.parse(readFileSync(path.join(root, 'packs/background-tokyo-after-rain.json'), 'utf8')));
   assert.deepEqual(manifest.items.map((item) => [item.variant, item.props?.direction ?? 'none', item.formats]), [
     ['original', 'none', ['mp4', 'webm', 'png']], ['neon-district', 'district', ['mp4', 'webm', 'png']],
