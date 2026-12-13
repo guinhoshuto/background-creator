@@ -254,6 +254,11 @@ export type SlotOptions = {
   /** false (`vez`): at its turn, with the slot free, it leaves the queue without taking the slot. */
   take?: boolean;
   /**
+   * With take false (`vez`, HAR-726): at its turn its ticket stays in the queue, written then if it had none, and its
+   * caller takes it out once the baton is in or the turn given back.
+   */
+  keepTicket?: boolean;
+  /**
    * `hold --ceder --na-hora` (HAR-336): while it holds the slot, a live product ticket in the queue makes it let go at
    * once, instead of at the end of the round of mutation it covers. Never with `run`: that step is cut short by nobody.
    */
@@ -1073,9 +1078,11 @@ export const acquireRenderSlot = async (options: SlotOptions): Promise<SlotHandl
       let waitingFor: string;
       let wayOut: string;
       if (next === undefined && !leavesIt) {
-        // `vez`: its turn, with the slot free; the finally below takes the ticket out, and nothing is taken.
+        // `vez`: its turn, with the slot free; the finally below takes the ticket out, unless kept, and nothing is taken.
         if (!take && !exists(dir)) {
           recordSlotEvent(dir, {evento: 'vez', pid: process.pid, rotulo: options.command, repo, bilhete: ticket, espera_s: Math.round((Date.now() - arrival) / 1000)});
+          // HAR-726: a turn with no ticket in the queue, until the baton is in, is a free slot to one that cedes.
+          if (options.keepTicket === true) { joinQueue(); ticket = null; }
           return {inherited: false, release: () => {}};
         }
         if (take && makeSlotDir(dir)) {
@@ -1573,22 +1580,25 @@ export const waitForTurn = async (label: string, maxMinutes = HOLD_MAX_MINUTES, 
   const limitMs = slotOptions.waitLimitMs ?? maxMinutes * 60_000;
   const command = `${VEZ_PREFIX}${label}`;
   try {
-    await acquireRenderSlot({command, log: (message) => console.error(message), ...slotOptions, since, waitLimitMs: Math.max(0, limitMs - (now - since)), cede: false, take: false});
+    await acquireRenderSlot({command, log: (message) => console.error(message), ...slotOptions, since, waitLimitMs: Math.max(0, limitMs - (now - since)), cede: false, take: false, keepTicket: true});
   } catch (error) {
     return gaveUp(error);
   }
   const queue = queueDir(slotOptions.dir ?? slotDir());
   const handBaton = () => writeTicket(queue, BATON_FILE, `${JSON.stringify({protocol: PROTOCOL, pid: process.pid, label, at: Date.now()})}\n`);
+  // The ticket the wait kept in the queue (HAR-726): it was there before this line, and goes out after the baton.
+  const name = ticketName(Math.floor(since), process.pid);
+  const ticketBody = `${JSON.stringify({protocol: PROTOCOL, pid: process.pid, repo: slotOptions.repo ?? defaultRepo(), command, fila: FILA})}\n`;
+  // Under its family's hold the wait kept no ticket: it goes in here, before the line, as for every other turn.
+  touchTicket(queue, name, ticketBody);
   console.log(`Your turn in the render slot queue (pid ${process.pid}, "${command}", there since ${new Date(since).toISOString()}): take the slot now.`);
   if (!confirm) {
     handBaton();
+    removeQuietly(path.join(queue, name));
     return 0;
   }
   // --conferir: the turn stays its own while its caller decides, under the same ticket, beating as in the wait; it
   // takes nothing and frees nothing meanwhile.
-  const name = ticketName(Math.floor(since), process.pid);
-  const ticketBody = `${JSON.stringify({protocol: PROTOCOL, pid: process.pid, repo: slotOptions.repo ?? defaultRepo(), command, fila: FILA})}\n`;
-  writeTicket(queue, name, ticketBody);
   const beat = setInterval(() => touchTicket(queue, name, ticketBody), Math.min(slotOptions.pollMs ?? POLL_MS, TICKET_FRESH_MS / 4));
   let answer: string | null | undefined;
   try {
