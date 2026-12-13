@@ -10,7 +10,7 @@ import {projectRoot} from './export';
 import {machineVerdict} from './machine-check';
 import {deliveryVersion, existingManifestFile, parsePackManifest} from './pack-plan';
 import {
-  DEFAULT_ARCHIVE_ROOT, DEFAULT_REMOTE, archiveFreeBytesOn, archiveRefusal, archiveRootReadyOn, archiveTargetOf, archivedFileOn, copyToArchiveOn, decideShip, headLink, parseLsjson, parseLsjsonTree, parsePs, shipPacks, signalReport, uploadArgs, watchEntryOf, zipPathOf, type ShipEffects, type ShipState,
+  DEFAULT_ARCHIVE_ROOT, DEFAULT_REMOTE, archiveFreeBytesOn, archiveHasOn, archiveRefusal, archiveRootReadyOn, archiveTargetOf, archivedFileOn, copyToArchiveOn, decideShip, headLink, seedDryRunText, seedOf, parseLsjson, parseLsjsonTree, parsePs, shipPacks, signalReport, uploadArgs, watchEntryOf, zipPathOf, type ShipEffects, type ShipState,
 } from './ship-plan';
 
 const SHIP_HELP_TEXT = `usage: npm run ship:pack -- <name> [<name>...] [options]
@@ -27,6 +27,10 @@ runs before the upload, so a disk below the render's floor never holds it back.
 
 N is "version" in packs/<name>.json. A version already shipped, with nothing local left, is skipped; to
 ship a changed pack, raise the version. The same version on R2 with other content is refused.
+A raised version's render:pack is seeded (--seed) with the zip and .manifest.json that --delete-local
+archived for the version shipped before, so only what changed renders; with the drive or a file missing it
+renders everything, logging which seed it looked for and why it was not used. --dry-run names the seed and
+render:pack's count of reused files.
 
 Writes .cache/ship-pack/progress.log (one line per step and per wait), one log per step and the
 shipped links in .cache/ship-pack/state.json; adds the run to ~/.claude/watch.json and, at the end,
@@ -180,6 +184,7 @@ const effects: ShipEffects = {
   removeLocal: (relative) => rm(fromRoot(relative), {recursive: true, force: true}),
   archiveRootReady: archiveRootReadyOn,
   archivedFile: archivedFileOn,
+  archiveHas: archiveHasOn,
   archiveFreeBytes: archiveFreeBytesOn,
   copyToArchive: (relative, absolute, expected, root) => copyToArchiveOn(fromRoot(relative), absolute, expected, root),
   readState: async () => (existsSync(STATE_FILE) ? JSON.parse(await readFile(STATE_FILE, 'utf8')) as ShipState : {}),
@@ -224,12 +229,16 @@ const main = async () => {
       const {action, shipped} = await decideShip(pack, state, effects);
       const before = shipped ? `v${shipped.version ?? '?'} shipped before (${shipped.url})` : 'not shipped yet';
       const target = archiveTargetOf(pack, archiveRoot);
+      // The seed the run would pass, and render:pack's own count of what it reuses (its --dry-run takes no slot).
+      const seed = action === 'build'
+        ? `; ${await seedDryRunText(pack, await seedOf(pack, shipped, archiveRoot, effects), (args) => capture('npm', ['run', '-s', 'render:pack', '--', ...args]))}`
+        : '';
       const then = values['delete-local'] ? `, archive the zip and its manifest as ${target.zip} and ${target.manifest}, and delete the local zip and pack folder` : '';
       console.log(`${pack.name} v${pack.version}: ${before}; ${{
         skip: 'would skip it: nothing local is left (raise "version" to ship a changed pack)',
         resume: `would check the local zip on R2 and its public link${then}`,
         zipped: `${zipPathOf(pack)} is up to date (zip:pack --check): would run validate:pack, then upload it to ${values.remote}/packs/${pack.name}/<sha8>/ and check its public link, with no render and no wait for the machine${then}`,
-        build: `would run render:pack, validate:pack and zip:pack, then upload ${zipPathOf(pack)} to ${values.remote}/packs/${pack.name}/<sha8>/ and check its public link${then}`,
+        build: `would run render:pack, validate:pack and zip:pack, then upload ${zipPathOf(pack)} to ${values.remote}/packs/${pack.name}/<sha8>/ and check its public link${then}${seed}`,
       }[action]}`);
     }
     return;

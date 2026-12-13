@@ -7,7 +7,7 @@ import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {packCounter, parsePackManifest} from '../scripts/pack-plan';
 import {
-  ARCHIVE_MARGIN_BYTES, MACHINE_WAIT_MS, archiveRootReadyOn, copyToArchiveOn, decideShip, parseLsjson, parseLsjsonTree, parsePs, publicUrlOf, shipPacks, signalReport, signalSuspects, uploadArgs, watchEntryOf,
+  ARCHIVE_MARGIN_BYTES, MACHINE_WAIT_MS, archiveHasOn, archiveRootReadyOn, copyToArchiveOn, decideShip, parseLsjson, parseLsjsonTree, parsePs, publicUrlOf, seedDryRunText, seedSummaryOf, shipPacks, signalReport, signalSuspects, uploadArgs, watchEntryOf,
   type LinkAnswer, type RemoteFile, type ShipEffects, type ShippedPack, type ShipState,
 } from '../scripts/ship-plan';
 
@@ -91,6 +91,7 @@ const world = ({npmCodes = {}, uploadBytes, busy = [], state = {}, version = 1, 
     },
     archiveRootReady: async (root) => {w.calls.push(`root? ${root}`); return rootReady;},
     archivedFile: async (absolute) => w.archive.get(absolute) ?? null,
+    archiveHas: async (absolute) => w.archive.has(absolute),
     archiveFreeBytes: async () => archiveFree,
     copyToArchive: async (relative, absolute, expected) => {
       w.calls.push(`archive ${relative} ${absolute}`);
@@ -345,6 +346,97 @@ test('a raised version ships again, with nothing local left, under its own name'
   assert.equal(w.state.kit?.version, 2);
 });
 
+test('a raised version seeds render:pack with the zip and manifest archived for the version shipped before (#29)', async () => {
+  const scratch = mkdtempSync(path.join(os.tmpdir(), 'ship-seed-'));
+  try {
+    const archiveRoot = path.join(scratch, 'archive');
+    const delivery = path.join(archiveRoot, 'Kit', 'delivery');
+    mkdirSync(delivery, {recursive: true});
+    const zip = path.join(delivery, 'kit-overlay-pack-v1.zip');
+    const manifest = path.join(delivery, 'kit-overlay-pack-v1.manifest.json');
+    writeFileSync(zip, 'zip');
+    writeFileSync(manifest, '{}');
+    // A v2 already archived (a re-run) must never be the seed of v2 itself.
+    writeFileSync(path.join(delivery, 'kit-overlay-pack-v2.zip'), 'zip');
+    writeFileSync(path.join(delivery, 'kit-overlay-pack-v2.manifest.json'), '{}');
+    const ship = async (version: number, root = archiveRoot) => {
+      const w = world({state: {kit: SHIPPED_V1}, version});
+      w.effects.sha256 = async () => OTHER_SHA;
+      w.effects.archiveRootReady = archiveRootReadyOn;
+      w.effects.archiveHas = archiveHasOn;
+      assert.equal((await shipPacks([{...KIT, version}], {...options, archiveRoot: root}, w.effects)).code, 0, w.logs.join('\n'));
+      return w;
+    };
+    const seeded = await ship(2);
+    assert.equal(seeded.calls[0], `npm render:pack kit --wait-disk --seed ${zip}`);
+    assert(seeded.logs.includes(`kit: render:pack seeded from ${zip}`), seeded.logs.join('\n'));
+    // The version recorded as shipped is the seed, even two versions below.
+    assert.equal((await ship(3)).calls[0], `npm render:pack kit --wait-disk --seed ${zip}`);
+
+    // Either file missing: a render as before, one line naming the seed looked for and why it was not used.
+    rmSync(manifest);
+    const noManifest = await ship(2);
+    assert.equal(noManifest.calls[0], 'npm render:pack kit --wait-disk');
+    assert(noManifest.logs.includes(`kit: render:pack without a seed: looked for ${zip}, but kit-overlay-pack-v1.manifest.json is not in ${delivery}`), noManifest.logs.join('\n'));
+    writeFileSync(manifest, '{}');
+    rmSync(zip);
+    const noZip = await ship(2);
+    assert.equal(noZip.calls[0], 'npm render:pack kit --wait-disk');
+    assert(noZip.logs.includes(`kit: render:pack without a seed: looked for ${zip}, but kit-overlay-pack-v1.zip is not in ${delivery}`), noZip.logs.join('\n'));
+    rmSync(manifest);
+    assert(noZip.logs.length > 0);
+    const neither = await ship(2);
+    assert(neither.logs.includes(`kit: render:pack without a seed: looked for ${zip}, but kit-overlay-pack-v1.zip and kit-overlay-pack-v1.manifest.json are not in ${delivery}`), neither.logs.join('\n'));
+
+    // The drive unmounted: no seed, the ship goes on, and the root is never created.
+    const missing = path.join(scratch, 'Volumes', 'Drive');
+    const unmounted = await ship(2, missing);
+    assert.equal(unmounted.calls[0], 'npm render:pack kit --wait-disk');
+    assert(unmounted.logs.includes(`kit: render:pack without a seed: looked for ${path.join(missing, 'Kit', 'delivery', 'kit-overlay-pack-v1.zip')}, but ${missing} is not there (the drive is not mounted?)`), unmounted.logs.join('\n'));
+    assert(!existsSync(path.join(scratch, 'Volumes')));
+  } finally {
+    rmSync(scratch, {recursive: true, force: true});
+  }
+});
+
+test('no seed for a first ship, the version already shipped, a record from before versions or a pack without "archiveFolder"', async () => {
+  const cases: [ShipState, {name: string; version: number; archiveFolder?: string}, string][] = [
+    [{}, KIT, 'no version shipped before'],
+    [{kit: SHIPPED_V1}, KIT, 'v1 is the version being shipped, not an earlier one'],
+    [{kit: {...SHIPPED_V1, version: undefined}}, {...KIT, version: 2}, 'the shipped record predates versions, so no archived version is known'],
+    [{kit: SHIPPED_V1}, {name: 'kit', version: 2}, 'looked for the archived v1, but packs/kit.json has no "archiveFolder"'],
+  ];
+  for (const [state, pack, reason] of cases) {
+    const w = world({state, version: pack.version});
+    // Every archived file is there: only the reason stops the seed.
+    for (const file of [ARCHIVED_ZIP, ARCHIVED_MANIFEST]) w.archive.set(file, {bytes: 1, sha256: SHA});
+    w.local.set(`out/deliveries/kit-overlay-pack-v${pack.version}.zip`, {bytes: 1000, sha256: OTHER_SHA});
+    w.effects.sha256 = async () => OTHER_SHA;
+    await shipPacks([pack], options, w.effects);
+    assert.equal(w.calls.find((call) => call.startsWith('npm render:pack')), 'npm render:pack kit --wait-disk', reason);
+    assert(w.logs.includes(`kit: render:pack without a seed: ${reason}`), `${reason}\n${w.logs.join('\n')}`);
+  }
+});
+
+test('--dry-run seed text: the seed and render:pack\'s reuse count, or why there is no seed', async () => {
+  const output = 'out/packs/kit/a.webm (from seed)\nseed /a/kit-overlay-pack-v1.zip: 540 files reused, 12 to render\nEstimate: 1 MiB';
+  assert.equal(seedSummaryOf(output), '540 files reused, 12 to render');
+  assert.equal(seedSummaryOf('seed /a.zip: 1 file reused, 0 to render, 3 already on disk'), '1 file reused, 0 to render, 3 already on disk');
+  assert.equal(seedSummaryOf('no seed here'), null);
+  const asked: string[][] = [];
+  const pack = {...KIT, version: 2};
+  const text = await seedDryRunText(pack, {zip: ARCHIVED_ZIP}, async (args) => {asked.push(args); return {code: 0, stdout: output, stderr: ''};});
+  assert.deepEqual(asked, [['kit', '--dry-run', '--seed', ARCHIVED_ZIP]]);
+  assert.equal(text, `would run render:pack seeded from ${ARCHIVED_ZIP}: 540 files reused, 12 to render`);
+  assert.equal(await seedDryRunText(pack, {zip: null, reason: 'no version shipped before'}, async () => assert.fail('no dry run without a seed')),
+    'would run render:pack without a seed: no version shipped before');
+  assert.equal(await seedDryRunText(pack, {zip: ARCHIVED_ZIP}, async () => ({code: 1, stdout: '', stderr: 'Seed not found: x.\n'})),
+    `would run render:pack seeded from ${ARCHIVED_ZIP}, but render:pack --dry-run --seed gave no reuse count (exit 1: Seed not found: x.)`);
+  // A count printed by a run that then failed is not a count the run can rely on.
+  assert.equal(await seedDryRunText(pack, {zip: ARCHIVED_ZIP}, async () => ({code: 1, stdout: output, stderr: 'Error: estimate failed'})),
+    `would run render:pack seeded from ${ARCHIVED_ZIP}, but render:pack --dry-run --seed gave no reuse count (exit 1: Error: estimate failed)`);
+});
+
 test('a record from before versions ships again as the manifest version (2026-10-07: it used to be skipped)', async () => {
   const legacy: ShippedPack = {...SHIPPED_V1};
   delete legacy.version;
@@ -480,6 +572,33 @@ test('--dry-run says what the run would do: skip a version shipped with nothing 
     if (!existsSync(path.join(root, 'out', 'deliveries', `${pack}-overlay-pack-v${version}.zip`))) {
       assert.match(dry({}), new RegExp(`^${pack} v${version}: v\\? shipped before \\(u\\); would run render:pack, validate:pack and zip:pack, then upload out/deliveries/${pack}-overlay-pack-v${version}\\.zip`, 'm'));
     }
+  } finally {
+    rmSync(scratch, {recursive: true, force: true});
+  }
+});
+
+test('--dry-run names the archived seed with render:pack\'s reuse count, or the seed it looked for and why not (#29)', () => {
+  const scratch = mkdtempSync(path.join(os.tmpdir(), 'ship-dry-seed-'));
+  try {
+    const archive = path.join(scratch, 'archive');
+    const read = (pack: string) => JSON.parse(readFileSync(path.join(root, 'packs', `${pack}.json`), 'utf8')) as {version: number; archiveFolder: string};
+    const [seeded, unseeded] = ['checkered-backgrounds', 'galaxy-backgrounds'];
+    const [a, b] = [read(seeded!), read(unseeded!)];
+    assert(a.version > 1 && b.version > 1, 'both packs need a version above 1');
+    const delivery = (pack: string, folder: string) => path.join(archive, folder, 'delivery', `${pack}-overlay-pack-v1`);
+    mkdirSync(path.dirname(delivery(seeded!, a.archiveFolder)), {recursive: true});
+    // An empty zip (its end record only) and a manifest with no files: nothing to reuse, everything to render.
+    writeFileSync(`${delivery(seeded!, a.archiveFolder)}.zip`, Buffer.concat([Buffer.from('PK\x05\x06'), Buffer.alloc(18)]));
+    writeFileSync(`${delivery(seeded!, a.archiveFolder)}.manifest.json`, JSON.stringify({name: seeded, files: []}));
+    const record = {version: 1, sha256: SHA, key: 'k', url: 'u', bytes: 1, shippedAt: 'x'};
+    writeFileSync(path.join(scratch, 'state.json'), JSON.stringify({[seeded!]: record, [unseeded!]: record}));
+    // A zip of the new version in the checkout would change the answer to zip:pack --check's.
+    if ([seeded, unseeded].some((pack) => existsSync(path.join(root, 'out', 'deliveries', `${pack}-overlay-pack-v${read(pack!).version}.zip`)))) return;
+    const run = spawnSync('npx', ['tsx', 'scripts/ship-pack.ts', seeded!, unseeded!, '--dry-run'],
+      {cwd: root, encoding: 'utf8', env: {...process.env, SHIP_PACK_LOG_DIR: scratch, PACK_ARCHIVE_ROOT: archive}});
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, new RegExp(`^${seeded} v${a.version}: .*; would run render:pack seeded from ${delivery(seeded!, a.archiveFolder)}\\.zip: 0 files reused, [1-9]\\d* to render$`, 'm'));
+    assert(run.stdout.includes(`; would run render:pack without a seed: looked for ${delivery(unseeded!, b.archiveFolder)}.zip, but ${unseeded}-overlay-pack-v1.zip and ${unseeded}-overlay-pack-v1.manifest.json are not in ${path.dirname(delivery(unseeded!, b.archiveFolder))}`), run.stdout);
   } finally {
     rmSync(scratch, {recursive: true, force: true});
   }
