@@ -37,10 +37,10 @@ const arcClearOf = (arc: AccentArc, area: Rect) =>
 
 // ── Schema, defaults and presets ────────────────────────────────────────────────────────────
 
-test('Bloco: defaults são o neon no tamanho cartão, transparente, em WebM', () => {
+test('Block: the defaults are neon at the card size, transparent, in WebM', () => {
   const props = parse({});
   assert.deepEqual(blockCatalogEntry.defaultProps, props);
-  assert.deepEqual(blockLoopSchema.parse(props), props, 'os defaults passam de novo pelo schema sem mudar');
+  assert.deepEqual(blockLoopSchema.parse(props), props, 'the defaults pass through the schema again unchanged');
   assert.equal(blockCatalogEntry.id, 'BlockLoop');
   assert.equal(blockCatalogEntry.kind, 'block');
   assert.equal(blockCatalogEntry.getLayout, getBlockLayout);
@@ -52,16 +52,16 @@ test('Bloco: defaults são o neon no tamanho cartão, transparente, em WebM', ()
   assert.deepEqual(props.strokeColors, ['#22D3EE', '#E879F9']);
   assert.equal(props.fillColors[0], '#120A38');
   assert.equal(props.strokeMotion, 'comets');
-  assert.ok(props.glow > 0 && props.glowPulses > 0, 'neon brilha e pulsa');
+  assert.ok(props.glow > 0 && props.glowPulses > 0, 'neon glows and pulses');
   assert.deepEqual(getBlockLayout(props).canvas, {width: 704, height: 424});
 });
 
-test('Bloco: presets dos oito temas passam com strict e nunca fixam o tamanho', () => {
+test('Block: the eight themes\' presets pass with strict and never fix the size', () => {
   for (const theme of THEMES) {
     const props = preset(theme);
     const result = blockLoopSchema.strict().safeParse(props);
     assert.equal(result.success, true, `${theme}: ${JSON.stringify(result.error?.issues)}`);
-    for (const key of ['width', 'height', 'bleed', 'guides']) assert.ok(!(key in props), `${theme} não fixa ${key}`);
+    for (const key of ['width', 'height', 'bleed', 'guides']) assert.ok(!(key in props), `${theme} does not fix ${key}`);
     // Every theme moves: a still first frame repeated for the whole cycle is not a loop.
     assert.notDeepEqual(getBlockScene(result.data!, 0, 480), getBlockScene(result.data!, 200, 480), theme);
   }
@@ -73,16 +73,16 @@ test('Bloco: presets dos oito temas passam com strict e nunca fixam o tamanho', 
   assert.equal(preset('glass').strokeWidth, 2);
 });
 
-test('Bloco: presets servem em todos os tamanhos (painel da Twitch sem brilho externo)', () => {
+test('Block: presets fit every size (Twitch panel without outer glow)', () => {
   for (const theme of THEMES) {
     for (const size of sizesForKind('block')) {
       const result = blockLoopSchema.safeParse({...preset(theme), ...sized(size.id)});
-      assert.equal(result.success, true, `${theme} em ${size.id}: ${JSON.stringify(result.error?.issues)}`);
+      assert.equal(result.success, true, `${theme} at ${size.id}: ${JSON.stringify(result.error?.issues)}`);
     }
   }
 });
 
-test('Bloco: recusa valores inválidos e aceita os limites documentados', () => {
+test('Block: refuses invalid values and accepts the documented limits', () => {
   for (const input of [
     {width: 641}, {height: 15}, {bleed: 3}, {width: 3842}, {radius: -1}, {paddingX: -1}, {paddingY: 513},
     {accent: 'direita'}, {accentSize: 1}, {accentSize: 65}, {accentSheen: 5}, {accentSheen: 1.5}, {accentColor: 12},
@@ -102,14 +102,14 @@ test('Bloco: recusa valores inválidos e aceita os limites documentados', () => 
   for (const accent of BLOCK_ACCENTS) assert.equal(blockLoopSchema.safeParse({accent}).success, true, accent);
 });
 
-test('Bloco: arquivo acima de 4K é recusado com a saída', () => {
+test('Block: a file above 4K is refused with the way out', () => {
   assert.match(issuesOf({width: 3840, height: 2160, bleed: 32}).join(), /above the 3840×2160 limit: reduce width, height or bleed/);
   assert.equal(blockLoopSchema.safeParse({width: 3776, height: 2096, bleed: 32}).success, true);
 });
 
 // ── Geometry across the named sizes ─────────────────────────────────────────────────────────
 
-test('Bloco: os 12 tamanhos nomeados, inclusive as proporções extremas e os círculos, têm geometria coerente', () => {
+test('Block: the 12 named sizes, extreme ratios and circles included, have consistent geometry', () => {
   const sizes = sizesForKind('block');
   assert.deepEqual(sizes.map((size) => size.id).sort(),
     ['card', 'circle', 'circle-lg', 'circle-sm', 'label', 'label-sm', 'layout-bar', 'list', 'lower-third', 'square', 'title', 'twitch-panel']);
@@ -121,38 +121,38 @@ test('Bloco: os 12 tamanhos nomeados, inclusive as proporções extremas e os c�
         const id = `${size.id} ${accent} r${radius}`;
         assert.deepEqual(layout.canvas, {width: size.width + 2 * size.bleed, height: size.height + 2 * size.bleed}, id);
         assert.deepEqual(layout.box, {x: size.bleed, y: size.bleed, width: size.width, height: size.height}, id);
-        assert.ok(layout.outset <= props.bleed, `${id}: o brilho cabe no bleed`);
-        for (const value of Object.values(layout.content)) assert.ok(Number.isInteger(value), `${id}: conteúdo em px inteiros`);
-        assert.ok(layout.content.width >= 1 && layout.content.height >= 1, `${id}: sobra espaço para o texto`);
-        assert.ok(rectContains(layout.box, layout.content), `${id}: conteúdo dentro da caixa`);
+        assert.ok(layout.outset <= props.bleed, `${id}: the glow fits in the bleed`);
+        for (const value of Object.values(layout.content)) assert.ok(Number.isInteger(value), `${id}: content in whole px`);
+        assert.ok(layout.content.width >= 1 && layout.content.height >= 1, `${id}: room is left for the text`);
+        assert.ok(rectContains(layout.box, layout.content), `${id}: content inside the box`);
         // The content keeps clear of the stroke, the round corners included.
         for (const [x, y] of [
           [layout.content.x, layout.content.y], [layout.content.x + layout.content.width, layout.content.y + layout.content.height],
           [layout.content.x, layout.content.y + layout.content.height], [layout.content.x + layout.content.width, layout.content.y],
         ] as const) {
-          assert.ok(roundRectSdf(layout.inner, x, y) <= 1e-9, `${id}: canto do conteúdo dentro do contorno`);
+          assert.ok(roundRectSdf(layout.inner, x, y) <= 1e-9, `${id}: content corner inside the stroke`);
         }
         // Even in a pill, the text keeps the smaller padding from the curve.
-        assert.ok(contentClearance(layout.inner, layout.content) >= Math.min(props.paddingX, props.paddingY) - 1e-9, `${id}: folga na curva`);
+        assert.ok(contentClearance(layout.inner, layout.content) >= Math.min(props.paddingX, props.paddingY) - 1e-9, `${id}: clearance at the curve`);
         if (accent === 'none') {
           assert.equal(layout.accent, null);
           assert.equal(layout.accentArc, null);
         } else if (layout.circle) {
           // A round block's accent is an arc along the inside of the stroke, clear of the text.
           assert.equal(layout.accent, null, id);
-          assert.ok(layout.accentArc && arcClearOf(layout.accentArc, layout.content), `${id}: o arco fica fora do conteúdo`);
-          assert.equal(layout.accentArc!.outer, layout.inner.width / 2, `${id}: o arco encosta por dentro do contorno`);
+          assert.ok(layout.accentArc && arcClearOf(layout.accentArc, layout.content), `${id}: the arc stays outside the content`);
+          assert.equal(layout.accentArc!.outer, layout.inner.width / 2, `${id}: the arc touches the inside of the stroke`);
         } else {
           assert.equal(layout.accentArc, null);
-          assert.ok(layout.accent && !overlaps(layout.accent, layout.content), `${id}: a barra fica fora do conteúdo`);
-          assert.ok(layout.accent && rectContains(layout.inner, layout.accent), `${id}: a barra fica dentro do contorno`);
+          assert.ok(layout.accent && !overlaps(layout.accent, layout.content), `${id}: the bar stays outside the content`);
+          assert.ok(layout.accent && rectContains(layout.inner, layout.accent), `${id}: the bar stays inside the stroke`);
         }
       }
     }
   }
 });
 
-test('Bloco: a barra de destaque desloca o conteúdo pela sua espessura, com o padding depois dela', () => {
+test('Block: the accent bar shifts the content by its thickness, with the padding after it', () => {
   const plain = getBlockLayout(parse({radius: 0}));
   const left = getBlockLayout(parse({radius: 0, accent: 'left', accentSize: 10}));
   const top = getBlockLayout(parse({radius: 0, accent: 'top', accentSize: 10}));
@@ -163,7 +163,7 @@ test('Bloco: a barra de destaque desloca o conteúdo pela sua espessura, com o p
   assert.deepEqual(left.accent, {x: 36, y: 36, width: 10, height: 352});
 });
 
-test('Bloco: num círculo o conteúdo é o quadrado inscrito, com a folga do padding até a curva', () => {
+test('Block: in a circle the content is the inscribed square, with the padding\'s clearance to the curve', () => {
   const props = parse({...sizeProps(getSize('square')), radius: 999, paddingX: 16, paddingY: 16});
   const {inner, content} = getBlockLayout(props);
   const side = (inner.width - 32) / Math.SQRT2;
@@ -176,7 +176,7 @@ test('Bloco: num círculo o conteúdo é o quadrado inscrito, com a folga do pad
   assert.ok(pill.content.height <= full && pill.content.height >= full - 4, `${pill.content.height} vs ${full}`);
 });
 
-test('Bloco: a seed nunca move a caixa, o conteúdo nem a barra', () => {
+test('Block: the seed never moves the box, the content or the bar', () => {
   for (const size of sizesForKind('block')) {
     const layout = getBlockLayout(parse({...sized(size.id), accent: 'left', seed: 1}));
     for (const seed of [-7, 42, 2026]) {
@@ -185,7 +185,7 @@ test('Bloco: a seed nunca move a caixa, o conteúdo nem a barra', () => {
   }
 });
 
-test('Bloco: brilho ou halo que não cabem no bleed são recusados com o bleed que resolve', () => {
+test('Block: a glow or halo that does not fit in the bleed is refused with the bleed that solves it', () => {
   // A box without bleed: the default neon glow is refused, and zero glow and halo are accepted.
   const twitch = {width: 320, height: 160, bleed: 0};
   assert.match(issuesOf(twitch).join(), /The glow goes past the margin: use bleed ≥ 20 or reduce the glow\./);
@@ -207,7 +207,7 @@ test('Bloco: brilho ou halo que não cabem no bleed são recusados com o bleed q
   assert.equal(blockLoopSchema.safeParse({halo: 41, bleed: 40}).success, false);
 });
 
-test('Bloco: padding ou barra que não deixam espaço para o conteúdo são recusados', () => {
+test('Block: padding or a bar that leaves no room for the content is refused', () => {
   const tiny = sizeProps(getSize('label-sm'));
   assert.match(issuesOf({...tiny, paddingY: 30}).join(), /The padding leaves no room for the content/);
   assert.match(issuesOf({...tiny, accent: 'top', accentSize: 64}).join(), /leaves no room/);
@@ -216,13 +216,13 @@ test('Bloco: padding ou barra que não deixam espaço para o conteúdo são recu
 
 // ── Legibility: what is drawn above the fill ────────────────────────────────────────────────
 
-test('Bloco: erf confere com valores de tabela', () => {
+test('Block: erf matches table values', () => {
   for (const [x, value] of [[0, 0], [0.5, 0.5204999], [1, 0.8427008], [2, 0.9953223], [-1, -0.8427008]] as const) {
     assert.ok(Math.abs(erf(x) - value) < 2e-7, `erf(${x})`);
   }
 });
 
-test('Legibilidade: nada acima do fill entra no conteúdo, e o brilho fica abaixo do limite sobre ele', () => {
+test('Legibility: nothing above the fill enters the content, and the glow over it stays below the limit', () => {
   const inputs = [
     {}, ...THEMES.map(preset),
     {strokeMotion: 'dashes', accent: 'left', accentSheen: 3},
@@ -234,27 +234,27 @@ test('Legibilidade: nada acima do fill entra no conteúdo, e o brilho fica abaix
         const props = parse({...input, ...sized(size.id), radius});
         const layout = getBlockLayout(props);
         const id = `${JSON.stringify(input).slice(0, 40)} ${size.id} r${radius}`;
-        assert.ok(contentGlowOpacity({...layout, glow: props.glow, glowStrength: props.glowStrength}) <= MAX_CONTENT_OPACITY, `${id}: brilho sobre o texto`);
+        assert.ok(contentGlowOpacity({...layout, glow: props.glow, glowStrength: props.glowStrength}) <= MAX_CONTENT_OPACITY, `${id}: glow over the text`);
         for (const frame of [0, 97, 240, 413]) {
           const layers = getBlockLayers(props, frame, 480);
           // The stroke lives in the band between the box edge and the inside of the stroke.
           for (const element of layers.stroke) {
             assert.equal(element.track, 0);
-            assert.ok(element.width <= layout.strokeWidth + 1e-9, `${id}: o traço não passa da faixa do contorno`);
+            assert.ok(element.width <= layout.strokeWidth + 1e-9, `${id}: the stroke does not go past the stroke band`);
           }
           for (const element of layers.accent) {
             if (element.type === 'rect') {
-              assert.ok(!overlaps(element, layout.content), `${id}: barra fora do conteúdo`);
+              assert.ok(!overlaps(element, layout.content), `${id}: bar outside the content`);
             } else if (element.type === 'arc' || layout.accentArc) {
               // On a circle the band and its glint are clipped to the arc, which keeps clear of the text.
-              assert.ok(layout.accentArc && arcClearOf(layout.accentArc, layout.content), `${id}: arco fora do conteúdo`);
+              assert.ok(layout.accentArc && arcClearOf(layout.accentArc, layout.content), `${id}: arc outside the content`);
               assert.ok(element.opacity <= 1);
             } else {
               // The glint is exactly as wide as the bar across it, and clipped to the inside along it.
               const across = element.nx === 0
                 ? {x: element.cx - element.length / 2, y: layout.inner.y, width: element.length, height: layout.inner.height}
                 : {x: layout.inner.x, y: element.cy - element.length / 2, width: layout.inner.width, height: element.length};
-              assert.ok(!overlaps(across, layout.content), `${id}: reflexo fora do conteúdo`);
+              assert.ok(!overlaps(across, layout.content), `${id}: glint outside the content`);
               assert.ok(element.opacity <= 1);
             }
           }
@@ -264,7 +264,7 @@ test('Legibilidade: nada acima do fill entra no conteúdo, e o brilho fica abaix
   }
 });
 
-test('Legibilidade: brilho grande com padding pequeno é recusado, e mais padding resolve', () => {
+test('Legibility: a large glow with small padding is refused, and more padding solves it', () => {
   const input = {glow: 48, bleed: 48, halo: 0, paddingX: 2, paddingY: 2, strokeWidth: 6};
   const [message] = issuesOf(input);
   assert.match(message!, /The stroke's glow would reach \d+% opacity over the text area \(the limit is 20%\): increase paddingX and paddingY or reduce glow\./);
@@ -280,7 +280,7 @@ test('Legibilidade: brilho grande com padding pequeno é recusado, e mais paddin
   assert.ok(near > far && far >= 0);
 });
 
-test('Legibilidade: o brilho é medido em 2D, e nos cantos do texto dois lados do contorno somam', () => {
+test('Legibility: the glow is measured in 2D, and at the text\'s corners two sides of the stroke add up', () => {
   // A one-sided estimate took this for 18%; at the corner of the text it is about 38%.
   const doubled = {radius: 16, paddingX: 8, paddingY: 8, strokeWidth: 8, glow: 20};
   assert.match(issuesOf(doubled).join(), /The stroke's glow would reach \d+% opacity over the text area .*increase paddingX and paddingY or reduce glow\./);
@@ -303,7 +303,7 @@ test('Legibilidade: o brilho é medido em 2D, e nos cantos do texto dois lados d
 
 // ── Motion ──────────────────────────────────────────────────────────────────────────────────
 
-test('Aliasing: contorno e preenchimento rápidos demais são recusados com a velocidade máxima, que é aceita', () => {
+test('Aliasing: a stroke and fill that are too fast are refused with the maximum speed, which is accepted', () => {
   const ants = {strokeMotion: 'dashes', dashLength: 4, gapLength: 4, strokeColors: ['#FFFFFF']};
   const [message] = issuesOf({...ants, strokeSpeed: 4000});
   assert.match(message!, /Speed too high for the dashes/);
@@ -324,29 +324,29 @@ test('Aliasing: contorno e preenchimento rápidos demais são recusados com a ve
 type Case = {id: string; input: Record<string, unknown>};
 
 const CASES: Case[] = [
-  {id: 'BlockLoop (padrão neon)', input: {}},
+  {id: 'BlockLoop (default neon)', input: {}},
   ...THEMES.map((theme) => ({id: `BlockLoop (${theme})`, input: preset(theme)})),
-  {id: 'BlockLoop (formigas, barra à esquerda com reflexo)', input: {strokeMotion: 'dashes', strokeColors: ['#22D3EE', '#E879F9', '#A78BFA'], accent: 'left', accentSheen: 2}},
-  {id: 'BlockLoop (faixa, gradiente, barra no topo com reflexo)', input: {...sizeProps(getSize('lower-third')), strokeMotion: 'gradient', strokeColors: ['#22D3EE', '#E879F9', '#A78BFA'], accent: 'top', accentSheen: 3, fill: 'stripes'}},
-  {id: 'BlockLoop (label-sm em pílula, cometas)', input: {...sizeProps(getSize('label-sm')), radius: 999, cometSpacing: 240, strokeSpeed: 300}},
-  {id: 'BlockLoop (lista, brilhos, halo pulsando)', input: {...sizeProps(getSize('list')), fill: 'sparkles', halo: 24, glowPulses: 3}},
-  {id: 'BlockLoop (painel da Twitch, sem bleed)', input: {...sizeProps(getSize('twitch-panel')), glow: 0, halo: 0, fill: 'gradient', accent: 'top', accentSheen: 1}},
+  {id: 'BlockLoop (marching ants, left bar with glint)', input: {strokeMotion: 'dashes', strokeColors: ['#22D3EE', '#E879F9', '#A78BFA'], accent: 'left', accentSheen: 2}},
+  {id: 'BlockLoop (lower third, gradient, top bar with glint)', input: {...sizeProps(getSize('lower-third')), strokeMotion: 'gradient', strokeColors: ['#22D3EE', '#E879F9', '#A78BFA'], accent: 'top', accentSheen: 3, fill: 'stripes'}},
+  {id: 'BlockLoop (label-sm as a pill, comets)', input: {...sizeProps(getSize('label-sm')), radius: 999, cometSpacing: 240, strokeSpeed: 300}},
+  {id: 'BlockLoop (list, sparkles, pulsing halo)', input: {...sizeProps(getSize('list')), fill: 'sparkles', halo: 24, glowPulses: 3}},
+  {id: 'BlockLoop (Twitch panel, no bleed)', input: {...sizeProps(getSize('twitch-panel')), glow: 0, halo: 0, fill: 'gradient', accent: 'top', accentSheen: 1}},
 ];
 
 for (const {id, input} of CASES) {
   const sample: Sampler = (scene: SceneInput, frame: number, length: number): Scene =>
     getBlockScene(parse({...input, ...scene}), frame, length);
-  test(`${id}: seed e frame determinam a cena`, () => {
+  test(`${id}: seed and frame determine the scene`, () => {
     assertDeterministic(id, sample);
     assert.notDeepEqual(sample({seed: 42}, 180, 480), sample({seed: 42}, 137, 480));
   });
-  test(`${id}: o ciclo fecha em N para 50/60 fps e durações quebradas`, () => assertPeriodic(id, sample));
+  test(`${id}: the cycle closes at N for 50/60 fps and fractional durations`, () => assertPeriodic(id, sample));
   // Everything is listed by place and every wrap is seeded off the seam: no seamExempt.
-  test(`${id}: velocidade contínua na emenda`, () => assertSeamVelocity(id, sample));
-  test(`${id}: dimensões e opacidades válidas`, () => assertValidElements(id, sample));
+  test(`${id}: continuous speed at the seam`, () => assertSeamVelocity(id, sample));
+  test(`${id}: valid dimensions and opacities`, () => assertValidElements(id, sample));
 }
 
-test('Bloco: o ciclo fecha em todos os tamanhos nomeados, em WebM e GIF, com tudo em movimento', () => {
+test('Block: the cycle closes at every named size, in WebM and GIF, with everything moving', () => {
   for (const size of sizesForKind('block')) {
     for (const theme of THEMES) {
       const props = parse({...preset(theme), ...sized(size.id), durationSeconds: 7.3, accentSheen: 1});
@@ -354,13 +354,13 @@ test('Bloco: o ciclo fecha em todos os tamanhos nomeados, em WebM e GIF, com tud
         const {durationInFrames} = getCompositionMetadata({durationSeconds: 7.3, outputFormat});
         const at = (frame: number) => getBlockScene({...props, outputFormat}, frame, durationInFrames);
         assert.deepEqual(at(durationInFrames), at(0), `${theme} ${size.id} ${outputFormat}`);
-        assert.notDeepEqual(at(durationInFrames - 1), at(0), `${theme} ${size.id}: não duplique o primeiro frame`);
+        assert.notDeepEqual(at(durationInFrames - 1), at(0), `${theme} ${size.id}: do not duplicate the first frame`);
       }
     }
   }
 });
 
-test('Bloco: o reflexo da barra só dá a volta fora dela, longe da emenda', () => {
+test('Block: the bar\'s glint wraps around only outside the bar, away from the seam', () => {
   for (const accent of ['left', 'top'] as const) {
     for (const seed of [-7, 1, 2026]) {
       const props = parse({accent, accentSheen: 1, seed});
@@ -378,10 +378,10 @@ test('Bloco: o reflexo da barra só dá a volta fora dela, longe da emenda', () 
         const previous = positions[frame - 1]!.at;
         if (at >= previous) continue;
         wraps++;
-        assert.ok(frame > 1 && frame < 480, 'a volta não cai na emenda');
+        assert.ok(frame > 1 && frame < 480, 'the wrap does not fall on the seam');
         // Before and after the jump, the glint is wholly beyond the bar's ends.
-        assert.ok(previous - width / 2 >= start + length, 'saiu pelo fim antes de voltar');
-        assert.ok(at + width / 2 <= start, 'volta antes do começo');
+        assert.ok(previous - width / 2 >= start + length, 'left past the end before wrapping');
+        assert.ok(at + width / 2 <= start, 'wraps in before the start');
       }
       assert.equal(wraps, 1, `${accent} seed ${seed}`);
     }
@@ -395,7 +395,7 @@ const render = (input: object, frame = 0) => {
   return renderToStaticMarkup(createElement(BlockFrame, {props, frame, durationInFrames: 480}));
 };
 
-test('Render: SVG do tamanho do arquivo, sem blend mode, camadas na ordem', () => {
+test('Render: SVG the size of the file, no blend mode, layers in order', () => {
   for (const theme of THEMES) {
     for (const size of sizesForKind('block')) {
       const props = parse({...preset(theme), ...sized(size.id)});
@@ -411,7 +411,7 @@ test('Render: SVG do tamanho do arquivo, sem blend mode, camadas na ordem', () =
   const accent = markup.indexOf('block-accent-clip');
   const stroke = markup.indexOf('block-stroke-glow');
   const halo = markup.indexOf('block-halo-mask');
-  assert.ok(halo >= 0 && halo < fill && fill < accent && accent < stroke, 'halo, fill, barra, contorno');
+  assert.ok(halo >= 0 && halo < fill && fill < accent && accent < stroke, 'halo, fill, bar, stroke');
   assert.doesNotMatch(render({}), /block-accent-clip/);
   assert.doesNotMatch(render({glow: 0, halo: 0}), /block-stroke-glow|block-halo/);
   // Alpha rule: transparent on WebM, composited over backgroundColor on MP4.
@@ -420,7 +420,7 @@ test('Render: SVG do tamanho do arquivo, sem blend mode, camadas na ordem', () =
   assert.match(render({guides: true}), /data-guides/);
 });
 
-test('Bloco: o reflexo do vidro é tão discreto quanto o do chat, porque passa sobre o texto', () => {
+test('Block: the glass glint is as subtle as the chat\'s, because it passes over the text', () => {
   const props = parse(preset('glass'));
   let seen = 0;
   for (const frame of [0, 100, 300, 450]) {

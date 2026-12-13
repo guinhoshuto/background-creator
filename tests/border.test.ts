@@ -31,7 +31,7 @@ const presetOf = (theme: string): Record<string, unknown> =>
 
 // ── Schema, sizes and registration ─────────────────────────────────────────────────────────
 
-test('Borda: padrões = visual neon no tamanho webcam-16x9, iguais ao literal do Root', () => {
+test('Border: defaults = the neon look at the webcam-16x9 size, equal to the Root literal', () => {
   const defaults = parse({});
   // The integrator spreads this entry into assetCatalog: it must fit the catalog's contract.
   const entry: CatalogEntry = borderCatalogEntry;
@@ -48,7 +48,7 @@ test('Borda: padrões = visual neon no tamanho webcam-16x9, iguais ao literal do
   assert.equal(defaults.outputFormat, 'webm');
 });
 
-test('Borda: layout de cada tamanho nomeado (arquivo, janela, buraco, bleed respeitado)', () => {
+test('Border: layout of every named size (file, window, hole, bleed respected)', () => {
   for (const size of BORDER_SIZES) {
     for (const radius of [0, 16, 200]) {
       for (const corners of CORNER_STYLES) {
@@ -56,14 +56,14 @@ test('Borda: layout de cada tamanho nomeado (arquivo, janela, buraco, bleed resp
         const layout = getBorderLayout(props);
         assert.deepEqual(layout.canvas, {width: size.width + 2 * size.bleed, height: size.height + 2 * size.bleed}, size.id);
         assert.deepEqual(layout.box, {x: size.bleed, y: size.bleed, width: size.width, height: size.height});
-        assert.ok(layout.hole && rectContains(layout.box, layout.hole), `${size.id}: buraco dentro da caixa`);
+        assert.ok(layout.hole && rectContains(layout.box, layout.hole), `${size.id}: hole inside the box`);
         assert.ok(layout.hole.width >= 1 && layout.hole.height >= 1);
         for (const value of [layout.box.x, layout.box.y, layout.box.width, layout.box.height, layout.hole.x, layout.hole.y]) {
-          assert.ok(Number.isInteger(value), `${size.id}: px inteiros`);
+          assert.ok(Number.isInteger(value), `${size.id}: whole px`);
         }
-        assert.ok(layout.outset <= size.bleed, `${size.id} ${corners}: nada passa do bleed`);
+        assert.ok(layout.outset <= size.bleed, `${size.id} ${corners}: nothing goes past the bleed`);
         if (size.props?.fit === 'screen') assert.equal(layout.outset, 0);
-        else assert.deepEqual(layout.content, layout.box, 'a câmera ocupa a caixa');
+        else assert.deepEqual(layout.content, layout.box, 'the camera fills the box');
         const meta = getCompositionMetadata(props, layout.canvas);
         assert.equal(meta.width % 2, 0);
         assert.equal(meta.height % 2, 0);
@@ -72,7 +72,7 @@ test('Borda: layout de cada tamanho nomeado (arquivo, janela, buraco, bleed resp
   }
 });
 
-test('Borda: a seed nunca move o layout, a janela nem os cantos', () => {
+test('Border: the seed never moves the layout, the window or the corners', () => {
   for (const corners of CORNER_STYLES) {
     const a = getBorderGeometry(parse({corners, seed: 1}));
     const b = getBorderGeometry(parse({corners, seed: 999}));
@@ -80,21 +80,21 @@ test('Borda: a seed nunca move o layout, a janela nem os cantos', () => {
   }
 });
 
-test('Borda: presets parseiam estritos em todos os tamanhos e não fixam tamanho', () => {
+test('Border: presets parse strictly at every size and do not fix the size', () => {
   for (const theme of THEMES) {
     const preset = presetOf(theme);
     for (const key of ['width', 'height', 'bleed', 'fit', 'guides']) {
-      assert.ok(!(key in preset), `border-${theme}: não fixe ${key} (o tamanho nomeado decide)`);
+      assert.ok(!(key in preset), `border-${theme}: do not fix ${key} (the named size decides)`);
     }
     assert.equal(borderLoopSchema.strict().safeParse(preset).success, true, theme);
     for (const size of BORDER_SIZES) {
       const result = borderLoopSchema.strict().safeParse({...preset, ...sizeProps(size)});
-      assert.equal(result.success, true, `border-${theme} em ${size.id}: ${result.error?.issues.map((issue) => issue.message).join(' | ')}`);
+      assert.equal(result.success, true, `border-${theme} at ${size.id}: ${result.error?.issues.map((issue) => issue.message).join(' | ')}`);
     }
   }
 });
 
-test('Borda: recusas com a saída em inglês', () => {
+test('Border: refusals with the way out in English', () => {
   const message = (input: object) => {
     const result = borderLoopSchema.safeParse(input);
     assert.equal(result.success, false, JSON.stringify(input));
@@ -146,7 +146,7 @@ test('Borda: recusas com a saída em inglês', () => {
   assert.match(message(dots), /Speed too high for the dots/);
 });
 
-test('Borda: o gradiente nas duas linhas é recusado uma vez só, com uma velocidade que resolve', () => {
+test('Border: the gradient on both lines is refused only once, with a speed that solves it', () => {
   // The second line is longer than the main one, so it never aliases first; a second refusal
   // would only name a speed the main line still refuses.
   const input = {
@@ -160,7 +160,7 @@ test('Borda: o gradiente nas duas linhas é recusado uma vez só, com uma veloci
   assert.equal(borderLoopSchema.safeParse({...input, strokeSpeed: limit + 1}).success, false);
 });
 
-test('Borda: no gradiente as duas linhas andam juntas, com as mesmas voltas da paleta, em todo tamanho', () => {
+test('Border: in the gradient both lines move together, with the same palette turns, at every size', () => {
   // Where the palette's first colour starts on a line, as a share of its colour period: the
   // first slot's mix is half a slot, so a period holds 0.5 / mix of the line's segments.
   const phaseOf = (segments: SegmentElement[], track: RoundRect) => {
@@ -175,7 +175,7 @@ test('Borda: no gradiente as duas linhas andam juntas, com as mesmas voltas da p
       const geometry = getBorderGeometry(props);
       const tracks = [geometry.tracks[TRACK_MAIN]!, geometry.tracks[TRACK_SECOND]!];
       const [mainTrack, secondTrack] = tracks as [RoundRect, RoundRect];
-      const label = `${size.id} a ${strokeSpeed} px/s`;
+      const label = `${size.id} at ${strokeSpeed} px/s`;
       const main = getStrokeMotion(props, mainTrack);
       const second = getStrokeMotion(props, secondTrack, secondLineOptions(props, geometry));
       assert.ok(main.laps >= 1, label);
@@ -203,7 +203,7 @@ test('Borda: no gradiente as duas linhas andam juntas, com as mesmas voltas da p
   }
 });
 
-test('Borda: em tela a caixa é o arquivo, então bleed diferente de 0 é recusado', () => {
+test('Border: on a screen the box is the file, so a bleed other than 0 is refused', () => {
   const issues = borderLoopSchema.safeParse({fit: 'screen', width: 1920, height: 1080}).error!.issues;
   assert.deepEqual(issues.map((issue) => [issue.path, issue.message]), [
     [['bleed'], 'On a screen border the box is the whole file: use bleed 0 (or --size fullscreen / fullscreen-vertical).'],
@@ -258,10 +258,10 @@ const paintedPoints = (props: BorderLoopProps, frame: number): Painted[] => {
     if (element.type === 'bracket') {
       const track = geometry.tracks[element.track]!;
       for (const point of samplePerimeter(track, element.s, element.s + element.length, 2)) {
-        points.push({...point, reach: element.width / 2, what: 'colchete'});
+        points.push({...point, reach: element.width / 2, what: 'bracket'});
       }
     } else {
-      points.push({x: element.x, y: element.y, reach: element.size / 2, what: 'joia'});
+      points.push({x: element.x, y: element.y, reach: element.size / 2, what: 'gem'});
     }
   }
   return points;
@@ -273,31 +273,31 @@ const assertHoleAndBleed = (props: BorderLoopProps, frame: number, label: string
   for (const point of paintedPoints(props, frame)) {
     const where = `${label} ${point.what} (${point.x}, ${point.y})`;
     const clearance = roundRectSdf(layout.holeShape, point.x, point.y);
-    assert.ok(clearance >= point.reach - 1e-6, `${where}: a ${clearance} px do buraco`);
+    assert.ok(clearance >= point.reach - 1e-6, `${where}: ${clearance} px from the hole`);
     if (layout.fit === 'window') {
       // The glow spreads `glow` px beyond the paint; all of it must stay in the file.
       const margin = point.reach + (point.what.startsWith('side') ? 0 : props.glow) - 1e-6;
       assert.ok(point.x - margin >= 0 && point.y - margin >= 0
-        && point.x + margin <= layout.canvas.width && point.y + margin <= layout.canvas.height, `${where}: dentro do arquivo`);
+        && point.x + margin <= layout.canvas.width && point.y + margin <= layout.canvas.height, `${where}: inside the file`);
     } else {
       const box = layout.box;
       assert.ok(point.x - point.reach >= box.x - 1e-6 && point.y - point.reach >= box.y - 1e-6
         && point.x + point.reach <= box.x + box.width + 1e-6
-        && point.y + point.reach <= box.y + box.height + 1e-6, `${where}: dentro da tela`);
+        && point.y + point.reach <= box.y + box.height + 1e-6, `${where}: inside the screen`);
     }
   }
 };
 
 // Mutations that fail it with the side on (mutations-b.json, test tests/border.test.ts): dropping
 // refineSideHole from the frame's refine, the side moved 3·depth down, the side's hole shrunk into the window.
-test('Borda: nada entra no buraco e nada sai do bleed, em todo tamanho nomeado e todo movimento', () => {
+test('Border: nothing enters the hole and nothing leaves the bleed, at every named size and every motion', () => {
   for (const size of BORDER_SIZES) {
     for (const radius of [0, 24, 200]) {
       for (const lines of [1, 2]) {
         for (const strokeMotion of STROKE_MOTIONS) {
           const corners = CORNER_STYLES[(STROKE_MOTIONS.indexOf(strokeMotion) + lines) % CORNER_STYLES.length]!;
           const props = parse({...sizeProps(size), radius, lines, strokeMotion, corners, strokePulses: 2, cornerPulses: 2});
-          for (const frame of [0, 173]) assertHoleAndBleed(props, frame, `${size.id} r${radius} ${lines} linha(s) ${strokeMotion}`);
+          for (const frame of [0, 173]) assertHoleAndBleed(props, frame, `${size.id} r${radius} ${lines} line(s) ${strokeMotion}`);
         }
       }
     }
@@ -315,23 +315,23 @@ test('Borda: nada entra no buraco e nada sai do bleed, em todo tamanho nomeado e
           if (!result.success) continue;
           deepest = depth;
           const props = result.data;
-          const label = `${size.id} r${radius} faixa ${thickness} lateral ${depth}`;
+          const label = `${size.id} r${radius} band ${thickness} side ${depth}`;
           const {geometry, side} = getBorderSceneParts(props, 0, 480);
           assert.equal(side.length, 1, label);
           assertHoleAndBleed(props, 0, label);
           const shape = sideShape(geometry.layout.outer, depth);
           const hole = sideHole(geometry.layout.window);
           for (const point of samplePerimeter(hole, 0, perimeterLength(hole), 4)) {
-            assert.ok(roundRectSdf(shape, point.x, point.y) <= 1e-6, `${label}: o furo (${point.x}, ${point.y}) dentro da cópia`);
+            assert.ok(roundRectSdf(shape, point.x, point.y) <= 1e-6, `${label}: the hole (${point.x}, ${point.y}) inside the copy`);
           }
         }
-        assert.ok(deepest >= 3, `${size.id} r${radius} faixa ${thickness}: lateral ${deepest}`);
+        assert.ok(deepest >= 3, `${size.id} r${radius} band ${thickness}: side ${deepest}`);
       }
     }
   }
 });
 
-test('Borda: webcam-square com raio 200 vira redonda, com joias e colchetes fora do círculo', () => {
+test('Border: webcam-square with radius 200 turns round, with gems and brackets outside the circle', () => {
   for (const corners of ['brackets', 'jewels'] as const) {
     const props = parse({...sizeProps(getSize('webcam-square')), radius: 200, corners});
     const {layout, tracks} = getBorderGeometry(props);
@@ -365,10 +365,10 @@ const closingOf = (markup: string, start: number) => {
     depth += match[0] === '</g>' ? -1 : 1;
     if (depth === 0) return match.index + 4;
   }
-  throw new Error('grupo sem fechamento');
+  throw new Error('group without a closing tag');
 };
 
-test('Borda: a máscara do buraco cobre tudo o que é desenhado, em todo tamanho e movimento', () => {
+test('Border: the hole mask covers everything drawn, at every size and motion', () => {
   for (const size of BORDER_SIZES) {
     for (const strokeMotion of STROKE_MOTIONS) {
       for (const radius of [0, 200]) {
@@ -377,19 +377,19 @@ test('Borda: a máscara do buraco cobre tudo o que é desenhado, em todo tamanho
         const {layout, band} = getBorderGeometry(props);
         const markup = render(props, 211);
         const svg = /<svg width="(\d+)" height="(\d+)" viewBox="0 0 \d+ \d+"[^>]*>([\s\S]*)<\/svg>/.exec(markup);
-        assert.ok(svg, 'um SVG do tamanho do arquivo');
+        assert.ok(svg, 'one SVG the size of the file');
         assert.deepEqual([Number(svg[1]), Number(svg[2])], [layout.canvas.width, layout.canvas.height], size.id);
         const inner = svg[3]!;
         assert.doesNotMatch(markup, /mix-blend-mode|NaN|Infinity|undefined|data-guides/);
         // The hole is black in the mask, and the masked group holds everything up to the end.
-        assert.ok(inner.includes(`d="${roundRectPath(layout.holeShape)}" fill="#000000"`), 'o buraco é preto na máscara');
+        assert.ok(inner.includes(`d="${roundRectPath(layout.holeShape)}" fill="#000000"`), 'the hole is black in the mask');
         assert.ok(inner.startsWith('<g><defs><mask id="border-frame-hole" maskUnits="userSpaceOnUse" x="0" y="0"'));
         const masked = inner.indexOf('<g mask="url(#border-frame-hole)">');
         assert.ok(masked > 0);
         const outerClose = closingOf(inner, 0);
-        assert.equal(outerClose, inner.length, `${size.id}: nada é desenhado fora do grupo da moldura`);
+        assert.equal(outerClose, inner.length, `${size.id}: nothing is drawn outside the frame group`);
         const tail = inner.slice(closingOf(inner, masked));
-        assert.equal(tail, layout.fit === 'screen' ? '</g></g>' : '</g>', `${size.id}: nada depois do grupo mascarado`);
+        assert.equal(tail, layout.fit === 'screen' ? '</g></g>' : '</g>', `${size.id}: nothing after the masked group`);
         assert.equal(inner.includes('clip-path="url(#border-frame-box)"'), layout.fit === 'screen');
         // The fill is clipped to the band without the window and, on a screen, to the file's corners.
         assert.ok(inner.includes(`d="${roundRectPath(band)}${roundRectPath(layout.window)}" clip-rule="evenodd"`));
@@ -404,7 +404,7 @@ test('Borda: a máscara do buraco cobre tudo o que é desenhado, em todo tamanho
   assert.match(render(parse({guides: true})), /data-guides/);
 });
 
-test('Borda: em volta de uma janela os cantos da caixa são foscos, para a câmera ficar arredondada', () => {
+test('Border: around a window the box corners are matte, so the camera looks rounded', () => {
   for (const theme of THEMES) {
     for (const size of BORDER_SIZES) {
       const props = parse({...presetOf(theme), ...sizeProps(size)});
@@ -414,19 +414,19 @@ test('Borda: em volta de uma janela os cantos da caixa são foscos, para a câme
       if (layout.fit === 'window' && props.shape === 'circle') {
         // A round webcam: the band never reaches the box's corners, so the mask rounds the camera
         // and the band keeps the fill's own translucency all the way round.
-        assert.doesNotMatch(markup, /data-matte/, `${theme} ${size.id}: o anel redondo fica translúcido`);
+        assert.doesNotMatch(markup, /data-matte/, `${theme} ${size.id}: the round ring stays translucent`);
       } else if (layout.fit === 'window') {
         // Opaque: no opacity on the path, and no group around it but the band's clip.
         assert.match(markup, matte, `${theme} ${size.id}`);
         assert.match(markup, /<g clip-path="url\(#border-band-clip\)"><path [^>]*data-matte="true"><\/path>/, `${theme} ${size.id}`);
       } else {
-        assert.doesNotMatch(markup, /data-matte/, `${theme} ${size.id}: numa tela não há câmera nos cantos`);
+        assert.doesNotMatch(markup, /data-matte/, `${theme} ${size.id}: on a screen there is no camera in the corners`);
       }
     }
   }
 });
 
-test('Borda: a moldura nunca passa do próprio contorno; até raio (1 + √2)·espessura ela cobre os cantos da câmera', () => {
+test('Border: the frame never goes past its own outline; up to radius (1 + √2)·thickness it covers the camera\'s corners', () => {
   const bandClip = (markup: string) => /<clipPath id="border-band-clip"[^>]*>([\s\S]*?)<\/clipPath>/.exec(markup)![1]!;
   for (const theme of THEMES) {
     for (const size of BORDER_SIZES.filter((entry) => entry.props?.fit !== 'screen')) {
@@ -447,7 +447,7 @@ test('Borda: a moldura nunca passa do próprio contorno; até raio (1 + √2)·e
         const covered = corners.every(([x, y]) => roundRectSdf(band, x, y) <= 1e-9);
         assert.equal(covered, layout.window.radius <= limit + 1e-9, label);
         // The matte is drawn exactly while it rounds the camera off.
-        assert.equal(/data-matte/.test(render(props)), covered, `${label}: fosco só enquanto cobre os cantos`);
+        assert.equal(/data-matte/.test(render(props)), covered, `${label}: matte only while it covers the corners`);
       }
     }
   }
@@ -461,19 +461,19 @@ test('Borda: a moldura nunca passa do próprio contorno; até raio (1 + √2)·e
 
 const maskOf = (input: object) => parse(getBorderMask(parse(input))!);
 
-test('Máscara: cada tamanho de janela tem a sua, do tamanho da câmera, com a janela branca e opaca', () => {
+test('Mask: every window size has its own, the size of the camera, with the window white and opaque', () => {
   assert.equal(parse({}).mask, false);
   for (const size of BORDER_SIZES) {
     for (const radius of [0, 16, 200, 999]) {
       const frame = parse({...sizeProps(size), radius});
       const maskProps = getBorderMask(frame);
       if (size.props?.fit === 'screen') {
-        assert.equal(maskProps, null, `${size.id}: a tela não precisa de máscara`);
+        assert.equal(maskProps, null, `${size.id}: the screen needs no mask`);
         continue;
       }
       if (size.props?.shape !== 'circle' && radius === 0) {
         // Square corners: the mask would be an opaque rectangle that OBS stretches over the whole camera.
-        assert.equal(maskProps, null, `${size.id}: cantos retos não têm máscara`);
+        assert.equal(maskProps, null, `${size.id}: square corners have no mask`);
         continue;
       }
       const props = parse(maskProps!);
@@ -488,7 +488,7 @@ test('Máscara: cada tamanho de janela tem a sua, do tamanho da câmera, com a j
         canvas: {width: size.width, height: size.height}, box: {x: 0, y: 0, width: size.width, height: size.height},
         content: {x: 0, y: 0, width: size.width, height: size.height}, outset: 0,
       });
-      assert.equal(getBorderMask(props), null, 'uma máscara não tem máscara');
+      assert.equal(getBorderMask(props), null, 'a mask has no mask');
       const markup = render(props);
       const svg = /<svg width="(\d+)" height="(\d+)"[^>]*>([\s\S]*)<\/svg>/.exec(markup)!;
       assert.deepEqual([Number(svg[1]), Number(svg[2])], [size.width, size.height]);
@@ -505,7 +505,7 @@ test('Máscara: cada tamanho de janela tem a sua, do tamanho da câmera, com a j
   });
 });
 
-test('Máscara: a mesma em todos os temas para o mesmo tamanho e raio', () => {
+test('Mask: the same in every theme for the same size and radius', () => {
   for (const size of BORDER_SIZES.filter((entry) => entry.props?.fit !== 'screen')) {
     const masks = THEMES.map((theme) => getBorderMask(parse({...presetOf(theme), ...sizeProps(size), radius: 20})));
     for (const mask of masks) assert.deepEqual(mask, masks[0], size.id);
@@ -514,7 +514,7 @@ test('Máscara: a mesma em todos os temas para o mesmo tamanho e raio', () => {
   }
 });
 
-test('Máscara: só janela, sem bleed, em PNG e transparente; recusas com a saída em inglês', () => {
+test('Mask: window only, no bleed, in PNG and transparent; refusals with the way out in English', () => {
   const mask = {...sizeProps(getSize('webcam-16x9')), mask: true, bleed: 0, outputFormat: 'png'};
   assert.equal(borderLoopSchema.safeParse(mask).success, true);
   const messages = (input: object) => borderLoopSchema.safeParse(input).error!.issues.map((issue) => [issue.path.join('.'), issue.message]);
@@ -538,20 +538,20 @@ test('Máscara: só janela, sem bleed, em PNG e transparente; recusas com a saí
       ...getBorderMask(parse(presetOf('neon')))!, seed: scene.seed ?? 1,
       ...(scene.durationSeconds === undefined ? {} : {durationSeconds: scene.durationSeconds}),
     }), frame, length);
-  const label = 'BorderLoop máscara';
-  test(`${label}: a seed não muda nada e a cena é sempre a mesma`, () => {
+  const label = 'BorderLoop mask';
+  test(`${label}: the seed changes nothing and the scene is always the same`, () => {
     assertDeterministic(label, sample, {seeded: false});
     assert.deepEqual(sample({seed: 7}, 0, 480), sample({seed: 8}, 311, 480));
   });
-  test(`${label}: o ciclo fecha em N (imagem parada)`, () => assertPeriodic(label, sample, {moving: false}));
-  test(`${label}: velocidade contínua na emenda`, () => assertSeamVelocity(label, sample));
-  test(`${label}: dimensões e opacidades válidas`, () => assertValidElements(label, sample));
-  test(`${label}: sem velocidade para relatar`, () => {
+  test(`${label}: the cycle closes at N (still image)`, () => assertPeriodic(label, sample, {moving: false}));
+  test(`${label}: continuous speed at the seam`, () => assertSeamVelocity(label, sample));
+  test(`${label}: valid dimensions and opacities`, () => assertValidElements(label, sample));
+  test(`${label}: no speed to report`, () => {
     assert.deepEqual(getBorderMotion(maskOf(presetOf('neon'))), {strokeSpeed: 0, fillSpeed: 0});
   });
 }
 
-test('Borda: o vão entre a faixa e a segunda linha fica vazio, na janela e na tela', () => {
+test('Border: the gap between the band and the second line stays empty, on the window and on the screen', () => {
   for (const size of [getSize('webcam-16x9'), getSize('fullscreen')]) {
     for (const radius of [0, 24]) {
       const props = parse({...sizeProps(size), radius, lines: 2, lineGap: 8, fill: 'solid'});
@@ -569,7 +569,7 @@ test('Borda: o vão entre a faixa e a segunda linha fica vazio, na janela e na t
   }
 });
 
-test('Borda: os brilhos cobrem a faixa com a mesma densidade em todo tamanho', () => {
+test('Border: the sparkles cover the band with the same density at every size', () => {
   for (const theme of ['pastel', 'halloween']) {
     // Embers come and go at their own places, so their count on the band is averaged over the cycle.
     const FRAMES = [0, 60, 120, 180, 240, 300, 360, 420];
@@ -589,7 +589,7 @@ test('Borda: os brilhos cobrem a faixa com a mesma densidade em todo tamanho', (
           // resting place, a disc within its reach plus one orbit, so the centre, one orbit off it,
           // lies within the reach plus two orbits.
           const reach = 2.5 * 0.2 * props.fillScale + 2 * 0.15 * props.fillScale;
-          for (const {x, y} of sparks) assert.ok(roundRectSdf(layout.window, x, y) >= -reach - 1e-6, `${theme} ${sizeId}: brilho na janela`);
+          for (const {x, y} of sparks) assert.ok(roundRectSdf(layout.window, x, y) >= -reach - 1e-6, `${theme} ${sizeId}: sparkle in the window`);
         }
       }
       return (perimeterLength(getBorderGeometry(props).tracks[0]) * FRAMES.length) / onFrame;
@@ -597,7 +597,7 @@ test('Borda: os brilhos cobrem a faixa com a mesma densidade em todo tamanho', (
     const reference = perSpark('webcam-16x9');
     for (const size of BORDER_SIZES) {
       const spacing = perSpark(size.id);
-      assert.ok(spacing > 0.75 * reference && spacing < 1.33 * reference, `${theme} ${size.id}: um brilho a cada ${spacing} px (webcam: ${reference})`);
+      assert.ok(spacing > 0.75 * reference && spacing < 1.33 * reference, `${theme} ${size.id}: one sparkle every ${spacing} px (webcam: ${reference})`);
     }
   }
 });
@@ -607,17 +607,17 @@ test('Borda: os brilhos cobrem a faixa com a mesma densidade em todo tamanho', (
 type Case = {id: string; input: object; moving?: boolean; seeded?: boolean};
 
 const CASES: Case[] = [
-  {id: 'padrão (neon)', input: {}},
+  {id: 'default (neon)', input: {}},
   ...THEMES.map((theme) => ({id: `preset ${theme}`, input: presetOf(theme)})),
-  ...THEMES.map((theme) => ({id: `preset ${theme} em fullscreen`, input: {...presetOf(theme), ...sizeProps(getSize('fullscreen'))}})),
-  {id: 'webcam-square redonda com joias', input: {...sizeProps(getSize('webcam-square')), radius: 200, corners: 'jewels'}},
-  {id: 'fullscreen-vertical com colchetes', input: {...sizeProps(getSize('fullscreen-vertical')), corners: 'brackets', lines: 2}},
-  ...STROKE_MOTIONS.map((strokeMotion) => ({id: `movimento ${strokeMotion}`, input: {strokeMotion, lines: 2, strokePulses: 3}})),
-  {id: 'formigas de 3 cores, sem cantos', input: {strokeMotion: 'dashes', corners: 'none', lines: 1, strokeSpeed: 300}},
-  {id: 'gradiente nas duas linhas', input: {strokeMotion: 'gradient', corners: 'none', lines: 2, glowPulses: 2}},
-  {id: 'listras na faixa grossa', input: {fill: 'stripes', fillColors: ['#0B0620', '#22D3EE'], thickness: 24, glow: 8}},
+  ...THEMES.map((theme) => ({id: `preset ${theme} at fullscreen`, input: {...presetOf(theme), ...sizeProps(getSize('fullscreen'))}})),
+  {id: 'round webcam-square with gems', input: {...sizeProps(getSize('webcam-square')), radius: 200, corners: 'jewels'}},
+  {id: 'fullscreen-vertical with brackets', input: {...sizeProps(getSize('fullscreen-vertical')), corners: 'brackets', lines: 2}},
+  ...STROKE_MOTIONS.map((strokeMotion) => ({id: `motion ${strokeMotion}`, input: {strokeMotion, lines: 2, strokePulses: 3}})),
+  {id: '3-colour marching ants, no corners', input: {strokeMotion: 'dashes', corners: 'none', lines: 1, strokeSpeed: 300}},
+  {id: 'gradient on both lines', input: {strokeMotion: 'gradient', corners: 'none', lines: 2, glowPulses: 2}},
+  {id: 'stripes on the thick band', input: {fill: 'stripes', fillColors: ['#0B0620', '#22D3EE'], thickness: 24, glow: 8}},
   {
-    id: 'parada',
+    id: 'still',
     input: {strokeMotion: 'still', strokeColors: ['#22D3EE'], corners: 'none', lines: 1, glowPulses: 0},
     moving: false,
     seeded: false,
@@ -628,26 +628,26 @@ for (const {id, input, moving, seeded} of CASES) {
   const sample: Sampler = (scene: SceneInput, frame: number, length: number): Scene =>
     getBorderScene(parse({...input, ...scene}), frame, length);
   const label = `BorderLoop ${id}`;
-  test(`${label}: seed e frame determinam a cena`, () => assertDeterministic(label, sample, {seeded: seeded ?? true}));
-  test(`${label}: o ciclo fecha em N para 50/60 fps e durações quebradas`, () => assertPeriodic(label, sample, {moving: moving ?? true}));
-  test(`${label}: velocidade contínua na emenda`, () => assertSeamVelocity(label, sample));
-  test(`${label}: dimensões e opacidades válidas`, () => assertValidElements(label, sample));
+  test(`${label}: seed and frame determine the scene`, () => assertDeterministic(label, sample, {seeded: seeded ?? true}));
+  test(`${label}: the cycle closes at N for 50/60 fps and fractional durations`, () => assertPeriodic(label, sample, {moving: moving ?? true}));
+  test(`${label}: continuous speed at the seam`, () => assertSeamVelocity(label, sample));
+  test(`${label}: valid dimensions and opacities`, () => assertValidElements(label, sample));
 }
 
-test('Borda: a cena padrão passa na mesma varredura do registro genérico (frame 137 ≠ 180)', () => {
+test('Border: the default scene passes the same scan as the generic registry (frame 137 ≠ 180)', () => {
   const sample = (seed: number, frame: number) => getBorderScene(parse({seed}), frame, 480);
   assert.notDeepEqual(sample(42, 180), sample(42, 137));
   assert.notDeepEqual(sample(43, 137), sample(42, 137));
 });
 
-test('Borda: o halo sai da borda externa para o bleed, só em volta de uma janela', () => {
+test('Border: the halo spreads from the outer edge into the bleed, only around a window', () => {
   const size = getSize('webcam-16x9');
   const props = parse({...sizeProps(size), corners: 'none', halo: 24});
   const {layout, totalThickness} = getBorderGeometry(props);
   assert.equal(layout.outset, totalThickness + 24);
   const markup = render(props, 60);
   // Blurred from the frame's outer edge and masked out of it, so nothing of it lands on the band or the window.
-  assert.ok(markup.includes(`d="${roundRectPath(layout.outer)}" fill="#000000"`), 'o halo é mascarado fora da moldura');
+  assert.ok(markup.includes(`d="${roundRectPath(layout.outer)}" fill="#000000"`), 'the halo is masked outside the frame');
   assert.equal(getBorderSceneParts(props, 60, 480).halo.length, 1);
   // Beyond the bleed it is refused with the bleed that holds it, which is accepted.
   const wide = {...sizeProps(size), corners: 'none', halo: 40};

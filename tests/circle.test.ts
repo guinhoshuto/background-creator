@@ -54,7 +54,7 @@ const arcClearOf = (arc: AccentArc, area: Rect) =>
 
 // ── The shape prop ──────────────────────────────────────────────────────────────────────────
 
-test('Forma: bloco e borda começam retangulares; circulo é uma opção do schema, com descrição em inglês', () => {
+test('Shape: block and border start rectangular; circle is a schema option, with an English description', () => {
   assert.deepEqual(PANEL_SHAPES, ['rectangle', 'circle']);
   for (const schema of [blockLoopSchema, borderLoopSchema]) {
     assert.equal(schema.parse({}).shape, 'rectangle');
@@ -66,7 +66,7 @@ test('Forma: bloco e borda começam retangulares; circulo é uma opção do sche
   }
 });
 
-test('Forma: o círculo pede largura igual à altura, com a saída na mensagem', () => {
+test('Shape: a circle needs width equal to height, with the way out in the message', () => {
   assert.deepEqual(messagesOf(blockLoopSchema, {shape: 'circle'}), [[
     'shape', 'A circle needs equal width and height (the box is 640×360): use --size circle-sm, circle or circle-lg, make width and height equal or use shape rectangle.',
   ]]);
@@ -82,7 +82,7 @@ test('Forma: o círculo pede largura igual à altura, com a saída na mensagem',
   assert.deepEqual(messagesOf(borderLoopSchema, {shape: 'circle', mask: true, bleed: 0, outputFormat: 'png'})[0]![0], 'shape');
 });
 
-test('Forma: moldura de tela não pode ser círculo; a mensagem aponta a câmera redonda', () => {
+test('Shape: a screen frame cannot be a circle; the message points to the round webcam', () => {
   const screen = {...sized('fullscreen'), width: 1080, height: 1080, shape: 'circle'};
   assert.deepEqual(messagesOf(borderLoopSchema, screen), [[
     'shape', 'A screen border follows the screen, which is rectangular: use shape rectangle with fit screen, or fit window for a round camera (--size webcam-round).',
@@ -96,14 +96,14 @@ test('Forma: moldura de tela não pode ser círculo; a mensagem aponta a câmera
   assert.equal(borderLoopSchema.safeParse({...wide, shape: 'rectangle'}).success, true);
 });
 
-test('Forma: no círculo o raio é metade do lado, diga o radius o que disser', () => {
+test('Shape: in a circle the radius is half the side, whatever radius says', () => {
   for (const radius of [0, 16, 200, 1920]) {
     assert.equal(shapeRadius({shape: 'circle', radius, width: 400, height: 400}), 200);
     assert.equal(shapeRadius({shape: 'rectangle', radius, width: 400, height: 400}), radius);
     const round = getBlockLayout(parseBlock({...sized('circle'), radius}));
     assert.equal(round.shape.radius, 160);
     assert.ok(round.circle && isCircle(round.shape) && isCircle(round.inner) && isCircle(round.track));
-    assert.deepEqual(round, getBlockLayout(parseBlock({...sized('circle'), radius: 7})), 'o raio pedido não muda nada');
+    assert.deepEqual(round, getBlockLayout(parseBlock({...sized('circle'), radius: 7})), 'the requested radius changes nothing');
     const window = getBorderGeometry(parseBorder({...sized('webcam-round'), radius})).layout;
     assert.deepEqual([window.window.radius, window.holeShape.radius], [200, 200]);
   }
@@ -116,7 +116,7 @@ test('Forma: no círculo o raio é metade do lado, diga o radius o que disser', 
 
 // ── Named sizes ─────────────────────────────────────────────────────────────────────────────
 
-test('Tamanhos redondos: caixa quadrada, bleed, arquivo = caixa + 2·bleed e forma fixada pelo tamanho', () => {
+test('Round sizes: square box, bleed, file = box + 2·bleed and shape fixed by the size', () => {
   const expected = {
     'circle-sm': [160, 24, 208], circle: [320, 32, 384], 'circle-lg': [480, 32, 544],
     'webcam-round-sm': [280, 48, 376], 'webcam-round': [400, 48, 496], 'webcam-round-lg': [560, 48, 656],
@@ -144,7 +144,7 @@ test('Tamanhos redondos: caixa quadrada, bleed, arquivo = caixa + 2·bleed e for
   assert.doesNotMatch(getSize('webcam-square').use, /radius 200/);
 });
 
-test('Tamanhos redondos: um tamanho retangular desenha retângulo mesmo sobre um preset redondo, e vice-versa', () => {
+test('Round sizes: a rectangular size draws a rectangle even over a round preset, and vice versa', () => {
   const roundPreset = {...presetOf('border', 'neon'), shape: 'circle'};
   const rect = parseBorder({...roundPreset, ...sized('webcam-16x9')});
   assert.equal(rect.shape, 'rectangle');
@@ -157,7 +157,7 @@ test('Tamanhos redondos: um tamanho retangular desenha retângulo mesmo sobre um
   assert.equal(card.shape, 'rectangle');
 });
 
-test('Tamanhos redondos: quadrado e círculo da mesma caixa são produtos diferentes, também no nome', () => {
+test('Round sizes: square and circle of the same box are different products, in the name too', () => {
   const box = {width: 400, height: 400, bleed: 48, fit: 'window'};
   assert.equal(matchNamedSize('border', box)?.id, 'webcam-square');
   assert.equal(matchNamedSize('border', {...box, shape: 'rectangle'})?.id, 'webcam-square');
@@ -179,7 +179,7 @@ test('Tamanhos redondos: quadrado e círculo da mesma caixa são produtos difere
 
 // ── The text area in a circle ───────────────────────────────────────────────────────────────
 
-test('Bloco redondo: o texto vai no quadrado centralizado, em px inteiros, com o maior padding até o contorno', () => {
+test('Round block: the text goes in the centred square, in whole px, with the larger padding to the stroke', () => {
   const inputs = [{}, ...THEMES.map((theme) => presetOf('block', theme)), {accent: 'top', accentSize: 20, paddingX: 4, paddingY: 30}];
   for (const input of inputs) {
     for (const id of ROUND_BLOCKS) {
@@ -188,17 +188,17 @@ test('Bloco redondo: o texto vai no quadrado centralizado, em px inteiros, com o
       const label = `${JSON.stringify(input).slice(0, 30)} ${id}`;
       const {inner, content} = layout;
       const centre = {x: layout.box.x + layout.box.width / 2, y: layout.box.y + layout.box.height / 2};
-      for (const value of Object.values(content)) assert.ok(Number.isInteger(value), `${label}: px inteiros`);
-      assert.equal(content.width, content.height, `${label}: quadrado`);
-      assert.equal(content.width % 2, 0, `${label}: lado par, centrado em px inteiros`);
-      assert.deepEqual([content.x + content.width / 2, content.y + content.height / 2], [centre.x, centre.y], `${label}: centralizado`);
+      for (const value of Object.values(content)) assert.ok(Number.isInteger(value), `${label}: whole px`);
+      assert.equal(content.width, content.height, `${label}: square`);
+      assert.equal(content.width % 2, 0, `${label}: even side, centred on whole px`);
+      assert.deepEqual([content.x + content.width / 2, content.y + content.height / 2], [centre.x, centre.y], `${label}: centred`);
       // Every corner keeps the accent and the larger padding from the inside of the stroke…
       const inset = (props.accent === 'none' ? 0 : props.accentSize) + Math.max(props.paddingX, props.paddingY);
-      assert.ok(contentClearance(inner, content) >= inset - 1e-9, `${label}: folga até o contorno`);
+      assert.ok(contentClearance(inner, content) >= inset - 1e-9, `${label}: clearance to the stroke`);
       assert.ok(rectContains(layout.box, content));
       // …and it is the largest such square: two more pixels would cross that line.
       const bigger = {x: content.x - 1, y: content.y - 1, width: content.width + 2, height: content.height + 2};
-      assert.ok(contentClearance(inner, bigger) < inset, `${label}: o maior quadrado que cabe`);
+      assert.ok(contentClearance(inner, bigger) < inset, `${label}: the largest square that fits`);
       // The glow stays under the legibility limit over it.
       assert.ok(contentGlowOpacity({...layout, glow: props.glow, glowStrength: props.glowStrength}) <= MAX_CONTENT_OPACITY, label);
     }
@@ -207,7 +207,7 @@ test('Bloco redondo: o texto vai no quadrado centralizado, em px inteiros, com o
   assert.deepEqual(ROUND_BLOCKS.map((id) => getBlockLayout(parseBlock(sized(id))).content.width), [72, 186, 298]);
 });
 
-test('Bloco redondo: padding ou barra que não deixam espaço são recusados com a saída', () => {
+test('Round block: padding or a bar that leaves no room is refused with the way out', () => {
   const small = sized('circle-sm');
   assert.deepEqual(messagesOf(blockLoopSchema, {...small, paddingX: 80}), [
     ['padding', 'The padding leaves no room for the content: reduce padding or strokeWidth, or enlarge the box.'],
@@ -222,7 +222,7 @@ test('Bloco redondo: padding ou barra que não deixam espaço são recusados com
 
 // ── Decorations on a circle ─────────────────────────────────────────────────────────────────
 
-test('Bloco redondo: o destaque é um arco de 120° por dentro do contorno, à esquerda ou no topo, fora do texto', () => {
+test('Round block: the accent is a 120° arc inside the stroke, on the left or at the top, clear of the text', () => {
   assert.equal(ACCENT_ARC_SPREAD, Math.PI / 3);
   for (const id of ROUND_BLOCKS) {
     for (const accent of ['left', 'top'] as const) {
@@ -233,11 +233,11 @@ test('Bloco redondo: o destaque é um arco de 120° por dentro do contorno, à e
         const arc = layout.accentArc!;
         assert.equal(layout.accent, null, label);
         assert.deepEqual([arc.nx, arc.ny], accent === 'left' ? [-1, 0] : [0, -1], label);
-        assert.equal(arc.width, accentSize, `${label}: espessura fixa em px`);
+        assert.equal(arc.width, accentSize, `${label}: fixed thickness in px`);
         // Its outer edge is the inside of the stroke, concentric with the panel.
         assert.equal(arc.outer, layout.inner.width / 2);
         assert.deepEqual([arc.cx, arc.cy], [layout.inner.x + arc.outer, layout.inner.y + arc.outer]);
-        assert.ok(arcClearOf(arc, layout.content), `${label}: o arco não chega ao texto`);
+        assert.ok(arcClearOf(arc, layout.content), `${label}: the arc does not reach the text`);
         const [element] = getBlockLayers(props, 0, 480).accent;
         assert.deepEqual(element, {type: 'arc', ...arc, color: props.accentColor, opacity: 1});
         // The band's path: two arcs of the circle and the two radial ends, 120° apart.
@@ -258,7 +258,7 @@ test('Bloco redondo: o destaque é um arco de 120° por dentro do contorno, à e
   assert.match(markup, new RegExp(`<path d="${arcBandPath(getBlockLayout(props).accentArc!).replace(/[.]/g, '\\.')}" fill="${props.accentColor}" opacity="1"></path>`));
 });
 
-test('Bloco redondo: o reflexo do destaque dá voltas inteiras pelo meio do arco, tangente a ele, sem pulo', () => {
+test('Round block: the accent\'s glint makes whole turns through the middle of the arc, tangent to it, without a jump', () => {
   for (const accent of ['left', 'top'] as const) {
     for (const seed of [-7, 1, 2026]) {
       const props = parseBlock({...sized('circle'), accent, accentSize: 10, accentSheen: 2, seed});
@@ -271,10 +271,10 @@ test('Bloco redondo: o reflexo do destaque dá voltas inteiras pelo meio do arco
         assert.equal(sheen.type, 'sheen');
         if (sheen.type !== 'sheen') continue;
         const radius = Math.hypot(sheen.cx - arc.cx, sheen.cy - arc.cy);
-        assert.ok(Math.abs(radius - middle) < 1e-9, 'no meio da faixa');
+        assert.ok(Math.abs(radius - middle) < 1e-9, 'in the middle of the band');
         // Tangent: its motion direction is perpendicular to the radius.
-        assert.ok(Math.abs((sheen.cx - arc.cx) * sheen.nx + (sheen.cy - arc.cy) * sheen.ny) < 1e-6, 'tangente');
-        assert.equal(sheen.length, arc.width, 'tão largo quanto a faixa');
+        assert.ok(Math.abs((sheen.cx - arc.cx) * sheen.nx + (sheen.cy - arc.cy) * sheen.ny) < 1e-6, 'tangent');
+        assert.equal(sheen.length, arc.width, 'as wide as the band');
         // Never a jump: one frame moves it 2 turns / 480 frames of the circle at most.
         if (previous) assert.ok(Math.hypot(sheen.cx - previous.cx, sheen.cy - previous.cy) <= (2 * 2 * Math.PI * middle) / 480 + 1e-9);
         previous = sheen;
@@ -289,19 +289,19 @@ test('Bloco redondo: o reflexo do destaque dá voltas inteiras pelo meio do arco
   }
 });
 
-test('Redondo: o reflexo de cima acende só o arco de cima do círculo, sumindo até o meio', () => {
+test('Round: the top glint lights only the top arc of the circle, fading out by the middle', () => {
   const props = parseBlock({...sized('circle'), rimLight: 0.9, paddingX: 24, paddingY: 24});
   const [rim] = getBlockLayers(props, 0, 480).rim;
   const inner = getBlockLayout(props).inner;
   assert.ok(rim);
-  assert.equal(rim.corner, rim.width / 2, 'o traço é o próprio círculo');
-  assert.equal(rim.hold, 0, 'nenhum trecho reto para segurar a luz');
-  assert.equal(rim.fade, rim.height / 2, 'some até o meio da altura');
+  assert.equal(rim.corner, rim.width / 2, 'the stroke is the circle itself');
+  assert.equal(rim.hold, 0, 'no straight stretch to hold the light');
+  assert.equal(rim.fade, rim.height / 2, 'fades out by half the height');
   assert.ok(Math.abs(roundRectSdf(inner, rim.x + rim.width / 2, rim.y - 0.5)) < 1e-9);
   const markup = renderToStaticMarkup(createElement(BlockFrame, {props, frame: 0, durationInFrames: 480}));
   const gradient = /<linearGradient id="block-rim-rim-0"[^>]*y1="([\d.]+)"[^>]*y2="([\d.]+)">([\s\S]*?)<\/linearGradient>/.exec(markup)!;
   assert.equal(Number(gradient[2]) - Number(gradient[1]), rim.height / 2);
-  assert.equal((gradient[3]!.match(/<stop/g) ?? []).length, 2, 'do topo aceso ao meio apagado, sem patamar');
+  assert.equal((gradient[3]!.match(/<stop/g) ?? []).length, 2, 'from a lit top to a dark middle, without a plateau');
   // A rectangle keeps its hold over the top corners.
   const [flat] = getBlockLayers(parseBlock({rimLight: 0.9}), 0, 480).rim;
   assert.ok(flat && flat.hold === flat.corner && flat.hold > 0);
@@ -311,20 +311,20 @@ test('Redondo: o reflexo de cima acende só o arco de cima do círculo, sumindo 
   assert.ok(bandRim && bandRim.hold === 0 && bandRim.corner === bandRim.width / 2);
 });
 
-test('Bloco redondo: fundo, halo e reflexo do vidro seguem o círculo (recorte e halo pelo mesmo contorno)', () => {
+test('Round block: the fill, the halo and the glass glint follow the circle (clip and halo by the same outline)', () => {
   for (const theme of THEMES) {
     const props = parseBlock({...presetOf('block', theme), ...sized('circle')});
     const layout = getBlockLayout(props);
     const markup = renderToStaticMarkup(createElement(BlockFrame, {props, frame: 100, durationInFrames: 480}));
     const circle = roundRectPath(layout.shape);
     assert.match(markup, new RegExp(`<clipPath id="block-fill-clip"[^>]*><path d="${circle.replace(/[.]/g, '\\.')}"`), theme);
-    if (props.halo > 0) assert.ok(markup.includes(`<path d="${circle}" fill="#000000">`), `${theme}: o halo é mascarado pelo círculo`);
+    if (props.halo > 0) assert.ok(markup.includes(`<path d="${circle}" fill="#000000">`), `${theme}: the halo is masked by the circle`);
   }
 });
 
 // ── Round borders ───────────────────────────────────────────────────────────────────────────
 
-test('Borda redonda: a janela é um disco transparente, e tudo o que sai da caixa cabe no bleed', () => {
+test('Round border: the window is a transparent disc, and everything that leaves the box fits in the bleed', () => {
   for (const theme of THEMES) {
     for (const id of ROUND_BORDERS) {
       for (const corners of ['none', 'brackets', 'jewels'] as const) {
@@ -336,7 +336,7 @@ test('Borda redonda: a janela é um disco transparente, e tudo o que sai da caix
         // The hole is the whole disc, the window itself, and its reported rect lies inside it.
         assert.deepEqual(layout.holeShape, {...layout.box, radius: side / 2}, label);
         assert.deepEqual(layout.hole, inscribedRect(layout.holeShape), label);
-        assert.ok(isCircle(geometry.band) && isCircle(layout.outer) && geometry.tracks.every(isCircle), `${label}: concêntricos`);
+        assert.ok(isCircle(geometry.band) && isCircle(layout.outer) && geometry.tracks.every(isCircle), `${label}: concentric`);
         assert.ok(layout.outset <= props.bleed, `${label}: outset ${layout.outset} ≤ bleed ${props.bleed}`);
         // Brackets: four arcs outside the band, centred on the diagonals, their outer edge within the outset.
         const centre = {x: layout.box.x + side / 2, y: layout.box.y + side / 2};
@@ -344,29 +344,29 @@ test('Borda redonda: a janela é um disco transparente, e tudo o que sai da caix
           const track = geometry.tracks[2];
           const mid = pointAt(track, s);
           const angle = Math.atan2(mid.y - centre.y, mid.x - centre.x);
-          assert.ok(Math.abs(Math.abs(Math.cos(angle)) - Math.SQRT1_2) < 1e-9, `${label}: na diagonal`);
-          assert.ok(half < (Math.PI / 4) * (track.width / 2), `${label}: não fecham um anel`);
+          assert.ok(Math.abs(Math.abs(Math.cos(angle)) - Math.SQRT1_2) < 1e-9, `${label}: on the diagonal`);
+          assert.ok(half < (Math.PI / 4) * (track.width / 2), `${label}: they do not close a ring`);
           const edge = track.width / 2 + geometry.cornerWidth / 2;
           assert.ok(edge - side / 2 <= geometry.cornerOutset + 1e-9, label);
           for (const point of samplePerimeter(track, s - half, s + half, 2)) {
-            assert.ok(Math.abs(roundRectSdf(layout.outer, point.x, point.y) - props.cornerGap - geometry.cornerWidth / 2) < 1e-6, `${label}: por fora da moldura`);
+            assert.ok(Math.abs(roundRectSdf(layout.outer, point.x, point.y) - props.cornerGap - geometry.cornerWidth / 2) < 1e-6, `${label}: outside the frame`);
             const reach = Math.max(layout.box.x - point.x, point.x - (layout.box.x + side), layout.box.y - point.y, point.y - (layout.box.y + side));
-            assert.ok(reach + geometry.cornerWidth / 2 <= geometry.cornerOutset + 1e-9, `${label}: dentro do outset`);
+            assert.ok(reach + geometry.cornerWidth / 2 <= geometry.cornerOutset + 1e-9, `${label}: within the outset`);
           }
         }
         // Gems: on the ring at the diagonals, never touching the hole.
         for (const gem of corners === 'jewels' ? geometry.gems : []) {
           const angle = Math.atan2(gem.y - centre.y, gem.x - centre.x);
-          assert.ok(Math.abs(Math.abs(Math.cos(angle)) - Math.SQRT1_2) < 1e-9, `${label}: joia na diagonal`);
-          assert.ok(roundRectSdf(layout.holeShape, gem.x, gem.y) >= props.gemSize / 2 - 1e-9, `${label}: joia fora do buraco`);
-          assert.ok(roundRectSdf(geometry.band, gem.x, gem.y) <= props.gemSize / 2, `${label}: joia sobre o anel`);
+          assert.ok(Math.abs(Math.abs(Math.cos(angle)) - Math.SQRT1_2) < 1e-9, `${label}: gem on the diagonal`);
+          assert.ok(roundRectSdf(layout.holeShape, gem.x, gem.y) >= props.gemSize / 2 - 1e-9, `${label}: gem clear of the hole`);
+          assert.ok(roundRectSdf(geometry.band, gem.x, gem.y) <= props.gemSize / 2, `${label}: gem on the ring`);
         }
       }
     }
   }
 });
 
-test('Borda redonda: os colchetes têm o mesmo comprimento em px em todo tamanho redondo, e cornerSize o controla', () => {
+test('Round border: the brackets have the same length in px at every round size, and cornerSize controls it', () => {
   const bracketLength = (id: string, cornerSize: number) => {
     const geometry = getBorderGeometry(parseBorder({...presetOf('border', 'neon'), corners: 'brackets', cornerSize, ...sized(id)}));
     const lengths = geometry.brackets.map(({half}) => 2 * half);
@@ -377,7 +377,7 @@ test('Borda redonda: os colchetes têm o mesmo comprimento em px em todo tamanho
     // An arc of 4·cornerSize px (112 px at the default), whatever the circle's size.
     for (const id of ROUND_BORDERS) assert.ok(Math.abs(bracketLength(id, cornerSize) - 4 * cornerSize) < 1e-9, `${id} ${cornerSize}`);
   }
-  assert.ok(bracketLength('webcam-round', 40) > bracketLength('webcam-round', 28), 'cornerSize muda o colchete redondo');
+  assert.ok(bracketLength('webcam-round', 40) > bracketLength('webcam-round', 28), 'cornerSize changes the round bracket');
   // A long bracket stops at 70% of a quarter, so the four never close into a ring.
   for (const id of ROUND_BORDERS) {
     const geometry = getBorderGeometry(parseBorder({...presetOf('border', 'neon'), corners: 'brackets', cornerSize: 512, ...sized(id)}));
@@ -391,7 +391,7 @@ test('Borda redonda: os colchetes têm o mesmo comprimento em px em todo tamanho
   assert.ok(Math.abs(bracketLength('webcam-square', 40) - bracketLength('webcam-square', 28) - 24) < 1e-9);
 });
 
-test('Borda redonda: nada é desenhado dentro do disco, em nenhum frame', () => {
+test('Round border: nothing is drawn inside the disc, in any frame', () => {
   for (const theme of THEMES) {
     const props = parseBorder({...presetOf('border', theme), ...sized('webcam-round-sm')});
     const markup = renderToStaticMarkup(createElement(BorderFrame, {props, frame: 123, durationInFrames: 480}));
@@ -404,7 +404,7 @@ test('Borda redonda: nada é desenhado dentro do disco, em nenhum frame', () => 
   }
 });
 
-test('Borda redonda: formigas, cometas e gradiente em P = 2πr, voltas inteiras, e recusa de aliasing no limite', () => {
+test('Round border: marching ants, comets and gradient on P = 2πr, whole turns, and aliasing refused at the limit', () => {
   for (const id of ROUND_BORDERS) {
     const track = getBorderGeometry(parseBorder(sized(id))).tracks[0];
     const r = track.width / 2;
@@ -422,7 +422,7 @@ test('Borda redonda: formigas, cometas e gradiente em P = 2πr, voltas inteiras,
       const props = parseBorder({...sized(id), strokeMotion, strokeColors: ['#22D3EE', '#E879F9', '#A78BFA'], ...extra});
       const motion = getStrokeMotion(props, track);
       assert.ok(Number.isInteger(motion.count) && motion.count >= 1, `${id} ${strokeMotion}`);
-      assert.ok(Math.abs(motion.count * motion.period - perimeter) < 1e-6, `${id} ${strokeMotion}: n·período = P`);
+      assert.ok(Math.abs(motion.count * motion.period - perimeter) < 1e-6, `${id} ${strokeMotion}: n·period = P`);
       assert.equal(motion.laps, lapsFor(props.strokeSpeed, props.durationSeconds, motion.period * motion.unitsPerPeriod));
       assert.ok(Number.isInteger(motion.laps) && motion.laps >= 1);
     }
@@ -437,7 +437,7 @@ test('Borda redonda: formigas, cometas e gradiente em P = 2πr, voltas inteiras,
   }
 });
 
-test('Redondos: o ciclo fecha em N para cada tema e tamanho redondo, em WebM e GIF', () => {
+test('Round: the cycle closes at N for every theme and round size, in WebM and GIF', () => {
   for (const theme of THEMES) {
     for (const outputFormat of ['webm', 'gif'] as const) {
       const {durationInFrames} = getCompositionMetadata({durationSeconds: 7.3, outputFormat});
@@ -454,21 +454,21 @@ test('Redondos: o ciclo fecha em N para cada tema e tamanho redondo, em WebM e G
   }
 });
 
-test('Redondos: a velocidade continua na emenda também no círculo grande, com o reflexo do destaque a toda', () => {
+test('Round: the speed stays continuous at the seam on the large circle too, with the accent glint at full speed', () => {
   // The glint turns round the biggest circle four times a cycle; near the top of its circle one
   // coordinate barely moves while it accelerates hard, which the scan must not take for a seam.
   const blockSample: Sampler = (input, frame, length) => getBlockScene(parseBlock({
     ...sized('circle-lg'), fill: 'stripes', fillSpeed: 48, strokeMotion: 'dashes', accent: 'left', accentSheen: 4,
     glowPulses: 4, halo: 32, ...input,
   }), frame, length);
-  assertSeamVelocity('BlockLoop (círculo-g, máximos)', blockSample);
+  assertSeamVelocity('BlockLoop (circle-lg, maximums)', blockSample);
   for (const theme of THEMES) {
     for (const accent of ['left', 'top'] as const) {
       assertSeamVelocity(`BlockLoop ${theme} circle-lg ${accent}`, (input, frame, length) =>
         getBlockScene(parseBlock({...presetOf('block', theme), ...sized('circle-lg'), accent, accentSheen: 4, ...input}), frame, length));
     }
   }
-  assertSeamVelocity('BorderLoop (webcam-round-lg, máximos)', (input, frame, length) => getBorderScene(parseBorder({
+  assertSeamVelocity('BorderLoop (webcam-round-lg, maximums)', (input, frame, length) => getBorderScene(parseBorder({
     ...sized('webcam-round-lg'), fill: 'dots', fillColors: ['#0B0620', '#E879F9'], strokeMotion: 'gradient', lines: 2,
     corners: 'jewels', cornerPulses: 4, glowPulses: 4, ...input,
   }), frame, length));
@@ -483,7 +483,7 @@ test('Redondos: a velocidade continua na emenda também no círculo grande, com 
 
 // ── The round webcam's mask ─────────────────────────────────────────────────────────────────
 
-test('Máscara redonda: um disco branco do tamanho da câmera, com a forma no nome', () => {
+test('Round mask: a white disc the size of the webcam, with the shape in the name', () => {
   for (const id of ROUND_BORDERS) {
     const side = getSize(id).width;
     for (const theme of THEMES) {
@@ -491,7 +491,7 @@ test('Máscara redonda: um disco branco do tamanho da câmera, com a forma no no
       assert.deepEqual(maskProps, {
         width: side, height: side, shape: 'circle', radius: side / 2, fit: 'window', mask: true, bleed: 0,
         outputFormat: 'png', transparent: true,
-      }, `${theme} ${id}: a mesma em todos os temas`);
+      }, `${theme} ${id}: the same in every theme`);
       const mask = parseBorder(maskProps);
       assert.deepEqual(getBorderMaskElement(mask), {
         type: 'mask-window', x: 0, y: 0, width: side, height: side, corner: side / 2, color: '#FFFFFF', opacity: 1,
@@ -503,7 +503,7 @@ test('Máscara redonda: um disco branco do tamanho da câmera, com a forma no no
   }
 });
 
-test('CLI: --size webcam-round e circulo nomeiam o arquivo, e a máscara sai com --bleed 0', () => {
+test('CLI: --size webcam-round and circle name the file, and the mask comes out with --bleed 0', () => {
   const cli = (...args: string[]) => parseRenderArgs(args);
   for (const [composition, id] of [['BorderLoop', 'webcam-round'], ['BorderLoop', 'webcam-round-lg'], ['BlockLoop', 'circle'], ['BlockLoop', 'circle-sm']] as const) {
     const kind = composition === 'BorderLoop' ? 'border' : 'block';
@@ -515,15 +515,15 @@ test('CLI: --size webcam-round e circulo nomeiam o arquivo, e a máscara sai com
   }
   const mask = resolveExport(buildExportOptions(cli('BorderLoop', '--size', 'webcam-round', '--bleed', '0', '--format', 'png'), {mask: true}));
   assert.equal(path.basename(mask.output), 'BorderLoop-webcam-round-mask.png');
-  assert.equal((mask.props as {radius: number}).radius, 16, 'o radius pedido fica nas props…');
-  assert.equal(getBorderMaskElement(mask.props as BorderLoopProps).corner, 200, '…mas a máscara é o disco');
+  assert.equal((mask.props as {radius: number}).radius, 16, 'the requested radius stays in the props…');
+  assert.equal(getBorderMaskElement(mask.props as BorderLoopProps).corner, 200, '…but the mask is the disc');
   assert.throws(() => resolveExport(buildExportOptions(cli('BorderLoop', '--size', 'webcam-round', '--format', 'png'), {mask: true})),
     /use bleed 0 \(with --size, add --bleed 0\)/);
 });
 
 // ── Packs ───────────────────────────────────────────────────────────────────────────────────
 
-test('Packs: os tamanhos redondos entram em webm e png (bordas estáticas só em png), e cada câmera redonda leva a sua máscara', () => {
+test('Packs: the round sizes ship in webm and png (static borders only in png), and every round webcam gets its mask', () => {
   for (const name of THEMES) {
     const manifest = JSON.parse(readFileSync(new URL(`../packs/${name}.json`, import.meta.url), 'utf8')) as PackManifest;
     const plan = planPack(manifest, realPackDeps);
@@ -534,24 +534,24 @@ test('Packs: os tamanhos redondos entram em webm e png (bordas estáticas só em
     // The kits also ship every size without ornaments (variant plain).
     const kit = (KIT_THEMES as readonly string[]).includes(name);
     for (const id of ROUND_BLOCKS.filter(() => kit)) {
-      for (const format of ['webm', 'png']) assert.ok(files.includes(`text-boxes/${name}-${id}-plain.${format}`), `${name}: ${id} sem enfeites`);
+      for (const format of ['webm', 'png']) assert.ok(files.includes(`text-boxes/${name}-${id}-plain.${format}`), `${name}: ${id} without ornaments`);
     }
     // A kit may ship its borders as still PNG only (STATIC_ONLY).
     const borderFormats = isStaticOnly(name, 'BorderLoop') ? ['png'] : ['webm', 'png'];
     for (const id of ROUND_BORDERS) {
       for (const format of borderFormats) assert.ok(files.includes(`borders/${name}-${id}.${format}`), `${name}: ${id}.${format}`);
-      if (kit) for (const format of borderFormats) assert.ok(files.includes(`borders/${name}-${id}-plain.${format}`), `${name}: ${id} sem enfeites`);
+      if (kit) for (const format of borderFormats) assert.ok(files.includes(`borders/${name}-${id}-plain.${format}`), `${name}: ${id} without ornaments`);
       // OBS stretches the mask to the camera, so every round webcam shares one disc, named after
       // webcam-round and drawn at the widest round size.
       const mask = plan.find((file) => file.output.endsWith(`masks/${name}-webcam-round-mask.png`))!;
-      assert.ok(mask, `${name}: máscara de ${id}`);
+      assert.ok(mask, `${name}: mask of ${id}`);
       assert.deepEqual([mask.exportProps.shape, mask.exportProps.radius, mask.canvas.width], ['circle', 280, 560]);
       for (const file of plan.filter((entry) => entry.size === id && entry.role !== 'mask')) assert.equal(file.mask, mask.output);
     }
     // The square webcam keeps its own (rounded-rect) mask; with square corners it has none.
     const square = plan.find((file) => file.output.endsWith(`masks/${name}-webcam-square-mask.png`));
     assert.equal(square?.exportProps.shape, maskGroupsOf(name).of('webcam-square') ? 'rectangle' : undefined, name);
-    assert.ok(!plan.some((file) => /round-(sm|lg)-mask/.test(file.output)), `${name}: um disco só`);
+    assert.ok(!plan.some((file) => /round-(sm|lg)-mask/.test(file.output)), `${name}: a single disc`);
     // Kits: the background (one per variant where KIT_BACKGROUND_VARIANTS names some), 24 sizes with ornaments (no screens, no
     // Twitch panel) and 26 without, in two formats, plus one mask per window shape, shared by both (seven with rounded corners:
     // maskGroupsOf), and each loose sticker KIT_STICKERS names, in two formats. Dies with: a variant dropped from
@@ -570,7 +570,7 @@ test('Packs: os tamanhos redondos entram em webm e png (bordas estáticas só em
   }
 });
 
-test('Packs: dois temas com raios diferentes dividem a mesma máscara redonda', () => {
+test('Packs: two themes with different radii share the same round mask', () => {
   const border = (preset: string, format: 'webm' | 'png') => ({composition: 'BorderLoop', preset, sizes: ['webcam-round'], formats: [format]});
   const plan = planPack({name: 'test', items: [border('border-neon', 'webm'), border('border-pastel', 'png')]}, realPackDeps);
   assert.deepEqual(plan.filter((file) => file.role === 'mask').map((file) => path.posix.basename(file.output)), ['test-webcam-round-mask.png']);
