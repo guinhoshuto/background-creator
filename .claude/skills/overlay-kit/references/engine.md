@@ -31,12 +31,12 @@ A set never imports `registry.ts`, `render.tsx` or an `index.ts` (import cycle; 
 
 ## 2. One string for theme, pack and presets
 
-- Theme = pack name = preset suffix. `tests/pack.test.ts` reads `packs/<theme>.json` and checks `pack.name === <file>`, then looks up items by preset `chat-<theme>`, `block-<theme>`, `border-<theme>` (test "os manifestos seguem o schema…").
-- `tests/overlay-registry.test.ts` ("cada preset de tema…") requires the `presets/(chat|block|border)-*.json` files to equal `tests/helpers/themes.ts:expectedPresetFiles()` exactly: a preset without a theme, or a theme without its three presets, fails.
+- Theme = pack name = preset suffix. `tests/pack.test.ts` reads `packs/<theme>.json` and checks `pack.name === <file>`, then looks up items by preset `chat-<theme>`, `block-<theme>`, `border-<theme>` (test "the manifests follow the schema…").
+- `tests/overlay-registry.test.ts` ("every theme preset passes the strict schema…") requires the `presets/(chat|block|border)-*.json` files to equal `tests/helpers/themes.ts:expectedPresetFiles()` exactly: a preset without a theme, or a theme without its three presets, fails.
 - A kit theme may have any name: `tests/helpers/themes.ts:KIT_SETS` maps each kit theme to the ornament set its presets wear, and `kitThemeOf(set)` finds the kit of a set (it throws unless exactly one kit wears it). Until 2026-10-10 the tests derived the theme as `halloween-<set>`; the vaporwave-horizon kit generalized them:
   - `tests/helpers/ornament-harness.ts:registerOrnamentHarness` runs the presets of `kitThemeOf(set)`;
   - `tests/ornaments-scale.test.ts:inputOf` reads the `kitThemeOf(set)` presets for every id in `ORNAMENT_SET_IDS`, so every set needs its kit;
-  - `tests/pack.test.ts` ("halloween-backgrounds traz o fundo de cada kit…") expects `packs/halloween-backgrounds.json` to hold the backgrounds of `BACKGROUND_PACK_KITS['halloween-backgrounds']`, with variant = theme minus `halloween-`; a new kit's background joins no background pack unless one is planned.
+  - `tests/pack.test.ts` ("halloween-backgrounds carries the background of each Halloween kit…") expects `packs/halloween-backgrounds.json` to hold the backgrounds of `BACKGROUND_PACK_KITS['halloween-backgrounds']`, with variant = theme minus `halloween-`; a new kit's background joins no background pack unless one is planned.
   A new kit adds its theme to `KIT_THEMES` and its set to `KIT_SETS` (the type makes the second mandatory).
 - No set id may start with another set's id plus `-` (`tests/test-kit.test.ts`): `test:kit` globs `tests/ornaments-harness-<set>*.test.ts`.
 
@@ -82,9 +82,9 @@ A new set adds an enum value, not a field: the `Root.tsx` literals and `ROOT_DEF
 | `cover` (hides back) | panel shape | outer edge, nonzero | outer edge, nonzero |
 | back room | yes | yes (under the band) | none: `place.ts:maxExtentAt` returns −∞ |
 
-- Screens: every placement must be front (`ornament-harness.ts`, "em tela só na frente"); a hero that is back elsewhere goes front there.
+- Screens: every placement must be front (`ornament-harness.ts`, "on a screen, front only"); a hero that is back elsewhere goes front there.
 - Round outlines: `place.ts:cornerSlots` gives the 45° points; on a round block with an accent, `slotsOffAccent` drops the two slots under the 120° arc (`left`: TL, BL; `top`: TL, TR).
-- `frame.glow` is the kind's glow; at 0 every element's `light` must be 0 (`ornament-harness.ts`, "sem brilho (painel da Twitch), sem luz").
+- `frame.glow` is the kind's glow; at 0 every element's `light` must be 0 (`ornament-harness.ts`, "no glow (Twitch panel), no light").
 
 ## 6. Placement and room
 
@@ -94,7 +94,7 @@ A new set adds an enum value, not a field: the `Root.tsx` literals and `ROOT_DEF
 - `fitMotif(frame, corner, {motif, layer, nominal, min, ratio?, prefer?, range?, hero?})`: `nominal` and `min` are extents; extent = min(nominal, room); dropped below `min`. With `hero: true` the threshold is min(min, floorHalf(nominal)).
 - Non-corner spots (edges, rows): validate with `fitsAt`; `scanAround`, `enclosingCircle` help.
 - The hero first; `place` returns `[]` when the hero fits nowhere, and `refineOrnaments` refuses with `ornamentWayOut(frame)` (the texts are in `docs/kits-halloween.md` §2.3). Secondary motifs that miss their minimum are dropped, so the count is fixed per props and size.
-- `OrnamentSet.minExtent` ≤ 12 px, checked by the harness ("o mínimo do principal cabe…").
+- `OrnamentSet.minExtent` ≤ 12 px, checked by the harness ("the hero's minimum fits…").
 - Check placements without rendering: `npm run ornaments:report -- <pack>` (slot, layer, size, extent, room, dropped motifs; `scripts/ornament-rows.ts`).
 
 ## 7. ornamentSize and ornamentScale
@@ -102,7 +102,7 @@ A new set adds an enum value, not a field: the `Root.tsx` literals and `ROOT_DEF
 - `ornamentSize` is the hero's nominal size in fixed px; each set defines what it measures (diameter, wingspan, height, radius) and the ratios and caps of the other motifs in its header comment.
 - Room clamps it per slot; it never follows the box.
 - `ornamentScale` grows sizes, caps, strokes and spacing together and measures room at that scale: s = 2 needs about twice the bleed for the same motifs. At 1 the layout has no `scale` key and no transform (`tests/ornaments-scale.test.ts`).
-- The kit packs fix the two scaled items exactly: `webcam-16x9-lg` `{bleed: 72, ornamentScale: 1.5}`, `gameplay` `{bleed: 96, ornamentScale: 2}` (`tests/pack.test.ts`, "os manifestos seguem o schema…").
+- The kit packs fix the two scaled items exactly: `webcam-16x9-lg` `{bleed: 72, ornamentScale: 1.5}`, `gameplay` `{bleed: 96, ornamentScale: 2}` (`tests/pack.test.ts`, "the manifests follow the schema…").
 - The stream layout grid's pieces (`layout-game`, `layout-cam`, `layout-chat`, `layout-chat-tall`, `layout-bar`) ship with ornaments as one item per kind and style with `{ornamentReach: 12}`, half the gutter (`LAYOUT_ORNAMENT_REACH`): `tests/stream-grid.test.ts` places every one at its slot and fails when a motif enters a neighbour's frame.
 
 ## 8. Build and render: what a new set gets wrong first
@@ -123,29 +123,29 @@ The contract is in `docs/kits-halloween.md` §2.4 and `types.ts:OrnamentBase`; c
 
 ## 9. Sizes that bind a kit
 
-The harness requires a kit preset to place its hero at every named size of every kind, including sizes the kit does not ship (`registerOrnamentHarness`, "o preset põe o motivo principal em todo tamanho"):
+The harness requires a kit preset to place its hero at every named size of every kind, including sizes the kit does not ship (`registerOrnamentHarness`, "the preset places the hero motif at every size"):
 
 - `twitch-panel` (`src/sizes.ts`): bleed 0, glow 0, halo 0. `paintLimit` is the box, so the motifs live in the padding pockets, crisp, with no light. The kits do not ship it (`pack.test.ts`); the classic themes do, as GIF + PNG, item props only `transparent`, `paddingX`, `paddingY` (`TWITCH_PANEL_KEYS`).
 - `fullscreen`, `fullscreen-vertical`: bleed 0, `fit: 'screen'`, front only. The kits ship them only as `plain`.
-- Round sizes: the 45° slots; round borders must also keep `outset ≤ bleed` with `corners` forced to `none`, `brackets` and `jewels` (`tests/circle.test.ts`, "Borda redonda: a janela é um disco…").
+- Round sizes: the 45° slots; round borders must also keep `outset ≤ bleed` with `corners` forced to `none`, `brackets` and `jewels` (`tests/circle.test.ts`, "Round border: the window is a transparent disc…").
 - The pack's item props are checked too (`kitProps`, `packItemProps` in `tests/helpers/ornament-kinds.ts`).
 
 ## 10. Preset rules the tests enforce
 
-- All kinds: strict parse alone and merged with every size's props; no `width`, `height`, `bleed`, `fit` or `guides` (`overlay-registry.test.ts`, "cada preset de tema…"). The preset never fixes a size.
-- Duration and seed come from the background: each overlay preset's `durationSeconds` and `seed` equal the pack background's parsed values (`pack.test.ts`, "cada kit traz o seu fundo…").
+- All kinds: strict parse alone and merged with every size's props; no `width`, `height`, `bleed`, `fit` or `guides` (`overlay-registry.test.ts`, "every theme preset passes the strict schema…"). The preset never fixes a size.
+- Duration and seed come from the background: each overlay preset's `durationSeconds` and `seed` equal the pack background's parsed values (`pack.test.ts`, "each kit carries its own background…").
 - Chat: `strokeWidth` 2–3, or exactly the weight the theme has in `CHAT_STROKE_WIDTHS` (`tests/helpers/themes.ts`: a named exception per theme, added only with the owner's yes; `sticker-pop` takes 6, its block's and frames' ink line); a header (`layout.header` non-null, so `headerHeight` > 0); `glow` > 0, since the render test expects `<filter id="chat-stroke-glow"` for every preset (`tests/chat.test.ts`; `sticker-pop`, a flat look, keeps `glow: 2`, `glowStrength: 0.25`). The header keep-out spans the band's whole width minus `padding` (`ChatLoop.tsx:getChatLayout`), so a row of motifs beside the title is not a set's job: the window buttons are kind fields (below).
 - Paper pieces (`sticker-pop`, 2026-11-21) use three engine fields no other kit sets: `strokeMargin` and `strokeMarginColor` (chat and block: a flat band outside the outline, refused with `strokeSides: top-bottom`); `depth` and `depthColor` (all kinds: a flat side down and to the right, which needs `fillOpacity: 1`, and on a border `lines: 1`; a set must keep its motifs off the right, the bottom and the BR corner, where it shows); and the title buttons, `titleButtonSize`, `titleButtonGap`, `titleButtonInset`, `titleButtonColors`, on the chat's header, a block's top bar (`accent: top`) and a border's `titleBarHeight` (rectangular windows only; it needs `corners: none` and `lines: 1`). On a border with a title bar, nothing goes on the top or its corners. Field tables: `docs/overlays.md`, Controls.
 - A flat ink line zeroes what the kind lights by default: `strokeCore: 0` (the block's default 0.9 draws the 6 px line indigo, lavender, indigo) and, on the chat, `headerLineOpacity: 1` (default 0.9, a paler header divider). The `sticker-pop` art review caught both against the mock (2026-11-22).
 - A moving gradient fill shows a different end of `fillColors` on each frame, and the pack's PNG is frame 0, so the colour order sets the still's look: check frame 0 against the mock (the `sticker-pop` block needed salmon first to show its strong pink on top, 2026-11-22).
-- Block: frame 0 ≠ frame 200 (`block.test.ts`, "presets dos oito temas…") and frame N−1 ≠ frame 0 at every size ("o ciclo fecha em todos os tamanhos…"); legibility ≤ 0.2 over the text at every size.
-- Border: sets `thickness` (read as a number in `border.test.ts`, "a moldura nunca passa do próprio contorno…"); kit presets use `corners: "none"` (harness).
+- Block: frame 0 ≠ frame 200 (`block.test.ts`, "the eight themes' presets…") and frame N−1 ≠ frame 0 at every size ("the cycle closes at every named size…"); legibility ≤ 0.2 over the text at every size.
+- Border: sets `thickness` (read as a number in `border.test.ts`, "the frame never goes past its own outline…"); kit presets use `corners: "none"` (harness).
 - Kit presets set `ornaments` to their set (harness).
 
 ## 11. Speed across sizes
 
 - Every moving layer of every theme preset stays within ±35% of the speed it asks for, on every named size of its kind (`tests/helpers/speed-table.ts:SPEED_TOLERANCE`, `tests/speed-consistency.test.ts`). `DOCUMENTED_MINIMUMS` is empty: no exceptions.
-- Every kind × theme × size needs a moving layer; `pulse` and `still` do not count (`speed-consistency.test.ts`, "a tabela cobre todos os temas…").
+- Every kind × theme × size needs a moving layer; `pulse` and `still` do not count (`speed-consistency.test.ts`, "the table covers every theme…").
 - Why it bites: laps are whole and at least one (`perimeter.ts:lapsFor`), and the period is fitted to the track (`perimeter.ts:fitPeriod`), so a short track or a slow speed sits on the one-lap floor.
 - Minimum `strokeSpeed` for a two-colour `gradient` to pass on every named size, measured on 2026-10-08 with the kinds' default geometry (re-run the test with the real preset):
 

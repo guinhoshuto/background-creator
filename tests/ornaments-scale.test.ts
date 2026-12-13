@@ -26,7 +26,7 @@ const inputOf = (set: OrnamentSetId, id: string, extra: Record<string, unknown>)
   return {kind, input: {...ORNAMENT_KINDS[kind].preset(kitThemeOf(set)), ...sizeProps(size), ...extra}};
 };
 
-test('ornamentScale: o conjunto é posto na moldura reduzida por 1/s, e o que sai da caixa (× s) cabe no bleed', () => {
+test('ornamentScale: the set is placed on the frame shrunk by 1/s, and what leaves the box (× s) fits in the bleed', () => {
   for (const set of ORNAMENT_SET_IDS) {
     for (const [id, bleed, scale] of CASES) {
       const {kind, input} = inputOf(set, id, {bleed});
@@ -36,32 +36,32 @@ test('ornamentScale: o conjunto é posto na moldura reduzida por 1/s, e o que sa
       const props = adapter.parse({...input, ornamentScale: scale});
       const layout = adapter.ornamentLayout(props);
       assert.equal(layout.scale, scale, where);
-      assert.deepEqual(layout.frame, scaleOrnamentFrame(real.frame, 1 / scale), `${where}: moldura reduzida`);
-      assert.deepEqual(layout.placements, ORNAMENT_REGISTRY[set].place(layout.frame, {ornamentSize: props.ornamentSize}), `${where}: lugares`);
-      assert.ok(layout.placements.length > 0, `${where}: o principal cabe`);
+      assert.deepEqual(layout.frame, scaleOrnamentFrame(real.frame, 1 / scale), `${where}: shrunk frame`);
+      assert.deepEqual(layout.placements, ORNAMENT_REGISTRY[set].place(layout.frame, {ornamentSize: props.ornamentSize}), `${where}: places`);
+      assert.ok(layout.placements.length > 0, `${where}: the main motif fits`);
       const outset = ornamentOutset(layout.frame, layout.placements) * scale;
-      assert.ok(outset <= adapter.outset(props) + 1e-9, `${where}: o outset inclui os enfeites (${outset})`);
-      assert.ok(adapter.outset(props) <= props.bleed + 1e-9, `${where}: tudo cabe no bleed`);
+      assert.ok(outset <= adapter.outset(props) + 1e-9, `${where}: the outset includes the ornaments (${outset})`);
+      assert.ok(adapter.outset(props) <= props.bleed + 1e-9, `${where}: everything fits in the bleed`);
     }
   }
 });
 
-test('ornamentScale 1 dá exatamente o layout de antes (sem escala) e o mesmo markup', () => {
+test('ornamentScale 1 gives exactly the layout from before (no scale) and the same markup', () => {
   for (const set of ORNAMENT_SET_IDS) {
     for (const [id] of CASES) {
       const {kind, input} = inputOf(set, id, {});
       const adapter = ORNAMENT_KINDS[kind];
       const props = adapter.parse(input);
-      assert.equal(props.ornamentScale, 1, 'padrão 1');
+      assert.equal(props.ornamentScale, 1, 'default 1');
       const layout = adapter.ornamentLayout(props);
-      assert.deepEqual(Object.keys(layout).sort(), ['frame', 'placements'], `${set} ${id}: sem a chave scale`);
+      assert.deepEqual(Object.keys(layout).sort(), ['frame', 'placements'], `${set} ${id}: no scale key`);
       assert.deepEqual(layout, adapter.ornamentLayout(adapter.parse({...input, ornamentScale: 1})));
-      assert.doesNotMatch(adapter.render(props, 0), /data-ornaments="(back|front)" transform=/, `${set} ${id}: sem transform`);
+      assert.doesNotMatch(adapter.render(props, 0), /data-ornaments="(back|front)" transform=/, `${set} ${id}: no transform`);
     }
   }
 });
 
-test('ornamentScale: as camadas de enfeites são desenhadas dentro de um scale(s)', () => {
+test('ornamentScale: the ornament layers are drawn inside a scale(s)', () => {
   for (const set of ORNAMENT_SET_IDS) {
     for (const [id, bleed, scale] of CASES) {
       const {kind, input} = inputOf(set, id, {bleed});
@@ -69,7 +69,7 @@ test('ornamentScale: as camadas de enfeites são desenhadas dentro de um scale(s
       const props = adapter.parse({...input, ornamentScale: scale});
       const markup = adapter.render(props, 0);
       const layers = [...markup.matchAll(/data-ornaments="(back|front)"( transform="([^"]*)")?/g)];
-      assert.ok(layers.some((layer) => layer[1] === 'front'), `${set} ${id}: camada da frente`);
+      assert.ok(layers.some((layer) => layer[1] === 'front'), `${set} ${id}: front layer`);
       for (const layer of layers) assert.equal(layer[3], `scale(${scale})`, `${set} ${id} ${layer[1]}`);
     }
   }

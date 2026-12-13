@@ -46,7 +46,7 @@ test('invalid or unrepresentable duration is rejected before rendering', () => {
   }
 });
 
-test('a regra de alpha vale para os cinco formatos: WebM, MOV e PNG preservam; MP4 e GIF compõem', () => {
+test('the alpha rule holds for the five formats: WebM, MOV and PNG preserve; MP4 and GIF composite', () => {
   const expected = {webm: true, mov: true, png: true, mp4: false, gif: false} as const;
   assert.deepEqual([...outputFormatSchema.options].sort(), Object.keys(expected).sort());
   for (const outputFormat of outputFormatSchema.options) {
@@ -81,7 +81,7 @@ test('official encoding presets preserve full-quality settings and PNG intermedi
   });
 });
 
-test('MOV é ProRes 4444 com alpha de 10 bits só quando transparente; PNG é um still sem codec de vídeo', () => {
+test('MOV is ProRes 4444 with 10-bit alpha only when transparent; PNG is a still with no video codec', () => {
   for (const transparent of [false, true]) {
     assert.deepEqual(getExportPreset({outputFormat: 'mov', transparent}), {
       codec: 'prores',
@@ -93,7 +93,7 @@ test('MOV é ProRes 4444 com alpha de 10 bits só quando transparente; PNG é um
   }
 });
 
-test('MOV e PNG seguem a cadência de 60 fps; o tamanho padrão continua 1920×1080', () => {
+test('MOV and PNG follow the 60 fps cadence; the default size stays 1920×1080', () => {
   for (const outputFormat of ['mov', 'png'] as const) {
     assert.deepEqual(getCompositionMetadata({durationSeconds: 8, outputFormat}), {
       width: 1920, height: 1080, fps: 60, durationInFrames: 480,
@@ -101,14 +101,14 @@ test('MOV e PNG seguem a cadência de 60 fps; o tamanho padrão continua 1920×1
   }
 });
 
-test('um tamanho explícito muda só largura e altura dos metadados', () => {
+test('an explicit size changes only the width and height of the metadata', () => {
   const props = {durationSeconds: 1.234, outputFormat: 'gif'} as const;
   assert.deepEqual(getCompositionMetadata(props, {width: 464, height: 664}), {
     ...getCompositionMetadata(props), width: 464, height: 664,
   });
 });
 
-test('evenPx recusa ímpares com a mensagem do H.264 e aceita pares no intervalo', () => {
+test('evenPx refuses odd values with the H.264 message and accepts even ones in the range', () => {
   const schema = evenPx('width', {min: 16, max: 3840});
   for (const value of [16, 18, 640, 3840]) assert.equal(schema.safeParse(value).success, true, String(value));
   for (const value of [14, 3842, 1.5, Number.NaN, '640']) assert.equal(schema.safeParse(value).success, false, String(value));

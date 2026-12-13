@@ -27,7 +27,7 @@ const PRESETS = [
   'sunburst-crimson.json', 'sunburst-sand.json', 'sunburst-ocean.json', 'sunburst-moss.json',
 ];
 
-test('Sunburst: os valores iniciais descrevem dez segundos de leque vermelho', () => {
+test('Sunburst: the defaults describe ten seconds of a red fan', () => {
   const props = sunburstLoopSchema.parse({});
   assert.equal(props.durationSeconds, 10);
   assert.equal(props.seed, 23);
@@ -44,7 +44,7 @@ test('Sunburst: os valores iniciais descrevem dez segundos de leque vermelho', (
   });
 });
 
-test('Sunburst: a cena mantém as contagens e valores visuais válidos durante o ciclo', () => {
+test('Sunburst: the scene keeps the counts and valid visual values throughout the cycle', () => {
   for (const rayCount of [6, 20, 48]) {
     const props = sunburstLoopSchema.parse({rayCount});
     for (const frame of FRAMES) {
@@ -57,15 +57,15 @@ test('Sunburst: a cena mantém as contagens e valores visuais válidos durante o
         for (const key of ['angle', 'halfWidth', 'radius', 'opacity', 'variant'] as const) {
           assert.ok(Number.isFinite(item[key]), `${item.kind}.${key}`);
         }
-        assert.ok(item.opacity >= 0 && item.opacity <= 1, `${item.kind}: opacidade válida`);
-        assert.ok(item.radius > 0, `${item.kind}: raio positivo`);
-        assert.ok(item.variant >= 0 && item.variant < props.colors.length, `${item.kind}: cor da paleta`);
+        assert.ok(item.opacity >= 0 && item.opacity <= 1, `${item.kind}: valid opacity`);
+        assert.ok(item.radius > 0, `${item.kind}: positive radius`);
+        assert.ok(item.variant >= 0 && item.variant < props.colors.length, `${item.kind}: palette colour`);
       }
     }
   }
 });
 
-test('Sunburst: os raios nunca se encostam e sempre ultrapassam os cantos do quadro', () => {
+test('Sunburst: the rays never touch and always reach past the corners of the frame', () => {
   // Half the diagonal: a ray shorter than this would leave the corners uncovered.
   const cornerDistance = Math.hypot(CENTER_X, CENTER_Y);
   for (const extreme of [
@@ -77,57 +77,57 @@ test('Sunburst: os raios nunca se encostam e sempre ultrapassam os cantos do qua
     const props = sunburstLoopSchema.parse({...extreme, seed: 2026});
     const step = 360 / props.rayCount;
     const maxHalfWidth = getMaxHalfWidth(props);
-    assert.ok(maxHalfWidth * 2 < step, `${props.rayCount} raios: o vão some`);
+    assert.ok(maxHalfWidth * 2 < step, `${props.rayCount} rays: the gap vanishes`);
     for (const frame of [0, 1, 53, 199, 377, 599]) {
       const rays = getSunburstScene(props, frame, 600).filter(({kind}) => kind === 'ray');
       for (let index = 0; index < rays.length; index++) {
         const ray = rays[index]!;
         const next = rays[(index + 1) % rays.length]!;
-        assert.ok(ray.halfWidth > 0 && ray.halfWidth <= maxHalfWidth, `raio ${index}: espessura dentro do limite`);
-        assert.ok(ray.halfWidth + next.halfWidth < step, `raios ${index} e ${index + 1} encostaram`);
+        assert.ok(ray.halfWidth > 0 && ray.halfWidth <= maxHalfWidth, `ray ${index}: width within the limit`);
+        assert.ok(ray.halfWidth + next.halfWidth < step, `rays ${index} and ${index + 1} touched`);
         // The arc closes the wedge, so the whole outer edge stays at this distance.
-        assert.ok(ray.radius > cornerDistance, `raio ${index}: não alcança os cantos`);
+        assert.ok(ray.radius > cornerDistance, `ray ${index}: does not reach the corners`);
         assert.equal(ray.radius, RAY_LENGTH);
       }
       // The fan swings as one piece: the step between neighbours never changes.
       for (let index = 1; index < rays.length; index++) {
-        assert.ok(Math.abs(rays[index]!.angle - rays[index - 1]!.angle - step) < 1e-9, 'passo irregular');
+        assert.ok(Math.abs(rays[index]!.angle - rays[index - 1]!.angle - step) < 1e-9, 'uneven step');
       }
     }
   }
 });
 
-test('Sunburst: o leque gira para um lado só, com velocidade constante', () => {
+test('Sunburst: the fan turns one way only, at a constant speed', () => {
   for (const spin of [4, 2, -2, 24]) {
     const props = sunburstLoopSchema.parse({spin, rayCount: 20});
     const step = 360 / props.rayCount;
     const leadAngle = (frame: number) =>
       getSunburstScene(props, frame, 600).find(({kind}) => kind === 'ray')!.angle;
     const perFrame = leadAngle(1) - leadAngle(0);
-    // Um ciclo inteiro avança exatamente `spin` passos: é isso que devolve a mesma imagem.
-    assert.ok(Math.abs(perFrame * 600 - spin * step) < 1e-9, `${spin}: avanço por ciclo`);
+    // One whole cycle advances exactly `spin` steps: that is what brings back the same picture.
+    assert.ok(Math.abs(perFrame * 600 - spin * step) < 1e-9, `${spin}: advance per cycle`);
     for (let frame = 0; frame < 600; frame += 29) {
-      // Sem parada, sem volta e sem acelerar: o mesmo avanço em qualquer ponto do ciclo.
+      // No stop, no turning back and no speeding up: the same advance at any point of the cycle.
       assert.ok(Math.abs(leadAngle(frame + 1) - leadAngle(frame) - perFrame) < 1e-9, `frame ${frame}`);
-      assert.equal(Math.sign(leadAngle(frame + 1) - leadAngle(frame)), Math.sign(spin), `frame ${frame}: lado`);
+      assert.equal(Math.sign(leadAngle(frame + 1) - leadAngle(frame)), Math.sign(spin), `frame ${frame}: side`);
     }
-    // E o frame seguinte ao último é o primeiro de novo.
+    // And the frame after the last one is the first again.
     assert.deepEqual(getSunburstScene(props, 600, 600), getSunburstScene(props, 0, 600));
   }
-  // Parado é parado: spin zero não deixa o leque escorregar para lado nenhum.
+  // Still is still: spin zero lets the fan slip to neither side.
   const still = sunburstLoopSchema.parse({spin: 0});
   const angles = (frame: number) =>
     getSunburstScene(still, frame, 600).filter(({kind}) => kind === 'ray').map(({angle}) => angle);
   for (const frame of FRAMES) assert.deepEqual(angles(frame), angles(0));
 });
 
-test('Sunburst: na emenda a imagem continua, mesmo com o raio trocando de lugar', () => {
+test('Sunburst: at the seam the picture carries on, even with the rays changing places', () => {
   const normalizedStep = 1e-6;
   for (const spin of [4, -2]) {
     for (const seed of [23, -7]) {
       const props = sunburstLoopSchema.parse({spin, seed});
       const waveOffset = getWaveOffset(props);
-      // O que dura na emenda é o campo: o que um lugar do quadro pede a quem chegar nele.
+      // What lasts across the seam is the field: what a place in the frame asks of whoever arrives there.
       for (const angle of [0, 37.5, 180, 359]) {
         const field = (phase: number) => getRayField(props, angle, phase, waveOffset);
         const beginning = field(0);
@@ -137,35 +137,35 @@ test('Sunburst: na emenda a imagem continua, mesmo com o raio trocando de lugar'
           const leftVelocity = (beginning[key] - before[key]) / normalizedStep;
           const rightVelocity = (after[key] - beginning[key]) / normalizedStep;
           assert.ok(Math.abs(leftVelocity - rightVelocity) < 0.1 + Math.abs(leftVelocity) * 0.001,
-            `${angle}°.${key}: ${leftVelocity} contra ${rightVelocity}`);
+            `${angle}°.${key}: ${leftVelocity} vs ${rightVelocity}`);
         }
       }
-      // E o raio que chega ao lugar do vizinho chega com a forma daquele lugar.
+      // And the ray that reaches its neighbour's place arrives with that place's shape.
       const last = getSunburstScene(props, 600 * (1 - normalizedStep), 600)
         .filter(({kind}) => kind === 'ray');
       const first = getSunburstScene(props, 0, 600).filter(({kind}) => kind === 'ray');
       for (let index = 0; index < first.length; index++) {
         const arriving = last[index]!;
         const leaving = first[(index + spin + first.length * 2) % first.length]!;
-        assert.ok(Math.abs(arriving.halfWidth - leaving.halfWidth) < 1e-3, `raio ${index}: espessura na emenda`);
-        assert.ok(Math.abs(arriving.opacity - leaving.opacity) < 1e-3, `raio ${index}: opacidade na emenda`);
+        assert.ok(Math.abs(arriving.halfWidth - leaving.halfWidth) < 1e-3, `ray ${index}: width at the seam`);
+        assert.ok(Math.abs(arriving.opacity - leaving.opacity) < 1e-3, `ray ${index}: opacity at the seam`);
       }
     }
   }
 });
 
-test('Sunburst: com os controles de movimento em zero a cena continua avançando', () => {
+test('Sunburst: with the motion controls at zero the scene keeps advancing', () => {
   const frozen = sunburstLoopSchema.parse({swirl: 0, spin: 0, coreShade: 0});
   assert.notDeepEqual(getSunburstScene(frozen, 0, 600), getSunburstScene(frozen, 599, 600));
   for (const frame of FRAMES) {
     for (const item of getSunburstScene(frozen, frame, 600)) {
       assert.ok(item.radius > 0 && item.opacity >= 0 && item.opacity <= 1);
-      if (item.kind !== 'ray') assert.equal(item.opacity, 0, 'coreShade zero deve apagar a sombra do miolo');
+      if (item.kind !== 'ray') assert.equal(item.opacity, 0, 'coreShade zero must remove the core shade');
     }
   }
 });
 
-test('Sunburst: calcular frames não altera os parâmetros nem resultados anteriores', () => {
+test('Sunburst: computing frames changes neither the parameters nor earlier results', () => {
   const props = sunburstLoopSchema.parse({seed: -2026, rayCount: 34});
   const originalProps = structuredClone(props);
   const firstScene = getSunburstScene(props, 173, 600);
@@ -177,20 +177,20 @@ test('Sunburst: calcular frames não altera os parâmetros nem resultados anteri
   assert.deepEqual(getSunburstScene(props, 173, 600), originalScene);
 });
 
-test('Sunburst: as quatro variações de cor compartilham o schema e mudam só a paleta', () => {
+test('Sunburst: the four colour variants share the schema and change only the palette', () => {
   const variations = PRESETS.map((filename) => {
     const raw: unknown = JSON.parse(readFileSync(new URL(`../presets/${filename}`, import.meta.url), 'utf8'));
     return {filename, props: sunburstLoopSchema.strict().parse(raw)};
   });
   const palettes = new Set<string>();
   for (const {filename, props} of variations) {
-    assert.ok(props.colors.length >= 2, `${filename}: paleta com pelo menos duas cores`);
+    assert.ok(props.colors.length >= 2, `${filename}: palette with at least two colours`);
     palettes.add(`${props.backgroundColor}|${props.colors.join(',')}`);
     // Two tones of one family: the ray separates from the gap without cutting it.
     for (const color of props.colors) {
       const distance = Math.abs(luminance(color) - luminance(props.backgroundColor));
-      assert.ok(distance >= 15, `${filename}: ${color} desaparece no fundo`);
-      assert.ok(distance <= 70, `${filename}: ${color} contrasta demais com o fundo`);
+      assert.ok(distance >= 15, `${filename}: ${color} vanishes into the background`);
+      assert.ok(distance <= 70, `${filename}: ${color} contrasts too much with the background`);
     }
     for (const frame of FRAMES) {
       const scene = getSunburstScene(props, frame, 600);
@@ -198,10 +198,10 @@ test('Sunburst: as quatro variações de cor compartilham o schema e mudam só a
       assert.ok(scene.every(({opacity, radius}) => opacity >= 0 && opacity <= 1 && radius > 0), filename);
     }
   }
-  assert.equal(palettes.size, PRESETS.length, 'as variações precisam ter paletas diferentes');
+  assert.equal(palettes.size, PRESETS.length, 'the variants must have different palettes');
 });
 
-test('Sunburst: o export mantém a regra de alpha e a duração compartilhadas com o preview', () => {
+test('Sunburst: the export keeps the alpha rule and the duration it shares with the preview', () => {
   for (const format of ['mp4', 'webm', 'gif'] as const) {
     for (const transparent of [false, true]) {
       const resolved = resolveExport({compositionId: 'SunburstLoop', format, props: {transparent}});
@@ -238,7 +238,7 @@ const picturesMatch = (props: SunburstLoopProps) => {
 
 const PALETTE = ['#111111', '#222222', '#333333', '#444444', '#555555'];
 
-test('Sunburst: a emenda fecha exatamente quando a regra do schema diz que fecha', () => {
+test('Sunburst: the seam closes exactly when the schema rule says it does', () => {
   // The seam of the picture, measured on the scene, agrees with the rule the schema enforces.
   for (const colorCount of [2, 3, 4, 5]) {
     for (const rayCount of [6, 7, 12, 15, 20, 21, 24, 30, 46, 48]) {
@@ -247,14 +247,14 @@ test('Sunburst: a emenda fecha exatamente quando a regra do schema diz que fecha
         const parsed = sunburstLoopSchema.safeParse(input);
         // Spin zero always parses; the scene is then driven with the spin under test.
         const closes = picturesMatch({...sunburstLoopSchema.parse({colors: input.colors, rayCount, spin: 0}), spin});
-        assert.equal(closesLoop(input), closes, `${colorCount} cores, ${rayCount} raios, spin ${spin}: regra contra imagem`);
-        assert.equal(parsed.success, closes, `${colorCount} cores, ${rayCount} raios, spin ${spin}: schema contra imagem`);
+        assert.equal(closesLoop(input), closes, `${colorCount} colours, ${rayCount} rays, spin ${spin}: rule vs picture`);
+        assert.equal(parsed.success, closes, `${colorCount} colours, ${rayCount} rays, spin ${spin}: schema vs picture`);
       }
     }
   }
 });
 
-test('Sunburst: o schema recusa o spin que não fecha o loop e diz os valores válidos mais próximos', () => {
+test('Sunburst: the schema refuses a spin that does not close the loop and names the nearest valid values', () => {
   // The old default: 3 steps over 2 colours swaps the colours of every ray at the seam.
   const refused = sunburstLoopSchema.safeParse({spin: 3});
   assert.equal(refused.success, false);
@@ -275,7 +275,7 @@ test('Sunburst: o schema recusa o spin que não fecha o loop e diz os valores v�
   assert.deepEqual(input, {spin: 3});
 });
 
-test('Sunburst: o spin que fecha o loop é aceito, inclusive as voltas inteiras do anel', () => {
+test('Sunburst: a spin that closes the loop is accepted, whole turns of the ring included', () => {
   for (const input of [
     {spin: 2}, {spin: -4}, {spin: 0}, {spin: 24},
     {colors: PALETTE.slice(0, 3), rayCount: 24, spin: 3},

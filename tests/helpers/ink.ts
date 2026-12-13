@@ -38,7 +38,7 @@ export const transformOf = (text: string | undefined): Matrix => {
     } else if (name === 'matrix') step = v.slice(0, 6) as Matrix;
     else if (name === 'skewX') step = [1, 0, Math.tan((v[0]! * Math.PI) / 180), 1, 0, 0];
     else if (name === 'skewY') step = [1, Math.tan((v[0]! * Math.PI) / 180), 0, 1, 0, 0];
-    else throw new Error(`transformação ${name}`);
+    else throw new Error(`transform ${name}`);
     matrix = multiply(matrix, step);
   }
   return matrix;
@@ -200,7 +200,7 @@ export const inkOf = (markup: string): Ink[] => {
     const reference = attrs['clip-path']?.match(/url\(#([^)]+)\)/)?.[1];
     if (reference) {
       const shapes = clips.get(reference);
-      if (!shapes) throw new Error(`recorte ${reference} não encontrado`);
+      if (!shapes) throw new Error(`clip ${reference} not found`);
       active = [...active, shapes.flatMap((shape) => {
         const m = multiply(matrix, transformOf(shape.transform));
         return pathPoints(shape.d).map((polygon) => polygon.map(([px, py]) => apply(m, px, py)));
@@ -237,7 +237,7 @@ export const inkOf = (markup: string): Ink[] => {
     } else if (name === 'line') {
       add(g('x1'), g('y1'));
       add(g('x2'), g('y2'));
-    } else throw new Error(`elemento ${name}`);
+    } else throw new Error(`element ${name}`);
   }
   return ink;
 };

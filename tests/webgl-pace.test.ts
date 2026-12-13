@@ -31,7 +31,7 @@ const travel = (experiment: string, speed: number) => {
   let previous = getWebGLScene(props, 0, length);
   for (let frame = 1; frame <= length; frame++) {
     const scene = getWebGLScene(props, frame, length);
-    assert.equal(scene.length, previous.length, `${experiment}: a cena muda de tamanho no frame ${frame}`);
+    assert.equal(scene.length, previous.length, `${experiment}: the scene changes size at frame ${frame}`);
     scene.forEach((element, index) => {
       for (const [field, value] of Object.entries(element)) {
         const before = previous[index]![field];
@@ -49,12 +49,12 @@ const TRAVEL = new Map(WEBGL_EXPERIMENTS.map((experiment) => [
   experiment, new Map([1, ...SPEEDS].map((speed) => [speed, travel(experiment, speed)])),
 ]));
 
-test('WebGL ritmo: cada valor da cena anda na proporção do speed, entre 0,5× e 2× do pedido', () => {
+test('WebGL pace: each scene value moves in proportion to the speed, between 0.5× and 2× the request', () => {
   const outside = new Set<string>();
   const failures: string[] = [];
   for (const experiment of WEBGL_EXPERIMENTS) {
     const base = TRAVEL.get(experiment)!.get(1)!;
-    assert.ok([...base.values()].some((distance) => distance > 0), `${experiment}: nada anda em speed 1`);
+    assert.ok([...base.values()].some((distance) => distance > 0), `${experiment}: nothing moves at speed 1`);
     for (const speed of SPEEDS) {
       const moved = TRAVEL.get(experiment)!.get(speed)!;
       for (const [key, distance] of base) {
@@ -63,15 +63,15 @@ test('WebGL ritmo: cada valor da cena anda na proporção do speed, entre 0,5× 
         if (ratio >= 0.5 && ratio <= 2) continue;
         const id = `${experiment}/${key}`;
         outside.add(id);
-        if (!(id in EXCEPTIONS)) failures.push(`${id}: speed ${speed} anda ${ratio.toFixed(2)}× o pedido`);
+        if (!(id in EXCEPTIONS)) failures.push(`${id}: speed ${speed} moves ${ratio.toFixed(2)}× the request`);
       }
     }
   }
   assert.deepEqual(failures, []);
-  assert.deepEqual([...outside].sort(), Object.keys(EXCEPTIONS).sort(), 'as exceções ainda caem fora da faixa');
+  assert.deepEqual([...outside].sort(), Object.keys(EXCEPTIONS).sort(), 'the exceptions still fall outside the band');
 });
 
-test('WebGL ritmo: somando a cena inteira, cada experimento anda na proporção do speed', () => {
+test('WebGL pace: summing the whole scene, each experiment moves in proportion to the speed', () => {
   for (const experiment of WEBGL_EXPERIMENTS) {
     const total = (speed: number) => {
       let sum = 0;
@@ -82,18 +82,18 @@ test('WebGL ritmo: somando a cena inteira, cada experimento anda na proporção 
     };
     for (const speed of SPEEDS) {
       const ratio = total(speed) / total(1) / speed;
-      assert.ok(ratio >= 0.5 && ratio <= 2, `${experiment}: speed ${speed} anda ${ratio.toFixed(2)}× o pedido`);
+      assert.ok(ratio >= 0.5 && ratio <= 2, `${experiment}: speed ${speed} moves ${ratio.toFixed(2)}× the request`);
     }
   }
 });
 
-test('WebGL ritmo: no contours, o passo do giro dos gradientes segue o speed', () => {
+test('WebGL pace: in contours, the step of the gradients\' turn follows the speed', () => {
   const pace = (speed: number) => {
     const props = webglLoopSchema.parse({experiment: 'contours', speed, durationSeconds: DURATION_SECONDS});
     return getWebGLScene(props, 0, getCompositionMetadata(props).durationInFrames).find((element) => element.kind === 'swing')!.pace as number;
   };
   for (const speed of SPEEDS) {
     const ratio = pace(speed) / pace(1) / speed;
-    assert.ok(ratio >= 0.5 && ratio <= 2, `speed ${speed}: ${ratio.toFixed(2)}× o pedido`);
+    assert.ok(ratio >= 0.5 && ratio <= 2, `speed ${speed}: ${ratio.toFixed(2)}× the request`);
   }
 });

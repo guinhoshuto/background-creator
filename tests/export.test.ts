@@ -36,16 +36,16 @@ test('the flattening color cannot contain alpha', () => {
   assert.equal(baseBackgroundSchema.safeParse({backgroundColor: '#AAbbCC'}).success, true);
 });
 
-test('export: fundos mantêm o nome <Id>.<ext> em todos os formatos', () => {
+test('export: backgrounds keep the name <Id>.<ext> in every format', () => {
   for (const format of outputFormatSchema.options) {
     const result = resolveExport({compositionId: 'GradientLoop', format});
     assert.equal(path.basename(result.output), `GradientLoop.${format}`);
     assert.equal(result.asset.kind, 'background');
-    assert.equal(result.sidecar, null, 'fundos não publicam JSON de layout');
+    assert.equal(result.sidecar, null, 'backgrounds do not publish a layout JSON');
   }
 });
 
-test('export: MOV sai em ProRes 4444 e PNG vira um still no frame pedido', () => {
+test('export: MOV comes out in ProRes 4444 and PNG becomes a still at the requested frame', () => {
   const mov = resolveExport({compositionId: 'ParticleLoop', format: 'mov', props: {transparent: true}});
   assert.equal(mov.preset.codec, 'prores');
   assert.equal(mov.preset.pixelFormat, 'yuva444p10le');
@@ -64,7 +64,7 @@ test('export: MOV sai em ProRes 4444 e PNG vira um still no frame pedido', () =>
   assert(resolveExport({compositionId: 'GradientLoop', format: 'png', output: 'still.PNG'}).output.endsWith('still.PNG'));
 });
 
-test('export: guides ligado nunca vira arquivo', () => {
+test('export: guides on never becomes a file', () => {
   assert.throws(() => assertExportable({guides: true}), /^Error: Turn guides off to export\.$/);
   assert.doesNotThrow(() => assertExportable({guides: false}));
   assert.doesNotThrow(() => assertExportable({}));
@@ -72,7 +72,7 @@ test('export: guides ligado nunca vira arquivo', () => {
   assert.throws(() => resolveExport({compositionId: 'GradientLoop', format: 'webm', props: {guides: true}}));
 });
 
-test('export: o JSON de layout descreve o arquivo com chaves em inglês', () => {
+test('export: the layout JSON describes the file with English keys', () => {
   const asset = {id: 'BorderLoop', kind: 'border', component: null, schema: null, defaultProps: {}} as const;
   const layout = {
     canvas: {width: 736, height: 456},
@@ -99,7 +99,7 @@ test('export: o JSON de layout descreve o arquivo com chaves em inglês', () => 
   assert.equal('frame' in video, false);
 });
 
-test('export: o JSON de layout e o log trazem a velocidade real, que difere da pedida', () => {
+test('export: the layout JSON and the log carry the actual speed, which differs from the requested one', () => {
   for (const [id, sizeId] of [['ChatLoop', 'chat-column'], ['BlockLoop', 'title'], ['BorderLoop', 'gameplay']] as const) {
     const resolved = resolveExport({compositionId: id, format: 'webm', props: sizeProps(getSize(sizeId))});
     const layout = getLayoutOf(resolved.asset)!(resolved.props);
@@ -116,7 +116,7 @@ test('export: o JSON de layout e o log trazem a velocidade real, que difere da p
   }
 });
 
-test('export: o JSON da borda avulsa não aponta uma máscara que o comando não gera; a máscara sai como <Id>-<tamanho>-mask.png', () => {
+test('export: the JSON of a standalone border does not point to a mask the command does not make; the mask comes out as <Id>-<size>-mask.png', () => {
   const frame = resolveExport({compositionId: 'BorderLoop', format: 'webm', props: sizeProps(getSize('webcam-square'))});
   const layout = getLayoutOf(frame.asset)!(frame.props);
   const sidecar = buildSidecar({
@@ -134,7 +134,7 @@ test('export: o JSON da borda avulsa não aponta uma máscara que o comando não
     fps: 60, durationInFrames: 480, format: 'png', frame: 0,
   });
   assert.equal(maskSidecar.size, 'webcam-square');
-  assert.equal('mask' in maskSidecar, false, 'uma máscara não aponta outra');
+  assert.equal('mask' in maskSidecar, false, 'a mask does not point to another');
   // A screen frame has no window mask.
   const screen = resolveExport({compositionId: 'BorderLoop', format: 'webm', props: sizeProps(getSize('fullscreen'))});
   const screenSidecar = buildSidecar({
@@ -147,7 +147,7 @@ test('export: o JSON da borda avulsa não aponta uma máscara que o comando não
     /use bleed 0 \(with --size, add --bleed 0\)/);
 });
 
-test('export: o JSON é publicado antes do vídeo e removido se o vídeo falhar', async () => {
+test('export: the JSON is published before the video and removed if the video fails', async () => {
   const calls: string[] = [];
   const pairs = [['tmp/render.json', 'out/X.webm.json'], ['tmp/render.webm', 'out/X.webm']] as const;
   await publishInOrder(pairs, async (_from, to) => {calls.push(`publish ${to}`);}, async (file) => {calls.push(`remove ${file}`);});
@@ -161,12 +161,12 @@ test('export: o JSON é publicado antes do vídeo e removido se o vídeo falhar'
   assert.deepEqual(calls, ['publish out/X.webm.json', 'remove out/X.webm.json']);
 });
 
-test('export: a pasta temporária tem um prefixo único e neutro', () => {
+test('export: the temporary folder has a unique, neutral prefix', () => {
   assert.equal(SCRATCH_PREFIX, '.asset-render-');
   assert.equal(path.basename(SCRATCH_PREFIX), SCRATCH_PREFIX);
 });
 
-test('export: pastas temporárias deixadas por um export interrompido são achadas em qualquer nível e removidas', async () => {
+test('export: temporary folders left by an interrupted export are found at any depth and removed', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'scratch-sweep-'));
   try {
     const pack = path.join(root, 'packs', 'neon');
@@ -195,7 +195,7 @@ test('export: pastas temporárias deixadas por um export interrompido são achad
   }
 });
 
-test('export: Ctrl+C no meio do render remove a pasta temporária mesmo sem passar pelo finally', () => {
+test('export: Ctrl+C mid-render removes the temporary folder even without going through finally', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'scratch-guard-'));
   try {
     const scratch = path.join(root, `${SCRATCH_PREFIX}xyz`);
@@ -221,7 +221,7 @@ test('export: Ctrl+C no meio do render remove a pasta temporária mesmo sem pass
 
 const cli = (...args: string[]) => parseRenderArgs(args);
 
-test('CLI: a composição é obrigatória e o formato do comando prevalece sobre o JSON', () => {
+test('CLI: the composition is required and the format of the command wins over the JSON', () => {
   assert.throws(() => buildExportOptions(cli()), /Name the composition\. Use --list/);
   assert.throws(() => buildExportOptions(cli('GradientLoop', 'ParticleLoop')), /only one composition/);
   assert.throws(() => buildExportOptions(cli('NoSuchLoop')), /Unknown composition: NoSuchLoop/);
@@ -241,7 +241,7 @@ test('CLI: a composição é obrigatória e o formato do comando prevalece sobre
   assert.match(HELP_TEXT, /The command's format wins over the JSON\./);
 });
 
-test('CLI: --size expande o tamanho do catálogo e recusa tamanhos de outro tipo', () => {
+test('CLI: --size expands the catalog size and refuses sizes of another kind', () => {
   assert.deepEqual(expandSize('border', 'fullscreen'), {width: 1920, height: 1080, bleed: 0, fit: 'screen', shape: 'rectangle'});
   assert.deepEqual(expandSize('chat', 'chat-column'), {width: 448, height: 1016, bleed: 32});
   // A preset drawn full-screen still becomes the window product once a window size is asked for.
@@ -258,7 +258,7 @@ test('CLI: --size expande o tamanho do catálogo e recusa tamanhos de outro tipo
 });
 
 // Dies with (mutations-stickers-f2.json): F2-8, the seed check in buildExportOptions turned off.
-test('CLI: --seed numa composição sem seed é recusado com a saída', () => {
+test('CLI: --seed on a composition without a seed is refused with the way out', () => {
   assert.throws(() => buildExportOptions(cli('StickerLoop', '--seed', '7')),
     {message: 'StickerLoop has no seed: frame 0 is the rest pose; drop --seed.'});
   // Without the flag the sticker still parses, and a composition with a seed keeps taking it.
@@ -266,7 +266,7 @@ test('CLI: --seed numa composição sem seed é recusado com a saída', () => {
   assert.equal(buildExportOptions(cli('GradientLoop', '--seed', '7')).props?.seed, 7);
 });
 
-test('CLI: --list agrupa por tipo com cabeçalhos em inglês', () => {
+test('CLI: --list groups by kind with English headers', () => {
   const text = listText();
   const headers = text.split('\n').filter((line) => /^\S/.test(line));
   assert.deepEqual(headers, ['Backgrounds (background):', 'Chat backgrounds (chat):', 'Text boxes (block):', 'Borders (border):', 'Vertical overlays (vertical):', 'Stickers (sticker):']);

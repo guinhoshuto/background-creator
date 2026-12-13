@@ -16,8 +16,8 @@ export type SeamExempt = (element: Record<string, string | number>, key: string)
 export const assertDeterministic = (id: string, sample: Sampler, {seeded = true} = {}) => {
   const first = sample({seed: 42}, 137, 480);
   sample({seed: -7}, 350, 480);
-  assert.deepEqual(sample({seed: 42}, 137, 480), first, `${id}: determinismo`);
-  if (seeded) assert.notDeepEqual(sample({seed: 43}, 137, 480), first, `${id}: a seed muda a cena`);
+  assert.deepEqual(sample({seed: 42}, 137, 480), first, `${id}: determinism`);
+  if (seeded) assert.notDeepEqual(sample({seed: 43}, 137, 480), first, `${id}: the seed changes the scene`);
 };
 
 /** Frame N is frame 0 again, across durations, cadences (50/60 fps) and seeds. */
@@ -30,7 +30,7 @@ export const assertPeriodic = (id: string, sample: Sampler, {moving = true} = {}
         assert.deepEqual(sample(props, 0, length), sample(props, length, length), `${id} ${durationSeconds}s ${outputFormat}`);
         assert.deepEqual(sample(props, 17, length), sample(props, length + 17, length));
         assert.deepEqual(sample(props, length - 1, length), sample(props, -1, length));
-        if (moving) assert.notDeepEqual(sample(props, 0, length), sample(props, length - 1, length), `${id}: não duplique o primeiro frame`);
+        if (moving) assert.notDeepEqual(sample(props, 0, length), sample(props, length - 1, length), `${id}: do not duplicate the first frame`);
       }
     }
   }
@@ -50,7 +50,7 @@ export const assertSeamVelocity = (id: string, sample: Sampler, seamExempt?: Sea
       const beginning = sample({seed}, 0, length);
       const [before2, before, after, after2] = [at(-2), at(-1), at(1), at(2)];
       for (const scene of [before2, before, after, after2]) {
-        assert.equal(scene.length, beginning.length, `${id}: a cena muda de tamanho na emenda`);
+        assert.equal(scene.length, beginning.length, `${id}: the scene changes size at the seam`);
       }
       for (let i = 0; i < beginning.length; i++) {
         for (const [key, value] of Object.entries(beginning[i]!)) {
@@ -60,8 +60,8 @@ export const assertSeamVelocity = (id: string, sample: Sampler, seamExempt?: Sea
           const leftVelocity = (3 * value - 4 * (previous as number) + (previous2 as number)) / (2 * normalizedStep);
           const rightVelocity = (4 * (next as number) - 3 * value - (next2 as number)) / (2 * normalizedStep);
           const tolerance = 0.1 + Math.max(Math.abs(leftVelocity), Math.abs(rightVelocity)) * 0.001;
-          assert.ok(Number.isFinite(leftVelocity) && Number.isFinite(rightVelocity), `${id} ${i}.${key}: movimento finito`);
-          assert.ok(Math.abs(leftVelocity - rightVelocity) < tolerance, `${id} seed ${seed} ${i}.${key}: velocidade ${leftVelocity} vs ${rightVelocity}`);
+          assert.ok(Number.isFinite(leftVelocity) && Number.isFinite(rightVelocity), `${id} ${i}.${key}: finite motion`);
+          assert.ok(Math.abs(leftVelocity - rightVelocity) < tolerance, `${id} seed ${seed} ${i}.${key}: velocity ${leftVelocity} vs ${rightVelocity}`);
         }
       }
     }
@@ -73,9 +73,9 @@ export const assertValidElements = (id: string, sample: Sampler) => {
   for (const frame of [0, 1, 60, 120, 240, 359, 479]) {
     for (const element of sample({}, frame, 480)) {
       for (const value of Object.values(element)) {
-        if (typeof value === 'number') assert.ok(Number.isFinite(value), `${id}: número finito`);
+        if (typeof value === 'number') assert.ok(Number.isFinite(value), `${id}: finite number`);
       }
-      assert.ok(typeof element.opacity === 'number' && element.opacity >= 0 && element.opacity <= 1, `${id}: opacidade`);
+      assert.ok(typeof element.opacity === 'number' && element.opacity >= 0 && element.opacity <= 1, `${id}: opacity`);
       for (const key of ['radius', 'radiusX', 'radiusY']) {
         if (key in element) assert.ok(typeof element[key] === 'number' && element[key] > 0, `${id}: ${key} > 0`);
       }

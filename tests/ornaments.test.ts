@@ -19,7 +19,7 @@ import {CLASSIC_THEMES} from './helpers/themes';
 
 // ── Engine rules ────────────────────────────────────────────────────────────────────────────────
 
-test('ornaments: com nenhum e lightning 0 os temas antigos não ganham camada, grupo nem outset', () => {
+test('ornaments: with none and lightning 0 the old themes gain no layer, group or outset', () => {
   for (const kindName of ORNAMENT_KIND_NAMES) {
     const adapter = ORNAMENT_KINDS[kindName];
     for (const theme of CLASSIC_THEMES) {
@@ -35,7 +35,7 @@ test('ornaments: com nenhum e lightning 0 os temas antigos não ganham camada, g
   }
 });
 
-test('ornaments: o clarão segue as janelas do fundo Salão assombrado (mesma seed e duração)', () => {
+test('ornaments: the flash follows the windows of the Haunted Interior background (same seed and duration)', () => {
   for (const [seed, durationSeconds, outputFormat] of [[113, 16, 'webm'], [7, 12, 'webm'], [-3, 3.7, 'gif'], [2026, 8, 'mp4']] as const) {
     const background = hauntedInteriorLoopSchema.parse({seed, durationSeconds, outputFormat, lightningIntensity: 0.5});
     const n = getCompositionMetadata(background).durationInFrames;
@@ -44,17 +44,17 @@ test('ornaments: o clarão segue as janelas do fundo Salão assombrado (mesma se
       const windows = getHauntedInteriorScene(background, at, n).filter((element) => element.kind === 'lightning');
       const [flash] = buildFlashScene({lightning: 0.7, seed, durationSeconds}, at, n);
       assert.ok(flash);
-      assert.ok(Math.abs(flash.left - windows[0]!.opacity / 0.5) < 1e-12, `seed ${seed} frame ${at}: janela esquerda`);
-      assert.ok(Math.abs(flash.right - windows[1]!.opacity / 0.5) < 1e-12, `seed ${seed} frame ${at}: janela direita`);
+      assert.ok(Math.abs(flash.left - windows[0]!.opacity / 0.5) < 1e-12, `seed ${seed} frame ${at}: left window`);
+      assert.ok(Math.abs(flash.right - windows[1]!.opacity / 0.5) < 1e-12, `seed ${seed} frame ${at}: right window`);
       assert.deepEqual([flash.left, flash.right], getWindowFlash({seed, durationSeconds}, at, n));
       if (flash.left > 0 || flash.right > 0) lit++;
     }
-    assert.ok(lit > 0, `seed ${seed}: há clarões`);
+    assert.ok(lit > 0, `seed ${seed}: there are flashes`);
     assert.deepEqual(buildFlashScene({lightning: 0, seed, durationSeconds}, 10, n), []);
   }
 });
 
-test('ornaments: quando nem o motivo principal cabe, a combinação é recusada com a saída', () => {
+test('ornaments: when not even the main motif fits, the combination is refused with the way out', () => {
   // A block whose text fills the whole file: no corner has room in front of it.
   const input = {
     width: 320, height: 100, bleed: 0, radius: 0, strokeWidth: 0, paddingX: 0, paddingY: 0, glow: 0, halo: 0, ornaments: 'midnight',
@@ -65,7 +65,7 @@ test('ornaments: quando nem o motivo principal cabe, a combinação é recusada 
   assert.match(issues[0]!.message, REFUSAL);
   assert.deepEqual(ORNAMENT_KINDS.block.issues({...input, ornaments: 'none'}), []);
   assert.equal(issues[0]!.message, 'The "midnight" ornaments do not fit this size: increase bleed, paddingX, paddingY or radius or use ornaments none.');
-  assert.deepEqual(ORNAMENT_KINDS.block.issues({...input, paddingX: 40, paddingY: 30}), [], 'bloco: a saída indicada resolve');
+  assert.deepEqual(ORNAMENT_KINDS.block.issues({...input, paddingX: 40, paddingY: 30}), [], 'block: the suggested way out fixes it');
   // A border has no padding, and a screen frame no bleed: each names its own way out, which works.
   const border = {width: 200, height: 120, radius: 0, thickness: 2, strokeWidth: 2, glow: 0, halo: 0, corners: 'none', ornaments: 'midnight'};
   for (const [input, wayOut, fixed] of [
@@ -74,7 +74,7 @@ test('ornaments: quando nem o motivo principal cabe, a combinação é recusada 
   ] as const) {
     const refused = ORNAMENT_KINDS.border.issues(input);
     assert.deepEqual(refused.map((issue) => [issue.path, issue.message]), [[['ornaments'], `The "midnight" ornaments do not fit this size: ${wayOut}`]], input.fit);
-    assert.deepEqual(ORNAMENT_KINDS.border.issues({...input, ...fixed}), [], `${input.fit}: a saída indicada resolve`);
+    assert.deepEqual(ORNAMENT_KINDS.border.issues({...input, ...fixed}), [], `${input.fit}: the suggested way out fixes it`);
   }
   // A radius already at its maximum (a pill, a round screen frame) is not offered: raising it changes nothing.
   const pill = {width: 240, height: 64, radius: 32, bleed: 0, padding: 8, headerHeight: 0, glow: 0, halo: 0, ornaments: 'midnight'};
@@ -87,12 +87,12 @@ test('ornaments: quando nem o motivo principal cabe, a combinação é recusada 
   ] as const) {
     const message = [[['ornaments'], `The "midnight" ornaments do not fit this size: ${wayOut}`]];
     assert.deepEqual(adapter.issues(input).map((issue) => [issue.path, issue.message]), message, adapter.kind);
-    assert.deepEqual(adapter.issues({...input, radius: 1920}).map((issue) => [issue.path, issue.message]), message, `${adapter.kind}: radius maior não muda nada`);
-    for (const fixed of fixes) assert.deepEqual(adapter.issues({...input, ...fixed}), [], `${adapter.kind} ${JSON.stringify(fixed)}: a saída indicada resolve`);
+    assert.deepEqual(adapter.issues({...input, radius: 1920}).map((issue) => [issue.path, issue.message]), message, `${adapter.kind}: a larger radius changes nothing`);
+    for (const fixed of fixes) assert.deepEqual(adapter.issues({...input, ...fixed}), [], `${adapter.kind} ${JSON.stringify(fixed)}: the suggested way out fixes it`);
   }
 });
 
-test('ornaments: relâmpago num ciclo curto demais para um raio é recusado com a saída', () => {
+test('ornaments: lightning in a cycle too short for a bolt is refused with the way out', () => {
   const message = 'With durationSeconds below 1.5 s there is no lightning: use durationSeconds ≥ 1.5 or lightning 0.';
   for (const kindName of ORNAMENT_KIND_NAMES) {
     const adapter = ORNAMENT_KINDS[kindName];
@@ -100,14 +100,14 @@ test('ornaments: relâmpago num ciclo curto demais para um raio é recusado com 
       for (const durationSeconds of [0.5, 1, 1.4]) {
         const input = {durationSeconds, lightning: 0.8, ornaments};
         assert.deepEqual(adapter.issues(input).map((issue) => [issue.path, issue.message]), [[['lightning'], message]], `${kindName} ${durationSeconds}s`);
-        assert.deepEqual(adapter.issues({...input, lightning: 0}), [], `${kindName} ${durationSeconds}s: lightning 0 resolve`);
+        assert.deepEqual(adapter.issues({...input, lightning: 0}), [], `${kindName} ${durationSeconds}s: lightning 0 fixes it`);
       }
-      assert.deepEqual(adapter.issues({durationSeconds: 1.5, lightning: 0.8, ornaments}), [], `${kindName}: 1,5 s tem um relâmpago`);
+      assert.deepEqual(adapter.issues({durationSeconds: 1.5, lightning: 0.8, ornaments}), [], `${kindName}: 1.5 s has lightning`);
     }
   }
 });
 
-test('ornaments: lugares nos cantos, espaço livre e deslize ao longo da diagonal', () => {
+test('ornaments: places in the corners, free room and slide along the diagonal', () => {
   const adapter = ORNAMENT_KINDS.block;
   const round = adapter.ornamentLayout(adapter.parse({...sizeProps(getSize('circle')), ornaments: 'midnight', accent: 'left'})).frame;
   const {outline} = round;
@@ -126,7 +126,7 @@ test('ornaments: lugares nos cantos, espaço livre e deslize ao longo da diagona
   const frame = chat.ornamentLayout(chat.parse({ornaments: 'midnight'})).frame;
   const tr = cornerSlots(frame)[0]!;
   const room = roomAt(frame, tr, 'front');
-  assert.ok(room.extent > 20 && room.extent < 40, `espaço do canto do chat: ${room.extent}`);
+  assert.ok(room.extent > 20 && room.extent < 40, `chat corner room: ${room.extent}`);
   // Asked for less than the room: the motif keeps its size, centred as near the preference as it fits.
   const small = fitMotif(frame, tr, {motif: 'x', layer: 'front', nominal: 10, min: 4, ratio: 2})!;
   assert.equal(small.extent, 10);

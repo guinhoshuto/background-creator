@@ -20,10 +20,10 @@ const rowId = (row: SpeedRow) => `${row.preset}/${row.size}/${row.layer}`;
 
 const ROWS = speedTable();
 
-test('Velocidade: cada camada que anda fica a ±35% da velocidade pedida, em todo tamanho de cada tema', () => {
+test('Speed: each moving layer stays within ±35% of the requested speed, at every size of every theme', () => {
   const outside = ROWS.filter((row) => Math.abs(speedError(row)) > SPEED_TOLERANCE + 1e-9);
   for (const row of outside) {
-    assert.ok(row.atMinimum, `${rowId(row)}: ${row.requested} → ${reportSpeed(row.effective)} px/s sem estar no mínimo de um período por ciclo`);
+    assert.ok(row.atMinimum, `${rowId(row)}: ${row.requested} → ${reportSpeed(row.effective)} px/s without being at the minimum of one period per cycle`);
   }
   // Exactly the documented minimums may be outside the tolerance, and they must still be there.
   assert.deepEqual(outside.map(rowId).sort(), [...DOCUMENTED_MINIMUMS].sort());
@@ -31,7 +31,7 @@ test('Velocidade: cada camada que anda fica a ±35% da velocidade pedida, em tod
 
 // Dies with (.cache/illustration-inspired-overlay/mutations-boxes-f2.json): F2-3, fillSpeed 16 → 0 in
 // block-sticker-pop-indigo-pop.json; F2-4, strokeSpeed 48 → 0 in border-sticker-pop-fine-line.json.
-test('Velocidade: a tabela cobre todos os temas, tipos e tamanhos, e bate com o que o arquivo informa', () => {
+test('Speed: the table covers every theme, kind and size, and matches what the file reports', () => {
   for (const kind of SPEED_KINDS) {
     // A kit's box styles (KIT_BOX_STYLES) move too, each in every size, like the theme's main preset.
     for (const preset of SPEED_THEMES.flatMap((theme) => themePresetNames(kind, theme))) {
@@ -47,7 +47,7 @@ test('Velocidade: a tabela cobre todos os temas, tipos e tamanhos, e bate com o 
   }
 });
 
-test('Velocidade: os casos que andavam várias vezes mais rápido nos tamanhos grandes agora seguem o pedido', () => {
+test('Speed: the cases that ran several times faster at the large sizes now follow the request', () => {
   const at = (preset: string, size: string, layer: SpeedRow['layer']) =>
     ROWS.find((row) => row.preset === preset && row.size === size && row.layer === layer)!;
   // The neon comets asked 160 px/s and ran ~735 on fullscreen, ~362 on chat-column; the chat's

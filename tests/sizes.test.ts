@@ -44,7 +44,7 @@ const PRODUCT_TABLE = [
   ['sticker', 'sticker', 304, 304, 0, 304, 304],
 ] as const;
 
-test('tamanhos: a tabela bate exatamente com a linha de produtos, na mesma ordem', () => {
+test('sizes: the table matches the product line exactly, in the same order', () => {
   assert.deepEqual(
     NAMED_SIZES.map((size) => {
       const canvas = canvasOf(size);
@@ -54,33 +54,33 @@ test('tamanhos: a tabela bate exatamente com a linha de produtos, na mesma ordem
   );
 });
 
-test('tamanhos: ids únicos, tipos válidos, tudo par e arquivo = caixa + 2·bleed', () => {
+test('sizes: unique ids, valid kinds, everything even and file = box + 2·bleed', () => {
   assert.equal(new Set(NAMED_SIZES.map((size) => size.id)).size, NAMED_SIZES.length);
   for (const size of NAMED_SIZES) {
-    assert.match(size.id, /^[a-z0-9-]+$/, `${size.id}: o id vira nome de arquivo`);
+    assert.match(size.id, /^[a-z0-9-]+$/, `${size.id}: the id becomes a file name`);
     assert.ok((OVERLAY_KINDS as readonly string[]).includes(size.kind), size.id);
     for (const value of [size.width, size.height, size.bleed]) {
-      assert.ok(Number.isInteger(value) && value % 2 === 0, `${size.id}: ${value} precisa ser inteiro par`);
+      assert.ok(Number.isInteger(value) && value % 2 === 0, `${size.id}: ${value} must be an even integer`);
     }
     const canvas = canvasOf(size);
     assert.deepEqual(canvas, {width: size.width + 2 * size.bleed, height: size.height + 2 * size.bleed});
     assert.ok(canvas.width * canvas.height <= MAX_CANVAS.width * MAX_CANVAS.height, size.id);
-    assert.equal(overlayBoxSchema(size).safeParse(sizeProps(size)).success, true, `${size.id}: o schema precisa aceitar`);
+    assert.equal(overlayBoxSchema(size).safeParse(sizeProps(size)).success, true, `${size.id}: the schema must accept it`);
   }
 });
 
-test('tamanhos: rótulos e usos em inglês, sem campos vazios', () => {
+test('sizes: labels and uses in English, with no empty fields', () => {
   for (const size of NAMED_SIZES) {
-    assert.ok(size.label.trim().length > 2, `${size.id}: rótulo vazio`);
-    assert.ok(size.use.trim().length > 5, `${size.id}: uso vazio`);
+    assert.ok(size.label.trim().length > 2, `${size.id}: empty label`);
+    assert.ok(size.use.trim().length > 5, `${size.id}: empty use`);
     // Size ids quoted in the text (webcam-round) stay Portuguese until the renaming round; the prose around them does not.
     const prose = `${size.label} ${size.use}`.replace(/[a-z0-9]+(?:-[a-z0-9]+)+/g, '');
-    assert.doesNotMatch(prose, /[à-ú]|\b(de|da|do|das|dos|na|para|com|em|ou|um|uma|sem|alt[oa]|grande|pequen[oa]|redond[oa]|quadrad[oa]|cheia|tela|jogo|faixa|etiqueta|lista|painel|canto)\b/i, `${size.id}: texto em português`);
+    assert.doesNotMatch(prose, /[à-ú]|\b(de|da|do|das|dos|na|para|com|em|ou|um|uma|sem|alt[oa]|grande|pequen[oa]|redond[oa]|quadrad[oa]|cheia|tela|jogo|faixa|etiqueta|lista|painel|canto)\b/i, `${size.id}: Portuguese text`);
   }
   assert.equal(getSize('chat-standard').label, 'Standard chat');
 });
 
-test('tamanhos: só as molduras de tela inteira usam fit tela, sempre sem bleed', () => {
+test('sizes: only the full-screen frames use fit screen, always with no bleed', () => {
   for (const size of NAMED_SIZES) {
     const fit = size.props?.fit;
     assert.equal(fit === 'screen', size.id.startsWith('fullscreen'), size.id);
@@ -98,7 +98,7 @@ test('tamanhos: só as molduras de tela inteira usam fit tela, sempre sem bleed'
   assert.equal(sizeTag('border', {width: 1920, height: 1080, bleed: 0}), '1920x1080');
 });
 
-test('tamanhos: getSize lista as opções em inglês; sizesForKind separa por tipo', () => {
+test('sizes: getSize lists the options in English; sizesForKind splits by kind', () => {
   assert.throws(() => getSize('gigante'), /Unknown size: gigante\. Options: chat-compact, .*fullscreen-vertical, live-frame, sticker\./);
   assert.throws(() => getSize('__proto__'), /Unknown size/);
   for (const kind of ASSET_KINDS) {
@@ -112,7 +112,7 @@ test('tamanhos: getSize lista as opções em inglês; sizesForKind separa por ti
   assert.deepEqual(sizesForKind('chat').map((size) => size.id), ['chat-compact', 'chat-standard', 'chat-tall', 'chat-column', 'chat-vertical', 'layout-chat', 'layout-chat-tall']);
 });
 
-test('tamanhos: o tipo vertical tem canvas fixo, e o tamanho só nomeia o arquivo', () => {
+test('sizes: the vertical kind has a fixed canvas, and the size only names the file', () => {
   const size = getSize('live-frame');
   assert.deepEqual(canvasOf(size), kindPolicies.vertical.fixedSize);
   // No width/height props: the kind's schemas have none, and a strict parse would refuse them.
@@ -126,7 +126,7 @@ test('tamanhos: o tipo vertical tem canvas fixo, e o tamanho só nomeia o arquiv
 });
 
 // Dies with: F1-10 (the sticker kind's size is named sticker-256, so the default size and the file tag drift).
-test('tamanhos: o tipo sticker tem canvas fixo, e o tamanho só nomeia o arquivo', () => {
+test('sizes: the sticker kind has a fixed canvas, and the size only names the file', () => {
   const size = getSize('sticker');
   assert.equal(kindPolicies.sticker.defaultSizeId, size.id);
   assert.deepEqual(canvasOf(size), kindPolicies.sticker.fixedSize);
@@ -139,7 +139,7 @@ test('tamanhos: o tipo sticker tem canvas fixo, e o tamanho só nomeia o arquivo
   assert.equal(assetFileName({id: 'StickerLoop', kind: 'sticker', props: {}, format: 'png'}), 'StickerLoop-sticker.png');
 });
 
-test('tamanhos: o tamanho padrão de cada tipo existe e é do próprio tipo', () => {
+test('sizes: the default size of each kind exists and belongs to that kind', () => {
   for (const kind of OVERLAY_KINDS) {
     const id = kindPolicies[kind].defaultSizeId;
     assert.ok(id, kind);
@@ -147,7 +147,7 @@ test('tamanhos: o tamanho padrão de cada tipo existe e é do próprio tipo', ()
   }
 });
 
-test('nomes de arquivo: fundos sem tamanho, tamanhos do catálogo pelo id, livres por LxA da caixa', () => {
+test('file names: backgrounds without a size, catalog sizes by id, free ones by the box WxH', () => {
   assert.equal(assetFileName({id: 'GradientLoop', kind: 'background', props: {}, format: 'webm'}), 'GradientLoop.webm');
   // Remotion's defaultOutName gets the stem: it appends the codec's extension itself.
   assert.equal(assetFileStem({id: 'GradientLoop', kind: 'background', props: {}}), 'GradientLoop');
@@ -181,7 +181,7 @@ test('nomes de arquivo: fundos sem tamanho, tamanhos do catálogo pelo id, livre
   assert.throws(() => sizeTag('chat', {}), /width\/height/);
 });
 
-test('caixa: ímpares e arquivos acima de 4K são recusados em inglês', () => {
+test('box: odd sizes and files above 4K are refused in English', () => {
   const schema = overlayBoxSchema({width: 400, height: 600, bleed: 32});
   for (const [field, input] of [
     ['width', {width: 401}], ['height', {height: 599}], ['bleed', {bleed: 33}],
@@ -200,7 +200,7 @@ test('caixa: ímpares e arquivos acima de 4K são recusados em inglês', () => {
   }
 });
 
-test('caixa: tamanhos livres pares são aceitos, até exatamente 4K', () => {
+test('box: even free sizes are accepted, up to exactly 4K', () => {
   const schema = overlayBoxSchema({width: 400, height: 600, bleed: 32});
   assert.deepEqual(schema.parse({}), {width: 400, height: 600, bleed: 32});
   for (const input of [
@@ -211,7 +211,7 @@ test('caixa: tamanhos livres pares são aceitos, até exatamente 4K', () => {
   }
 });
 
-test('caixa: o arquivo centraliza a caixa dentro do bleed', () => {
+test('box: the file centres the box inside the bleed', () => {
   assert.deepEqual(getBoxCanvas({width: 640, height: 360, bleed: 48}), {
     canvas: {width: 736, height: 456},
     box: {x: 48, y: 48, width: 640, height: 360},

@@ -38,7 +38,7 @@ const count = (placements: readonly OrnamentPlacement[], motif: string) => place
 const build = (frame: OrnamentFrame, placements: readonly OrnamentPlacement[], props: OrnamentProps, f: number, n: number) =>
   midnight.build(frame, placements, props, f, n);
 
-test('[midnight] a lua (principal) está em todos os 32 tamanhos, atrás, e na frente só em tela e sem sangria', () => {
+test('[midnight] the moon (hero) is in all 32 sizes, at the back, and in front only on screen frames with no bleed', () => {
   assert.equal(ORNAMENT_SIZES.length, 32);
   for (const size of ORNAMENT_SIZES) {
     for (const ornamentSize of [12, 44, 256]) {
@@ -46,7 +46,7 @@ test('[midnight] a lua (principal) está em todos os 32 tamanhos, atrás, e na f
       assert.equal(placements[0]?.motif, 'moon', `${size.id} @${ornamentSize}`);
       assert.ok(placements[0]!.extent >= Math.min(MOON_MIN_EXTENT, 0.35 * ornamentSize) - 1e-9, `${size.id} @${ornamentSize}`);
       const front = frame.fit === 'screen' || size.bleed === 0;
-      assert.equal(placements[0]!.layer, front ? 'front' : 'back', `${size.id}: camada da lua`);
+      assert.equal(placements[0]!.layer, front ? 'front' : 'back', `${size.id}: moon layer`);
       assert.equal(placements.filter((placement) => placement.motif === 'moon').length, 1);
     }
   }
@@ -59,7 +59,7 @@ const kitAt = (size: NamedSize) => {
   return {props, ...adapter.ornamentLayout(props)};
 };
 
-test('[midnight] kit: quais motivos ficam em cada tamanho e com que tamanho (presets e props do pack)', () => {
+test('[midnight] kit: which motifs stay at each size and at what size (presets and pack props)', () => {
   // bats = the trio next to the moon + the second flock on top edges of 900 px or more; stars =
   // the 4-point stars (top, sides, ring arcs and the bottom's small ones); embers = the bottom run's.
   type Want = {bats: number; pumpkins: number; small: number; stars: number; embers: number};
@@ -108,16 +108,16 @@ test('[midnight] kit: quais motivos ficam em cada tamanho e com que tamanho (pre
     // size but the round blocks, where the block preset's Ø64 caps it: more would crowd circle-sm);
     // its room is its extent's ceiling at its corner.
     const room = roomAt(frame, cornerSlots(frame).find((corner) => corner.slot === moon.slot)!, moon.layer).extent;
-    if (frame.circle && size.kind === 'block') assert.equal(moon.size, props.ornamentSize, `${size.id}: lua no tamanho do preset`);
-    else assert.ok(moon.extent >= 0.85 * room - 1e-9, `${size.id}: lua ${moon.extent} de ${room}`);
+    if (frame.circle && size.kind === 'block') assert.equal(moon.size, props.ornamentSize, `${size.id}: moon at the preset size`);
+    else assert.ok(moon.extent >= 0.85 * room - 1e-9, `${size.id}: moon ${moon.extent} of ${room}`);
     // Secondaries: fixed px caps (never scaled with the box), minimums, and the kit's targets
     // (bats ≥ 29 px, pumpkins ≥ 32 px).
     for (const placement of placements) {
       if (placement.motif === 'bat') {
-        assert.ok(placement.size >= 29 - 1e-9 && placement.size <= BAT_MAX_SPANS[0] + 1e-9, `${size.id}: morcego ${placement.size}`);
+        assert.ok(placement.size >= 29 - 1e-9 && placement.size <= BAT_MAX_SPANS[0] + 1e-9, `${size.id}: bat ${placement.size}`);
       }
       if (placement.motif.startsWith('pumpkin')) {
-        assert.ok(placement.size >= 32 - 1e-9 && placement.size <= PUMPKIN_MAX.large + 1e-9, `${size.id}: abóbora ${placement.size}`);
+        assert.ok(placement.size >= 32 - 1e-9 && placement.size <= PUMPKIN_MAX.large + 1e-9, `${size.id}: pumpkin ${placement.size}`);
       }
     }
   }
@@ -131,7 +131,7 @@ test('[midnight] kit: quais motivos ficam em cada tamanho e com que tamanho (pre
   }
 });
 
-test('[midnight] estrelas e brasas: passo fixo nas bordas longas, longe dos outros motivos, nenhuma nas etiquetas', () => {
+test('[midnight] stars and embers: a fixed pitch on the long edges, away from the other motifs, none on the labels', () => {
   const isEdge = (placement: OrnamentPlacement) => placement.motif.startsWith('star') || placement.motif === 'ember';
   for (const size of ORNAMENT_SIZES) {
     const {frame, placements} = kitAt(size);
@@ -141,9 +141,9 @@ test('[midnight] estrelas e brasas: passo fixo nas bordas longas, longe dos outr
     // Top, sides and ring arcs alternate a big and a small star; the bottom run an ember and a small star (an ember first).
     const along = stars.filter((star) => star.slot !== 'bottom');
     const bottom = stars.filter((star) => star.slot === 'bottom');
-    along.forEach((star, index) => assert.equal(star.motif, index % 2 ? 'star-small' : 'star', `${size.id}: estrela ${index}`));
-    bottom.forEach((star, index) => assert.equal(star.motif, index % 2 ? 'star-small' : 'ember', `${size.id}: embaixo ${index}`));
-    if (frame.circle) assert.equal(bottom.length, 0, `${size.id}: sem fileira de baixo no círculo`);
+    along.forEach((star, index) => assert.equal(star.motif, index % 2 ? 'star-small' : 'star', `${size.id}: star ${index}`));
+    bottom.forEach((star, index) => assert.equal(star.motif, index % 2 ? 'star-small' : 'ember', `${size.id}: bottom ${index}`));
+    if (frame.circle) assert.equal(bottom.length, 0, `${size.id}: no bottom run on the circle`);
     stars.forEach((star, index) => {
       const want = star.motif === 'ember' ? {extent: emberExtent(frame.glow > 0), size: 2 * EMBER.disc}
         : {extent: STAR_SIZES[star.motif === 'star' ? 0 : 1].extent, size: 8 * STAR_SIZES[star.motif === 'star' ? 0 : 1].scale};
@@ -151,19 +151,19 @@ test('[midnight] estrelas e brasas: passo fixo nas bordas longas, longe dos outr
       assert.equal(star.size, want.size);
       assert.equal(star.layer, 'front');
       for (const other of others) {
-        assert.ok(Math.hypot(star.x - other.x, star.y - other.y) >= star.extent + other.extent + 16 - 1e-9, `${size.id}: estrela perto de ${other.motif}`);
+        assert.ok(Math.hypot(star.x - other.x, star.y - other.y) >= star.extent + other.extent + 16 - 1e-9, `${size.id}: star near ${other.motif}`);
       }
       // Stars along one straight edge sit on whole multiples of the 168 px pitch.
       const next = stars[index + 1];
       if (!frame.circle && next && next.slot === star.slot) {
         const step = star.slot === 'top' || star.slot === 'bottom' ? next.x - star.x : next.y - star.y;
-        assert.ok(Math.abs(step / 168 - Math.round(step / 168)) < 1e-9 && step > 0, `${size.id}: passo ${step}`);
+        assert.ok(Math.abs(step / 168 - Math.round(step / 168)) < 1e-9 && step > 0, `${size.id}: pitch ${step}`);
       }
     });
   }
 });
 
-test('[midnight] luz nunca come o espaço do corpo: light ≤ reach + max(4, 0,25·reach) (a brasa: o disco é o corpo)', () => {
+test('[midnight] the light never eats the room of the body: light ≤ reach + max(4, 0.25·reach) (the ember: the disc is the body)', () => {
   for (const size of ORNAMENT_SIZES) {
     const {props, frame, placements} = kitAt(size);
     for (const element of build(frame, placements, props, 0, framesOf(props))) {
@@ -171,7 +171,7 @@ test('[midnight] luz nunca come o espaço do corpo: light ≤ reach + max(4, 0,2
       // budget, but never its radius nor, with the orbit, the placement's extent.
       if (element.type === 'midnight-ember') {
         const placement = placements[element.anchor]!;
-        assert.ok(element.light <= EMBER.disc + 1e-9 && EMBER.orbit + element.light <= placement.extent + 1e-9, `${size.id}: brasa ${element.light}`);
+        assert.ok(element.light <= EMBER.disc + 1e-9 && EMBER.orbit + element.light <= placement.extent + 1e-9, `${size.id}: ember ${element.light}`);
         continue;
       }
       assert.ok(element.light <= element.reach + Math.max(4, 0.25 * element.reach) + 1e-9, `${size.id}: ${element.type} ${element.light} > ${element.reach}`);
@@ -179,7 +179,7 @@ test('[midnight] luz nunca come o espaço do corpo: light ≤ reach + max(4, 0,2
   }
 });
 
-test('[midnight] blocos redondos: a lua fica no céu (TR) e nada da frente toca o arco de destaque', () => {
+test('[midnight] round blocks: the moon stays in the sky (TR) and nothing in front touches the accent arc', () => {
   // The arc (BlockLoop: 60° to each side of the top or the left), in degrees counter-clockwise from the right, y up.
   const arcSpan = {top: [30, 150], left: [120, 240]} as const;
   for (const id of ['circle-sm', 'circle', 'circle-lg']) {
@@ -191,34 +191,34 @@ test('[midnight] blocos redondos: a lua fica no céu (TR) e nada da frente toca 
         const cx = frame.outline.x + frame.outline.width / 2;
         const cy = frame.outline.y + frame.outline.height / 2;
         // The moon is a back motif (the ring and the arc paint over it): it keeps the sky's corner with every accent.
-        assert.equal(placements[0]!.slot, 'TR', `${where}: canto da lua`);
-        assert.ok(placements[0]!.y < cy, `${where}: lua acima do centro`);
-        assert.ok(count(placements, 'bat') >= 1, `${where}: morcegos`);
+        assert.equal(placements[0]!.slot, 'TR', `${where}: moon corner`);
+        assert.ok(placements[0]!.y < cy, `${where}: moon above the centre`);
+        assert.ok(count(placements, 'bat') >= 1, `${where}: bats`);
         if (accent === 'none') continue;
         const [from, to] = arcSpan[accent];
         for (const placement of placements) {
           if (placement.layer !== 'front') continue;
           const distance = Math.hypot(placement.x - cx, placement.y - cy);
-          assert.ok(distance > placement.extent, `${where}: ${placement.motif} fora do centro`);
+          assert.ok(distance > placement.extent, `${where}: ${placement.motif} off centre`);
           const half = Math.asin(placement.extent / distance) * 180 / Math.PI;
           const angle = Math.atan2(cy - placement.y, placement.x - cx) * 180 / Math.PI;
           const offset = Math.abs((((angle - (from + to) / 2) % 360) + 540) % 360 - 180);
-          assert.ok(offset - half >= (to - from) / 2 - 1e-9, `${where}: ${placement.motif}@${placement.slot} (${angle.toFixed(1)}° ± ${half.toFixed(1)}°) toca o arco`);
+          assert.ok(offset - half >= (to - from) / 2 - 1e-9, `${where}: ${placement.motif}@${placement.slot} (${angle.toFixed(1)}° ± ${half.toFixed(1)}°) touches the arc`);
         }
       }
     }
   }
 });
 
-test('[midnight] tela: lua, morcegos e abóboras na faixa com o preset, radius 64 e thickness 24', () => {
+test('[midnight] screen: moon, bats and pumpkins in the band with the preset, radius 64 and thickness 24', () => {
   for (const id of ['fullscreen', 'fullscreen-vertical']) {
     const size = ORNAMENT_SIZES.find((entry) => entry.id === id)!;
     const adapter = ORNAMENT_KINDS.border;
     const {placements} = adapter.ornamentLayout(adapter.parse({...adapter.preset('halloween-midnight'), ...sizeProps(size), radius: 64, thickness: 24}));
     assert.ok(placements.every((placement) => placement.layer === 'front'), id);
-    assert.ok(placements[0]!.size >= 60 - 1e-9, `${id}: lua ${placements[0]!.size}`);
+    assert.ok(placements[0]!.size >= 60 - 1e-9, `${id}: moon ${placements[0]!.size}`);
     assert.equal(count(placements, 'bat'), 5, `${id}: ${motifs(placements).join(', ')}`);
-    for (const bat of placements.filter((placement) => placement.motif === 'bat')) assert.ok(bat.size >= 29, `${id}: morcego ${bat.size}`);
+    for (const bat of placements.filter((placement) => placement.motif === 'bat')) assert.ok(bat.size >= 29, `${id}: bat ${bat.size}`);
   }
   // The bare preset (radius 12, thickness 12) keeps the moon and still fits bats in the band.
   for (const id of ['fullscreen', 'fullscreen-vertical']) {
@@ -230,26 +230,26 @@ test('[midnight] tela: lua, morcegos e abóboras na faixa com o preset, radius 6
   }
 });
 
-test('[midnight] frame 0 é a pose do pack: asas abertas, abóboras acesas perto da média, lua inteira', () => {
+test('[midnight] frame 0 is the pose of the pack: wings open, pumpkins lit near the mean, moon whole', () => {
   for (const seed of [1, 7, 31, 99, 2024]) {
     for (const id of ['chat-standard', 'lower-third', 'webcam-round', 'gameplay', 'fullscreen', 'twitch-panel']) {
       const size = ORNAMENT_SIZES.find((entry) => entry.id === id)!;
       const {props, frame, placements} = layoutAt(size, {seed});
       const elements = build(frame, placements, props, 0, framesOf(props));
       for (const element of elements) {
-        if (element.type === 'midnight-bat') assert.ok((element.flap as number) >= 0.98, `${id} seed ${seed}: asas abertas (${element.flap})`);
-        if (element.type === 'midnight-star') assert.ok(element.opacity >= 0.93, `${id} seed ${seed}: estrela acesa (${element.opacity})`);
-        if (element.type === 'midnight-ember' && frame.glow > 0) assert.ok(element.lightOpacity >= 0.5, `${id} seed ${seed}: brasa acesa (${element.lightOpacity})`);
+        if (element.type === 'midnight-bat') assert.ok((element.flap as number) >= 0.98, `${id} seed ${seed}: wings open (${element.flap})`);
+        if (element.type === 'midnight-star') assert.ok(element.opacity >= 0.93, `${id} seed ${seed}: star lit (${element.opacity})`);
+        if (element.type === 'midnight-ember' && frame.glow > 0) assert.ok(element.lightOpacity >= 0.5, `${id} seed ${seed}: ember lit (${element.lightOpacity})`);
         if (element.type === 'midnight-pumpkin') {
-          assert.ok(Math.abs((element.glow as number) / 0.78 - 1) <= 0.15, `${id} seed ${seed}: chama na média (${element.glow})`);
+          assert.ok(Math.abs((element.glow as number) / 0.78 - 1) <= 0.15, `${id} seed ${seed}: flame at the mean (${element.glow})`);
         }
-        assert.ok(element.opacity >= 0.5, `${id}: visível no frame 0`);
+        assert.ok(element.opacity >= 0.5, `${id}: visible at frame 0`);
       }
       // The moon keeps its place and element (the hero) but is never painted, and has no light.
       const moon = elements[0]!;
       assert.equal(moon.type, 'midnight-moon');
-      assert.equal(moon.light, 0, `${id}: lua sem halo`);
-      assert.equal(ORNAMENT_REGISTRY.midnight.render(moon, 0, {idBase: 'x', frame, style: props}), null, `${id}: lua não desenhada`);
+      assert.equal(moon.light, 0, `${id}: moon without halo`);
+      assert.equal(ORNAMENT_REGISTRY.midnight.render(moon, 0, {idBase: 'x', frame, style: props}), null, `${id}: moon not drawn`);
     }
   }
 });
@@ -270,7 +270,7 @@ const spectrum = (values: readonly number[]) => {
   return present;
 };
 
-test('[midnight] ritmos do fundo: asas a 2 Hz, chama 3 e 7 por 12 s, voo 1×; periódicos em 3,7 e 12,25 s', () => {
+test('[midnight] rhythms of the background: wings at 2 Hz, flame 3 and 7 per 12 s, flight 1×; periodic at 3.7 and 12.25 s', () => {
   const size = ORNAMENT_SIZES.find((entry) => entry.id === 'chat-standard')!;
   const {props, frame, placements} = layoutAt(size);
   const n = framesOf(props);
@@ -300,9 +300,9 @@ test('[midnight] ritmos do fundo: asas a 2 Hz, chama 3 e 7 por 12 s, voo 1×; pe
       const placement = at.placements[embers[0]![index]!.anchor]!;
       for (const elements of embers) {
         const element = elements[index]!;
-        assert.ok(Math.abs(Math.hypot(element.x - placement.x, element.y - placement.y) - EMBER.orbit) < 1e-9, 'órbita de 3 px');
+        assert.ok(Math.abs(Math.hypot(element.x - placement.x, element.y - placement.y) - EMBER.orbit) < 1e-9, '3 px orbit');
         assert.equal(element.reach, EMBER_REACH);
-        assert.ok(Math.abs(element.reach - 2.8) < 1e-9, `alcance da brasa ${element.reach}`);
+        assert.ok(Math.abs(element.reach - 2.8) < 1e-9, `ember reach ${element.reach}`);
         assert.equal(element.light, EMBER.disc);
         assert.equal(element.light, 10);
       }
@@ -325,7 +325,7 @@ test('[midnight] ritmos do fundo: asas a 2 Hz, chama 3 e 7 por 12 s, voo 1×; pe
       };
       const of = (f: number) => build(at.frame, at.placements, at.props, f, frames);
       same(of(frames), of(0), `${id} ${durationSeconds} s: N = 0`);
-      same(of(-0.5), of(frames - 0.5), `${id} ${durationSeconds} s: emenda`);
+      same(of(-0.5), of(frames - 0.5), `${id} ${durationSeconds} s: seam`);
       // Velocity at the seam: the second difference across it is as small as anywhere else.
       const e0 = of(0);
       const [before, after] = [of(-0.25), of(0.25)];
@@ -333,14 +333,14 @@ test('[midnight] ritmos do fundo: asas a 2 Hz, chama 3 e 7 por 12 s, voo 1×; pe
         for (const key of ['x', 'y', 'flap', 'glow']) {
           if (typeof element[key] !== 'number') continue;
           const second = (before[index]![key] as number) - 2 * (element[key] as number) + (after[index]![key] as number);
-          assert.ok(Math.abs(second) < 0.05, `${id} ${durationSeconds} s: ${element.type}.${key} contínuo na emenda`);
+          assert.ok(Math.abs(second) < 0.05, `${id} ${durationSeconds} s: ${element.type}.${key} continuous at the seam`);
         }
       });
     }
   }
 });
 
-test('[midnight] formas e cores do fundo', () => {
+test('[midnight] shapes and colours of the background', () => {
   // The bat is the background's own silhouette (HalloweenLoop draws the same exported paths).
   const background = readFileSync(new URL('../src/backgrounds/HalloweenLoop.tsx', import.meta.url), 'utf8');
   for (const name of ['BAT_WING_LEFT', 'BAT_WING_RIGHT', 'BAT_BODY']) assert.match(background, new RegExp(`d=\\{${name}\\}`));
@@ -364,14 +364,14 @@ test('[midnight] formas e cores do fundo', () => {
   const rgb = (hex: string) => [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
   const body = String(bat.bodyColor);
   const [r, g, b] = body.startsWith('#') ? rgb(body) : body.match(/\d+/g)!.map(Number);
-  for (const [value, want] of [[r, 0x17], [g, 0x10], [b, 0x21]] as const) assert.ok(Math.abs(value! - want) <= 3, `morcego ${body}`);
+  for (const [value, want] of [[r, 0x17], [g, 0x10], [b, 0x21]] as const) assert.ok(Math.abs(value! - want) <= 3, `bat ${body}`);
   assert.equal(bat.rimColor, '#F7DCA6');
-  assert.ok(Math.abs(bat.reach - (BAT_REACH * (bat.span as number) + BAT_INK)) < 1e-9, 'alcance do morcego com a borda iluminada');
+  assert.ok(Math.abs(bat.reach - (BAT_REACH * (bat.span as number) + BAT_INK)) < 1e-9, 'bat reach with the moonlit rim');
   // Small pumpkins leave out the background's sub-pixel coloured lines (vine, stem stripe, eye highlights).
   const pumpkin = (fine?: boolean) =>
     renderToStaticMarkup(createElement(Pumpkin, {x: 0, y: 0, scale: 1, glow: 0.8, color: '#ED792D', id: 'p', ...(fine === undefined ? {} : {fine})}));
   for (const colour of ['#fff0b1', '#65704b', '#849267']) {
-    assert.doesNotMatch(markup, new RegExp(`stroke="${colour}"`, 'i'), `abóbora pequena sem ${colour}`);
+    assert.doesNotMatch(markup, new RegExp(`stroke="${colour}"`, 'i'), `small pumpkin without ${colour}`);
     // The background's pumpkin keeps them (fine defaults to true).
     assert.match(pumpkin(), new RegExp(`stroke="${colour}"`, 'i'));
     assert.doesNotMatch(pumpkin(false), new RegExp(`stroke="${colour}"`, 'i'));
@@ -383,7 +383,7 @@ test('[midnight] formas e cores do fundo', () => {
   }
 });
 
-test('[midnight] nada desenhado sobre o texto nos tamanhos extremos', () => {
+test('[midnight] nothing drawn over the text at the extreme sizes', () => {
   for (const size of ORNAMENT_SIZES.filter((entry) => entry.kind !== 'border')) {
     for (const ornamentSize of [12, 48, 256]) {
       const tight = size.kind === 'chat' ? {padding: 0} : {paddingX: 0, paddingY: 0};
@@ -400,7 +400,7 @@ test('[midnight] nada desenhado sobre o texto nos tamanhos extremos', () => {
             if (element.layer !== 'front') continue;
             for (const area of frame.keepOut) {
               assert.ok(rectDistance(area, element.x, element.y) >= Math.max(element.reach, element.light) + ORNAMENT_CLEARANCE - 1e-6,
-                `${size.id} @${ornamentSize}: ${element.type} longe do texto`);
+                `${size.id} @${ornamentSize}: ${element.type} away from the text`);
             }
           }
         }
@@ -409,7 +409,7 @@ test('[midnight] nada desenhado sobre o texto nos tamanhos extremos', () => {
   }
 });
 
-test('[midnight] a tinta desenhada (traços e luz inclusos) cabe no lugar, no arquivo, fora da janela e longe do texto', () => {
+test('[midnight] the drawn ink (strokes and light included) fits its place and the file, outside the window and away from the text', () => {
   // What the markup paints (helpers/ink.ts), not what the elements declare: a bat or a halo drawn
   // larger than its reach fails here even when the element's own numbers still fit.
   for (const size of ORNAMENT_SIZES) {
@@ -422,12 +422,12 @@ test('[midnight] a tinta desenhada (traços e luz inclusos) cabe no lugar, no ar
         const context = {idBase: `t-ornament-${element.layer}`, frame, style: props};
         const limit = frame.paintLimit;
         for (const {x, y, half} of inkOf(renderToStaticMarkup(createElement('svg', null, midnight.render(element, key, context))))) {
-          assert.ok(Math.hypot(x - placement.x, y - placement.y) + half <= placement.extent + 0.05, `${where}: dentro do lugar`);
+          assert.ok(Math.hypot(x - placement.x, y - placement.y) + half <= placement.extent + 0.05, `${where}: inside its place`);
           assert.ok(x - half >= limit.x - 1e-6 && x + half <= limit.x + limit.width + 1e-6
-            && y - half >= limit.y - 1e-6 && y + half <= limit.y + limit.height + 1e-6, `${where}: dentro do arquivo`);
-          if (frame.hole) assert.ok(roundRectSdf(frame.hole, x, y) - half >= -0.05, `${where}: fora da janela`);
+            && y - half >= limit.y - 1e-6 && y + half <= limit.y + limit.height + 1e-6, `${where}: inside the file`);
+          if (frame.hole) assert.ok(roundRectSdf(frame.hole, x, y) - half >= -0.05, `${where}: outside the window`);
           if (element.layer === 'front') {
-            for (const area of frame.keepOut) assert.ok(rectDistance(area, x, y) - half >= ORNAMENT_CLEARANCE - 1e-6, `${where}: longe do texto`);
+            for (const area of frame.keepOut) assert.ok(rectDistance(area, x, y) - half >= ORNAMENT_CLEARANCE - 1e-6, `${where}: away from the text`);
           }
         }
       });

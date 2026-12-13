@@ -55,7 +55,7 @@ const glyphsOf = (markup: string): Glyph[] =>
   }));
 
 // Dies with: steps-off-by-one (the stage reads one more second of steps, 104 in 12 s).
-test('palco: o frame N desenha o frame 0 e cada adesivo troca de pose 96 vezes em 12 s, a emenda inclusive', () => {
+test('stage: frame N draws frame 0 and each sticker changes pose 96 times in 12 s, the seam included', () => {
   assert.deepEqual(getStickerStageScene(PINK_STAGE, N, N), getStickerStageScene(PINK_STAGE, 0, N));
   assert.deepEqual(getStickerStageScene(PINK_STAGE, -1, N), getStickerStageScene(PINK_STAGE, N - 1, N));
   const frames = Array.from({length: N + 1}, (_, frame) => stickersAt(PINK_STAGE, frame));
@@ -75,7 +75,7 @@ test('palco: o frame N desenha o frame 0 e cada adesivo troca de pose 96 vezes e
 
 // Dies with: rim-not-in-extent (the shape's height leaves the 2·rim out, so the rim grows the sticker past its size);
 // glyph-angle-zero (the stage draws every glyph at angle 0, so the markup leaves the scene's tilt and turn out).
-test('palco: todo adesivo tem a altura inteira com o aro e fica a 8 px da borda em todas as poses', () => {
+test('stage: every sticker has its whole height with the rim and stays 8 px from the edge in every pose', () => {
   for (const rim of [0, 4, 8]) {
     const props = stickerStageLoopSchema.parse({...PINK_STAGE, rim});
     for (let frame = 0; frame < N; frame++) {
@@ -105,7 +105,7 @@ test('palco: todo adesivo tem a altura inteira com o aro e fica a 8 px da borda 
 
 // Dies with: seed-moves-centers (the seed nudges every centre by up to 8 px); phase-zero (every sticker of a
 // motif starts its table at 0); no-mirror (no star leans the other way).
-test('palco: a disposição não depende do seed, a fase sim', () => {
+test('stage: the layout does not depend on the seed, the phase does', () => {
   assert.ok(SCATTER.every(([, size]) => size >= 30));
   const at = (seed: number, frame: number) => stickersAt({...PINK_STAGE, seed}, frame);
   const place = (items: StickerStageSticker[]) => items.map(({motif, size, x, y, fill, line, rim}) => ({motif, size, x, y, fill, line, rim}));
@@ -137,7 +137,7 @@ test('palco: a disposição não depende do seed, a fase sim', () => {
 });
 
 // Dies with: draw-only-stars (only stars draw the mirror, so a sticker that stops being a star shifts every phase after it).
-test('palco: dois sorteios por adesivo sempre, e trocar o motivo de um não muda a fase dos outros', () => {
+test('stage: always two draws per sticker, and changing the motif of one does not change the phase of the others', () => {
   assert.equal(SCATTER[0]![0], 'star');
   const swapped = SCATTER.map((entry, i): StickerStageEntry => (i === 0 ? ['sparkle', ...entry.slice(1)] as unknown as StickerStageEntry : entry));
   for (const seed of [23, 24, -7]) {
@@ -147,7 +147,7 @@ test('palco: dois sorteios por adesivo sempre, e trocar o motivo de um não muda
 });
 
 // Dies with: rim-always (a rim path is drawn even at rim 0).
-test('palco: com rim 0 não há caminho de aro e a forma ocupa a altura inteira; com aro, o creme vem por baixo', () => {
+test('stage: with rim 0 there is no rim path and the shape fills the whole height; with a rim, the cream comes underneath', () => {
   const bare = stickerStageLoopSchema.parse({...PINK_STAGE, rim: 0});
   for (const glyph of glyphsOf(markupAt(bare, 0))) assert.equal(glyph.paths.length, 1);
   stickersAt(bare, 0).forEach((item, i) => {
@@ -161,7 +161,7 @@ test('palco: com rim 0 não há caminho de aro e a forma ocupa a altura inteira;
 });
 
 // Dies with: line-step-64 (64 px takes the 3 px line); ink-ignored (the stage draws the line cream, whatever ink says).
-test('palco: linha de 3 px abaixo de 64, 4 abaixo de 120 e 6 dali para cima', () => {
+test('stage: a 3 px line below 64, 4 below 120 and 6 from there up', () => {
   assert.deepEqual([40, 63, 64, 119, 120, 200].map(stageLine), [3, 3, 4, 4, 6, 6]);
   const glyphs = glyphsOf(markupAt(PINK_STAGE, 0));
   stickersAt(PINK_STAGE, 0).forEach((item, i) => {
@@ -179,7 +179,7 @@ test('palco: linha de 3 px abaixo de 64, 4 abaixo de 120 e 6 dali para cima', ()
 
 // Dies with: stage-drifts (the middle stop slides with the frame); stage-in-alpha (the gradient stays with transparent);
 // stops-swapped (the top stop takes the bottom colour).
-test('palco: o degradê não lê o frame e só existe no palco opaco', () => {
+test('stage: the gradient does not read the frame and exists only on the opaque stage', () => {
   const gradient = (props: StickerStageLoopProps, frame: number) =>
     getStickerStageScene(props, frame, N).filter((element) => element.kind === 'stage');
   assert.deepEqual(gradient(PINK_STAGE, 0), [{kind: 'stage', top: '#F74CA9', mid: '#EF6AA0', bottom: '#F5A09E', stop: 0.45, opacity: 1}]);
@@ -194,7 +194,7 @@ test('palco: o degradê não lê o frame e só existe no palco opaco', () => {
 });
 
 // Dies with: preset-seed (the pink stage preset takes seed 24).
-test('palco: o preset sticker-pop-pink-stage traz as cores da D-01, 12 s e seed 23', () => {
+test('stage: the sticker-pop-pink-stage preset brings the colours of D-01, 12 s and seed 23', () => {
   assert.equal(stickerStageLoopSchema.strict().safeParse(preset('sticker-pop-pink-stage')).success, true);
   assert.deepEqual(PINK_STAGE, stickerStageLoopSchema.parse({
     durationSeconds: 12, seed: 23, backgroundColor: '#F5A09E', colors: ['#F74CA9', '#EF6AA0', '#F5A09E'], stageMid: 0.45,
@@ -203,7 +203,7 @@ test('palco: o preset sticker-pop-pink-stage traz as cores da D-01, 12 s e seed 
 });
 
 // Dies with: paper-not-kit (the paper's two ray colours swap); paper-draws-gradient (the gradient is drawn over the paper).
-test('palco: backdrop paper põe o papel do kit por baixo e nenhum degradê', () => {
+test('stage: backdrop paper puts the kit paper underneath and no gradient', () => {
   const kitPaper = preset('sticker-pop');
   assert.deepEqual(paperBurstProps(12), sunburstLoopSchema.parse(kitPaper));
   assert.deepEqual(paperBurstProps(8).durationSeconds, 8);
@@ -214,7 +214,7 @@ test('palco: backdrop paper põe o papel do kit por baixo e nenhum degradê', ()
 });
 
 // Dies with: paper-rim (the paper stickers preset takes the 4 px rim).
-test('palco: o preset sticker-pop-paper-stickers é o papel sem aro, com a cor do papel no MP4', () => {
+test('stage: the sticker-pop-paper-stickers preset is the paper without a rim, with the paper colour in the MP4', () => {
   assert.equal(stickerStageLoopSchema.strict().safeParse(preset('sticker-pop-paper-stickers')).success, true);
   assert.equal(PAPER_STICKERS.backdrop, 'paper');
   assert.equal(PAPER_STICKERS.rim, 0);
@@ -226,7 +226,7 @@ test('palco: o preset sticker-pop-paper-stickers é o papel sem aro, com a cor d
 
 // Dies with: accent-default-on (accent defaults to true, so the pink stage, whose preset leaves it out, paints the
 // three in hot pink); accent-ignores-switch (the fill reads the mark alone, without props.accent).
-test('palco: o preset do palco pinta os 20 adesivos como antes da cor de destaque, em todo frame', () => {
+test('stage: the stage preset paints the 20 stickers as before the accent colour, at every frame', () => {
   // The fills of the stage before the accent existed (46c3ee9), sticker by sticker, in SCATTER order.
   const [orange, blush, gold, blue, orchid] = PINK_STAGE.stickerColors;
   const before = [
@@ -243,7 +243,7 @@ test('palco: o preset do palco pinta os 20 adesivos como antes da cor de destaqu
 
 // Dies with: accent-mark-dropped (the 40 px sparkle at (1480,700) loses its mark); paper-accent-off (the paper preset
 // turns accent off); accent-color-ignored (the marked fill takes the first stickerColors colour instead of accentColor).
-test('palco: no papel, os três adesivos rosa-choque do mock voltam ao #F74CA9 e o resto não muda', () => {
+test('stage: on paper, the three hot-pink stickers of the mock go back to #F74CA9 and the rest does not change', () => {
   const accented = SCATTER.flatMap(([motif, size, x, y,, mark]) => (mark === 'accent' ? [[motif, size, x, y]] : []));
   assert.deepEqual(accented, [['sparkle', 120, 620, 130], ['star', 44, 560, 640], ['sparkle', 40, 1480, 700]]);
   assert.deepEqual([PAPER_STICKERS.accent, PAPER_STICKERS.accentColor], [true, '#F74CA9']);
@@ -259,7 +259,7 @@ test('palco: no papel, os três adesivos rosa-choque do mock voltam ao #F74CA9 e
 
 // Dies with: f, backdrop-fixed-12s (the paper is drawn with paperBurstProps(12) whatever the loop's length);
 // g, backdrop-in-alpha (the paper is drawn with transparent as well).
-test('palco: paperBackdrop dá o papel do loop pedido, só com backdrop paper e opaco', () => {
+test('stage: paperBackdrop gives the paper of the requested loop, only with backdrop paper and opaque', () => {
   assert.deepEqual(paperBackdrop(PAPER_STICKERS), paperBurstProps(12));
   const eight = paperBackdrop(stickerStageLoopSchema.parse({...PAPER_STICKERS, durationSeconds: 8}));
   assert.deepEqual(eight, paperBurstProps(8));
@@ -270,7 +270,7 @@ test('palco: paperBackdrop dá o papel do loop pedido, só com backdrop paper e 
 
 // Dies with: colors-undescribed (colors loses its .describe()); sticker-colors-undescribed (stickerColors loses it).
 // accentColor is a colour: tests/schema-descriptions.test.ts keeps it without a description.
-test('palco: colors, stickerColors e accent têm descrição no Studio', () => {
+test('stage: colors, stickerColors and accent have a description in the Studio', () => {
   const {colors, stickerColors, accent} = stickerStageLoopSchema.shape;
   assert.match(colors.unwrap().description ?? '', /gradient/i);
   assert.match(stickerColors.unwrap().description ?? '', /sticker/i);
