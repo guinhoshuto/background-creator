@@ -394,6 +394,21 @@ test('a raised version seeds render:pack with the zip and manifest archived for 
     assert.equal(unmounted.calls[0], 'npm render:pack kit --wait-disk');
     assert(unmounted.logs.includes(`kit: render:pack without a seed: looked for ${path.join(missing, 'Kit', 'delivery', 'kit-overlay-pack-v1.zip')}, but ${missing} is not there (the drive is not mounted?)`), unmounted.logs.join('\n'));
     assert(!existsSync(path.join(scratch, 'Volumes')));
+
+    // The seed is looked up after the wait for the machine, which can last hours: a drive unmounted during the
+    // wait means a render without a seed, never a render:pack handed a zip that is gone.
+    writeFileSync(zip, 'zip');
+    writeFileSync(manifest, '{}');
+    const w = world({state: {kit: SHIPPED_V1}, version: 2, busy: [['another render']]});
+    w.effects.sha256 = async () => OTHER_SHA;
+    w.effects.archiveRootReady = archiveRootReadyOn;
+    w.effects.archiveHas = archiveHasOn;
+    const sleep = w.effects.sleep;
+    w.effects.sleep = async (ms) => {rmSync(path.join(archiveRoot, 'Kit'), {recursive: true}); await sleep(ms);};
+    assert.equal((await shipPacks([{...KIT, version: 2}], {...options, archiveRoot}, w.effects)).code, 0, w.logs.join('\n'));
+    assert.equal(w.sleeps.length, 1);
+    assert.equal(w.calls[0], 'npm render:pack kit --wait-disk');
+    assert(w.logs.includes(`kit: render:pack without a seed: looked for ${zip}, but kit-overlay-pack-v1.zip and kit-overlay-pack-v1.manifest.json are not in ${delivery}`), w.logs.join('\n'));
   } finally {
     rmSync(scratch, {recursive: true, force: true});
   }

@@ -365,9 +365,10 @@ export const shipPack = async (pack: PackToShip, options: ShipOptions, effects: 
     effects.log(`${pack.name}: validate:pack`);
     await step(effects, pack.name, 'validate:pack');
   } else {
-    // The version shipped before, archived by --delete-local, so only what changed renders (#29).
-    const seed = await seedOf(pack, shipped, options.archiveRoot ?? DEFAULT_ARCHIVE_ROOT, effects);
     await waitForMachine(effects, pack.name);
+    // The version shipped before, archived by --delete-local, so only what changed renders (#29). Looked up after
+    // the wait for the machine, which can last hours, so a drive unmounted meanwhile is seen here, not by render:pack.
+    const seed = await seedOf(pack, shipped, options.archiveRoot ?? DEFAULT_ARCHIVE_ROOT, effects);
     effects.log(`${pack.name}: render:pack (v${pack.version})`);
     effects.log(`${pack.name}: ${seedLogText(seed)}`);
     await effects.rendering(pack.name);
