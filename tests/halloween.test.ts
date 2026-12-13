@@ -4,7 +4,7 @@ import {resolveExport} from '../scripts/export';
 import {getHalloweenScene, halloweenLoopSchema} from '../src/backgrounds/HalloweenLoop';
 import {getCompositionMetadata, hasTransparentBackground} from '../src/settings';
 
-test('Halloween: os valores iniciais descrevem uma noite de doze segundos', () => {
+test('Halloween: the defaults describe a twelve-second night', () => {
   const props = halloweenLoopSchema.parse({});
   assert.equal(props.durationSeconds, 12);
   assert.equal(props.batCount, 7);
@@ -18,7 +18,7 @@ test('Halloween: os valores iniciais descrevem uma noite de doze segundos', () =
   });
 });
 
-test('Halloween: os controles rejeitam valores inválidos e aceitam os limites documentados', () => {
+test('Halloween: the controls reject invalid values and accept the documented limits', () => {
   for (const input of [
     {batCount: -1}, {batCount: 19}, {batCount: 0.5}, {batCount: '7'},
     {emberCount: -1}, {emberCount: 121}, {emberCount: 1.5},
@@ -35,7 +35,7 @@ test('Halloween: os controles rejeitam valores inválidos e aceitam os limites d
   }
 });
 
-test('Halloween: a cena preserva as contagens e valores visuais válidos durante o ciclo', () => {
+test('Halloween: the scene keeps the counts and valid visual values throughout the cycle', () => {
   for (const [batCount, emberCount] of [[0, 0], [7, 36], [18, 120]] as const) {
     const props = halloweenLoopSchema.parse({batCount, emberCount});
     for (const frame of [0, 1, 90, 180, 359, 540, 719]) {
@@ -52,14 +52,14 @@ test('Halloween: a cena preserva as contagens e valores visuais válidos durante
           assert.equal(typeof element[key], 'number', `${element.kind}.${key}`);
           assert.ok(Number.isFinite(element[key]), `${element.kind}.${key}`);
         }
-        assert.ok(element.opacity >= 0 && element.opacity <= 1, `${element.kind}: opacidade válida`);
-        assert.ok(element.scale > 0, `${element.kind}: escala positiva`);
+        assert.ok(element.opacity >= 0 && element.opacity <= 1, `${element.kind}: valid opacity`);
+        assert.ok(element.scale > 0, `${element.kind}: positive scale`);
       }
     }
   }
 });
 
-test('Halloween: intensidade da névoa e tamanho da lua alteram a cena', () => {
+test('Halloween: fog intensity and moon size change the scene', () => {
   for (const frame of [0, 180, 360, 719]) {
     const withoutFog = getHalloweenScene(halloweenLoopSchema.parse({fogIntensity: 0}), frame, 720);
     const fullFog = getHalloweenScene(halloweenLoopSchema.parse({fogIntensity: 1}), frame, 720);
@@ -73,7 +73,7 @@ test('Halloween: intensidade da névoa e tamanho da lua alteram a cena', () => {
   }
 });
 
-test('Halloween: calcular frames não altera os parâmetros nem resultados anteriores', () => {
+test('Halloween: computing frames does not change the parameters or earlier results', () => {
   const props = halloweenLoopSchema.parse({seed: -2026, batCount: 18, emberCount: 120});
   const originalProps = structuredClone(props);
   const firstScene = getHalloweenScene(props, 173, 720);
@@ -85,7 +85,7 @@ test('Halloween: calcular frames não altera os parâmetros nem resultados anter
   assert.deepEqual(getHalloweenScene(props, 173, 720), originalScene);
 });
 
-test('Halloween: o export mantém a regra de alpha e a duração compartilhadas com o preview', () => {
+test('Halloween: the export keeps the alpha rule and the duration shared with the preview', () => {
   for (const format of ['mp4', 'webm', 'gif'] as const) {
     for (const transparent of [false, true]) {
       const resolved = resolveExport({compositionId: 'HalloweenLoop', format, props: {transparent}});

@@ -136,7 +136,7 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
     // Every layer at its maximum, the sun centred (sunk, with its own cut band) and the alpha
     // path on: the WebM seam scan covers what the defaults leave out, and the periodicity scan,
     // which sets mp4 and gif, still covers the opaque path.
-    id: 'VaporwaveLoop (máximos)',
+    id: 'VaporwaveLoop (maximum controls)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getVaporwaveScene(vaporwaveLoopSchema.parse({
         speed: 12, starCount: 200, shootingStars: 3, palmCount: 3, shapeCount: 4, centerShade: 1, sunPosition: 0.5,
@@ -152,7 +152,7 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
   },
   {
     // The alternating rows need two rows to line up, and a diagonal closes both axes at once.
-    id: 'DotGridLoop (alternados, diagonal)',
+    id: 'DotGridLoop (alternating, diagonal)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getDotGridScene(dotGridLoopSchema.parse({
         layout: 'alternating', direction: 'up-left', speed: 90, dotSize: 20, spacing: 36, ...(input as object),
@@ -167,7 +167,7 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
   },
   {
     // The most dust and glitches the controls allow.
-    id: 'TerminalGridLoop (máximos)',
+    id: 'TerminalGridLoop (maximum controls)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getTerminalGridScene(terminalGridLoopSchema.parse({dustCount: 240, glitches: 6, ...(input as object)}), frame, length),
   },
@@ -180,7 +180,7 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
   },
   {
     // A tilted board sliding along its rows, whose step is two squares, not one diagonal.
-    id: 'CheckerboardLoop (inclinado, fileira)',
+    id: 'CheckerboardLoop (tilted, row)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getCheckerboardScene(checkerboardLoopSchema.parse({
         angle: -30, direction: 'left', speed: 90, squareSize: 48, ...(input as object),
@@ -195,7 +195,7 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
         getWebGLScene(webglLoopSchema.parse({experiment, ...(input as object)}), frame, length),
     },
     {
-      id: `WebGLLoop (${experiment}, máximos)`,
+      id: `WebGLLoop (${experiment}, maximum controls)`,
       sample: (input: unknown, frame: number, length: number): Scene =>
         getWebGLScene(webglLoopSchema.parse({
           experiment, speed: 3, scale: 2, intensity: 2, centerFade: 1, transparent: true, ...(input as object),
@@ -210,7 +210,7 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
         getWatercolorScene(watercolorLoopSchema.parse({scene, ...(input as object)}), frame, length),
     },
     {
-      id: `WatercolorLoop (${scene}, máximos)`,
+      id: `WatercolorLoop (${scene}, maximum controls)`,
       sample: (input: unknown, frame: number, length: number): Scene =>
         getWatercolorScene(watercolorLoopSchema.parse({
           scene, speed: 3, granulation: 1, paperTexture: 1, centerCalm: 1, transparent: true, ...(input as object),
@@ -225,7 +225,7 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
       getGalaxyScene(galaxyLoopSchema.parse(input), frame, length),
   },
   {
-    id: 'GalaxyLoop (máximos)',
+    id: 'GalaxyLoop (maximum controls)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getGalaxyScene(galaxyLoopSchema.parse({
         speed: 3, clouds: 1, stars: 1, twinkle: 1, centerCalm: 1, transparent: true, ...(input as object),
@@ -243,7 +243,7 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
     // Rising embers over a three-colour base, four colours flowing round the edge, the glow
     // breathing four times (as strong as the title still allows at that reach) and the halo at
     // the edge of the bleed.
-    id: 'ChatLoop (máximos)',
+    id: 'ChatLoop (maximum controls)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getChatScene(chatLoopSchema.parse({
         fill: 'sparkles', fillRise: true, fillColors: ['#150B24', '#F97316', '#FACC15'],
@@ -259,7 +259,7 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
   {
     // Scrolling stripes, marching ants over the dim track, a left bar with four glints per
     // cycle, the glow breathing four times and the halo filling the bleed.
-    id: 'BlockLoop (máximos)',
+    id: 'BlockLoop (maximum controls)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getBlockScene(blockLoopSchema.parse({
         fill: 'stripes', fillSpeed: 48, strokeMotion: 'dashes', accent: 'left', accentSheen: 4,
@@ -274,7 +274,7 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
   {
     // Scrolling dots in the band, colours flowing along both lines, gems breathing four times
     // and the glow pulsing: every moving part a border has, around the window.
-    id: 'BorderLoop (máximos)',
+    id: 'BorderLoop (maximum controls)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getBorderScene(borderLoopSchema.parse({
         fill: 'dots', fillColors: ['#0B0620', '#E879F9'], strokeMotion: 'gradient', lines: 2,
@@ -283,12 +283,12 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
   },
   {
     // The round block: its text square, the accent arc and the glint going round the circle.
-    id: 'BlockLoop (círculo)',
+    id: 'BlockLoop (circle)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getBlockScene(blockLoopSchema.parse({...sizeProps(getSize('circle')), ...(input as object)}), frame, length),
   },
   {
-    id: 'BlockLoop (círculo, máximos)',
+    id: 'BlockLoop (circle, maximum controls)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getBlockScene(blockLoopSchema.parse({
         ...sizeProps(getSize('circle')), fill: 'stripes', fillSpeed: 48, strokeMotion: 'dashes', accent: 'left', accentSheen: 4,
@@ -296,12 +296,12 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
       }), frame, length),
   },
   {
-    id: 'BorderLoop (círculo)',
+    id: 'BorderLoop (circle)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getBorderScene(borderLoopSchema.parse({...sizeProps(getSize('webcam-round')), ...(input as object)}), frame, length),
   },
   {
-    id: 'BorderLoop (círculo, máximos)',
+    id: 'BorderLoop (circle, maximum controls)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getBorderScene(borderLoopSchema.parse({
         ...sizeProps(getSize('webcam-round')), fill: 'dots', fillColors: ['#0B0620', '#E879F9'], strokeMotion: 'gradient', lines: 2,

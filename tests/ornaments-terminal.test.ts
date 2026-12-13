@@ -33,7 +33,7 @@ const inksAt = (sizeId: string, frame: number) => {
 
 const motifsOf = (sizeId: string) => [...new Set(kitCase(sizeId).placements.map((placement) => placement.motif))].sort();
 
-test('terminal: em todo arquivo com enfeites do kit, os motivos do pack no lugar deles', () => {
+test('terminal: on every file with the kit\'s ornaments, the pack\'s motifs in their places', () => {
   const expected: Record<string, string[]> = {
     chat: ['head', 'meter', 'square'],
     block: ['dbar', 'square'],
@@ -57,17 +57,17 @@ test('terminal: em todo arquivo com enfeites do kit, os motivos do pack no lugar
   }
 });
 
-test('terminal: a fileira do pack, quadrados de 7 px a cada 14 px em px inteiro, a .75 de tinta, a 10 px da linha', () => {
+test('terminal: the pack\'s row, 7 px squares every 14 px on whole px, at .75 ink, 10 px from the line', () => {
   for (const id of ['chat-standard', 'label', 'title', 'webcam-16x9', 'circle']) {
     const {frame, placements} = kitCase(id);
     const squares = placements.filter((placement) => placement.motif === 'square');
     assert.ok(squares.length >= 5, id);
     for (const [index, square] of squares.entries()) {
       assert.deepEqual([square.x1 - square.x0, square.y1 - square.y0], [7, 7], id);
-      assert.ok(Number.isInteger(square.x0) && Number.isInteger(square.y0), `${id}: px inteiro`);
+      assert.ok(Number.isInteger(square.x0) && Number.isInteger(square.y0), `${id}: whole px`);
       assert.equal(square.y0, squares[0]!.y0, id);
       // Every 14 px from the first, the row's gap over a frame's diamond aside.
-      if (index > 0) assert.ok(square.x0 - squares[index - 1]!.x0 >= 14 && (square.x0 - squares[0]!.x0) % 14 === 0, `${id}: passo de 14`);
+      if (index > 0) assert.ok(square.x0 - squares[index - 1]!.x0 >= 14 && (square.x0 - squares[0]!.x0) % 14 === 0, `${id}: step of 14`);
     }
     // The row's bottom 10 px above the line's outer edge (the pack's 7 px squares 25 px over a 40 px head row, re-measured on a line).
     const edge = frame.track.y - LINE.half;
@@ -78,7 +78,7 @@ test('terminal: a fileira do pack, quadrados de 7 px a cada 14 px em px inteiro,
   }
 });
 
-test('terminal: o mostrador do radar nos redondos, 24 marcas de 15° em 15° (4 px, as quatro cardeais de 7), de pé na linha, menos a que o losango cobre', () => {
+test('terminal: the radar dial on the round sizes, 24 ticks every 15° (4 px, the four cardinal ones 7), standing on the line, except the one the diamond covers', () => {
   for (const id of ['circle-sm', 'circle', 'circle-lg', 'webcam-round-sm', 'webcam-round', 'webcam-round-lg']) {
     const {frame, placements} = kitCase(id);
     const ticks = placements.filter((placement) => placement.motif === 'tick');
@@ -87,24 +87,24 @@ test('terminal: o mostrador do radar nos redondos, 24 marcas de 15° em 15° (4 
     const indices = Array.from({length: TICKS.count}, (_, index) => index).filter((index) => !diamond || index !== 18);
     assert.deepEqual(ticks.map((tick) => Math.round((tick.angle * 12) / Math.PI)), indices, id);
     if (diamond) {
-      for (const tick of ticks) assert.ok(Math.hypot(tick.x - diamond.x, tick.y - diamond.y) >= diamond.extent + tick.extent, `${id}: marca sob o losango`);
+      for (const tick of ticks) assert.ok(Math.hypot(tick.x - diamond.x, tick.y - diamond.y) >= diamond.extent + tick.extent, `${id}: tick under the diamond`);
     }
     const radius = frame.track.width / 2 + LINE.half;
     const cx = frame.track.x + frame.track.width / 2;
     const cy = frame.track.y + frame.track.height / 2;
     for (const [at, tick] of ticks.entries()) {
       const index = indices[at]!;
-      assert.ok(Math.abs(tick.angle - (index * Math.PI) / 12) < 1e-9, `${id}: ângulo da marca ${index}`);
-      assert.ok(Math.abs(tick.x1 - tick.x0 - (index % 6 === 0 ? 7 : 4)) < 1e-9, `${id}: comprimento da marca ${index}`);
+      assert.ok(Math.abs(tick.angle - (index * Math.PI) / 12) < 1e-9, `${id}: angle of tick ${index}`);
+      assert.ok(Math.abs(tick.x1 - tick.x0 - (index % 6 === 0 ? 7 : 4)) < 1e-9, `${id}: length of tick ${index}`);
       assert.ok(Math.abs(tick.y1 - tick.y0 - 2) < 1e-9, id);
       // Its foot on the line's outer edge, its tip outward.
       const foot = Math.hypot(tick.x - cx, tick.y - cy) - (tick.x1 - tick.x0) / 2;
-      assert.ok(Math.abs(foot - radius) < 1e-9, `${id}: pé da marca ${index} a ${foot}, linha a ${radius}`);
+      assert.ok(Math.abs(foot - radius) < 1e-9, `${id}: foot of tick ${index} at ${foot}, line at ${radius}`);
     }
   }
 });
 
-test('terminal: a pauta do pack sob um título, cinco linhas de 1 px a cada 6 px, 384 px desde a ponta direita, em pedaços que se encostam', () => {
+test('terminal: the pack\'s staff under a title, five 1 px lines every 6 px, 384 px from the right end, in pieces that touch', () => {
   for (const id of ['title', 'lower-third']) {
     const {frame, placements} = kitCase(id);
     const pieces = placements.filter((placement) => placement.motif === 'staff').sort((a, b) => a.x0 - b.x0);
@@ -113,37 +113,37 @@ test('terminal: a pauta do pack sob um título, cinco linhas de 1 px a cada 6 px
     assert.equal(pieces.at(-1)!.x1, Math.round(edge.right), id);
     assert.equal(pieces.at(-1)!.x1 - pieces[0]!.x0, 384, id);
     for (const [index, piece] of pieces.entries()) {
-      if (index > 0) assert.equal(piece.x0, pieces[index - 1]!.x1, `${id}: pedaços encostados`);
+      if (index > 0) assert.equal(piece.x0, pieces[index - 1]!.x1, `${id}: pieces touching`);
       // Five 1 px lines on whole rows: the band is 4 pitches of 6 plus the last line.
       assert.equal(piece.y1 - piece.y0, 25, id);
-      assert.ok(Number.isInteger(piece.y0), `${id}: linhas em px inteiro`);
+      assert.ok(Number.isInteger(piece.y0), `${id}: lines on whole px`);
       assert.equal(piece.y0, Math.round(edge.bottom + STAFF.gap), id);
     }
     for (const ink of inksAt(id, 0).filter((element) => element.type === 'terminal-staff')) {
       assert.deepEqual([ink.color, ink.alpha], [INK, 0.5], id);
     }
   }
-  for (const id of ['label', 'card', 'list']) assert.ok(!motifsOf(id).includes('staff'), `${id}: estreito demais`);
+  for (const id of ['label', 'card', 'list']) assert.ok(!motifsOf(id).includes('staff'), `${id}: too narrow`);
 });
 
-test('terminal: nas molduras com ornamentScale (gameplay, câmera grande) o losango fica inteiro, subindo com a linha ainda nele', () => {
+test('terminal: on the frames with ornamentScale (gameplay, large webcam) the diamond stays whole, rising with the line still on it', () => {
   for (const id of ['webcam-16x9', 'webcam-16x9-lg', 'gameplay']) {
     const {frame, placements} = kitCase(id);
     const diamond = placements.find((placement) => placement.motif === 'diamond');
-    assert.ok(diamond, `${id}: losango`);
+    assert.ok(diamond, `${id}: diamond`);
     // The nominal side (12 px at ornamentSize 14, in the frame's own scale), never shrunk.
     assert.equal(diamond.x1 - diamond.x0, 12, id);
     assert.equal(diamond.x, frame.track.x + frame.track.width / 2, id);
     // The frame line crosses it, at least 1 px inside its lower tip.
     const half = (diamond.x1 - diamond.x0) / Math.SQRT2;
-    assert.ok(frame.track.y > diamond.y - half && frame.track.y <= diamond.y + half - 1, `${id}: linha em ${frame.track.y}, losango ${diamond.y} ± ${half}`);
+    assert.ok(frame.track.y > diamond.y - half && frame.track.y <= diamond.y + half - 1, `${id}: line at ${frame.track.y}, diamond ${diamond.y} ± ${half}`);
   }
   // Where there is room it sits centred on the line.
   const plain = kitCase('webcam-16x9');
   assert.equal(plain.placements.find((placement) => placement.motif === 'diamond')!.y, plain.frame.track.y);
 });
 
-test('terminal: ritmos do pack (6 pulsos do losango, uma volta da varredura e o sinal entre duas e cinco barras por loop)', () => {
+test('terminal: the pack\'s rhythms (6 diamond pulses, one turn of the sweep and the signal between two and five bars per loop)', () => {
   const n = framesOf(kitCase('webcam-round').props);
   assert.equal(n, 960);
   const diamond: number[] = [];
@@ -158,7 +158,7 @@ test('terminal: ritmos do pack (6 pulsos do losango, uma volta da varredura e o 
     });
   }
   const peaks = diamond.filter((value, at) => value > diamond[(at + n - 1) % n]! && value >= diamond[(at + 1) % n]!).length;
-  assert.equal(peaks, 6, 'pulsos do losango');
+  assert.equal(peaks, 6, 'diamond pulses');
   assert.ok(Math.abs(Math.max(...diamond) - 0.95) < 1e-3 && Math.abs(Math.min(...diamond) - 0.55) < 1e-3);
   // Each tick lights once per loop.
   assert.deepEqual(tickPeaks, new Array<number>(TICKS.count - 1).fill(1));
@@ -170,10 +170,10 @@ test('terminal: ritmos do pack (6 pulsos do losango, uma volta da varredura e o 
     low = Math.min(low, level);
     high = Math.max(high, level);
   }
-  assert.ok(low >= 2 && low < 3 && high > 4.5 && high <= 5, `sinal de ${low} a ${high}`);
+  assert.ok(low >= 2 && low < 3 && high > 4.5 && high <= 5, `signal from ${low} to ${high}`);
 });
 
-test('terminal: no quadro 0 (o PNG do pack) o losango aceso, quatro barras de cinco e a varredura em baixo à direita', () => {
+test('terminal: on frame 0 (the pack\'s PNG) the diamond lit, four bars of five and the sweep at the bottom right', () => {
   const at0 = inksAt('webcam-round', 0);
   assert.ok(Math.abs((at0.find((element) => element.type === 'terminal-diamond')!.alpha as number) - 0.95) < 1e-9);
   const ticks = at0.filter((element) => element.type === 'terminal-tick');
@@ -185,7 +185,7 @@ test('terminal: no quadro 0 (o PNG do pack) o losango aceso, quatro barras de ci
   assert.deepEqual([0, 1, 2, 3, 4].map((bar) => meter[`level${bar}`]), [1, 1, 1, 1, 0]);
 });
 
-test('terminal: as cores do kit (tinta, acento no losango, claro no quadradinho do cabeçalho e no aro) e a linha do rodapé', () => {
+test('terminal: the kit\'s colours (ink, accent on the diamond, light on the header\'s small square and on the rim) and the footer\'s line', () => {
   const of = (elements: OrnamentElement[], type: string) => elements.find((element) => element.type === type)!;
   const cam = inksAt('webcam-16x9', 0);
   assert.equal(of(cam, 'terminal-bracket').color, INK);

@@ -7,7 +7,7 @@ import {getCompositionMetadata} from '../src/settings';
 import {findComposition, folderOf} from './helpers/find-composition';
 
 // Dies with: F1-1 (the sticker kind's canvas is 300×300, too tight for the bolt's corner).
-test('tipos: os seis tipos e a política de cada um', () => {
+test('kinds: the six kinds and the policy of each', () => {
   assert.deepEqual(ASSET_KINDS, ['background', 'chat', 'block', 'border', 'vertical', 'sticker']);
   assert.deepEqual(OVERLAY_KINDS, ['chat', 'block', 'border', 'vertical', 'sticker']);
   assert.deepEqual(sizedKinds(), ['chat', 'block', 'border']);
@@ -39,7 +39,7 @@ test('tipos: os seis tipos e a política de cada um', () => {
   assert.throws(() => getKindPolicy('__proto__'), /Unknown kind/);
 });
 
-test('tipos: o tamanho fixo dos fundos é o mesmo dos metadados atuais', () => {
+test('kinds: the fixed size of the backgrounds is the same as the current metadata', () => {
   const {width, height} = getCompositionMetadata({durationSeconds: 8, outputFormat: 'webm'});
   assert.deepEqual(kindPolicies.background.fixedSize, {width, height});
 });
@@ -54,7 +54,7 @@ test('catalog: every background keeps its composition ID and is a background', (
     assert.equal(entry, backgroundCatalog[id as keyof typeof backgroundCatalog]);
     assert.equal(entry, getBackground(id));
     assert.equal(entry.kind, 'background');
-    assert.equal(getLayoutOf(entry), null, `${id}: fundos não têm layout de caixa`);
+    assert.equal(getLayoutOf(entry), null, `${id}: backgrounds have no box layout`);
   }
   for (const entry of Object.values(assetCatalog)) {
     assert.ok((ASSET_KINDS as readonly string[]).includes(entry.kind), entry.id);
@@ -63,14 +63,14 @@ test('catalog: every background keeps its composition ID and is a background', (
   assert.throws(() => getAsset('__proto__'), /Unknown composition/);
 });
 
-test('Studio: cada composição fica na pasta do seu tipo, com metadados de fundo intactos', () => {
+test('Studio: each composition sits in its kind\'s folder, with background metadata intact', () => {
   const root = RemotionRoot();
   type Registered = {id: string; width: number; height: number; fps: number; durationInFrames: number;
     calculateMetadata: (options: {props: Record<string, unknown>}) => Record<string, unknown>};
   for (const entry of Object.values(assetCatalog)) {
     assert.equal(folderOf(root, entry.id), kindPolicies[entry.kind].folder, entry.id);
     const composition = findComposition<Registered>(root, entry.id);
-    assert.ok(composition, `${entry.id} precisa estar registrada no Studio`);
+    assert.ok(composition, `${entry.id} must be registered in the Studio`);
     const metadata = composition.props.calculateMetadata({props: entry.defaultProps});
     // Backgrounds keep full HD and <Id>; sized kinds open at their layout's canvas, named by size;
     // the vertical kind at its fixed 1080×1920 (the metadata's default would be 1920×1080).
@@ -78,8 +78,8 @@ test('Studio: cada composição fica na pasta do seu tipo, com metadados de fund
     const canvas = layout ? layout(entry.defaultProps).canvas : kindPolicies[entry.kind].fixedSize!;
     assert.equal(metadata.width, canvas.width, entry.id);
     assert.equal(metadata.height, canvas.height, entry.id);
-    assert.equal(composition.props.width, canvas.width, `${entry.id}: tamanho inicial do Studio`);
-    assert.equal(composition.props.height, canvas.height, `${entry.id}: tamanho inicial do Studio`);
+    assert.equal(composition.props.width, canvas.width, `${entry.id}: initial Studio size`);
+    assert.equal(composition.props.height, canvas.height, `${entry.id}: initial Studio size`);
     const {defaultSizeId} = kindPolicies[entry.kind];
     assert.equal(metadata.defaultOutName, defaultSizeId ? `${entry.id}-${defaultSizeId}` : entry.id,
       'Remotion appends the extension itself');
@@ -88,7 +88,7 @@ test('Studio: cada composição fica na pasta do seu tipo, com metadados de fund
   assert.equal(findComposition(root, 'Inexistente'), undefined);
 });
 
-test('Studio: MOV e PNG ganham os padrões do exportador oficial', () => {
+test('Studio: MOV and PNG get the official exporter\'s defaults', () => {
   type Registered = {id: string; calculateMetadata: (options: {props: Record<string, unknown>}) => Record<string, unknown>};
   const composition = findComposition<Registered>(RemotionRoot(), 'GradientLoop');
   assert.ok(composition);

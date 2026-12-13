@@ -32,7 +32,7 @@ A set never imports `registry.ts`, `render.tsx` or an `index.ts` (import cycle; 
 ## 2. One string for theme, pack and presets
 
 - Theme = pack name = preset suffix. `tests/pack.test.ts` reads `packs/<theme>.json` and checks `pack.name === <file>`, then looks up items by preset `chat-<theme>`, `block-<theme>`, `border-<theme>` (test "the manifests follow the schema…").
-- `tests/overlay-registry.test.ts` ("cada preset de tema…") requires the `presets/(chat|block|border)-*.json` files to equal `tests/helpers/themes.ts:expectedPresetFiles()` exactly: a preset without a theme, or a theme without its three presets, fails.
+- `tests/overlay-registry.test.ts` ("every theme preset passes the strict schema…") requires the `presets/(chat|block|border)-*.json` files to equal `tests/helpers/themes.ts:expectedPresetFiles()` exactly: a preset without a theme, or a theme without its three presets, fails.
 - A kit theme may have any name: `tests/helpers/themes.ts:KIT_SETS` maps each kit theme to the ornament set its presets wear, and `kitThemeOf(set)` finds the kit of a set (it throws unless exactly one kit wears it). Until 2026-10-10 the tests derived the theme as `halloween-<set>`; the vaporwave-horizon kit generalized them:
   - `tests/helpers/ornament-harness.ts:registerOrnamentHarness` runs the presets of `kitThemeOf(set)`;
   - `tests/ornaments-scale.test.ts:inputOf` reads the `kitThemeOf(set)` presets for every id in `ORNAMENT_SET_IDS`, so every set needs its kit;
@@ -132,7 +132,7 @@ The harness requires a kit preset to place its hero at every named size of every
 
 ## 10. Preset rules the tests enforce
 
-- All kinds: strict parse alone and merged with every size's props; no `width`, `height`, `bleed`, `fit` or `guides` (`overlay-registry.test.ts`, "cada preset de tema…"). The preset never fixes a size.
+- All kinds: strict parse alone and merged with every size's props; no `width`, `height`, `bleed`, `fit` or `guides` (`overlay-registry.test.ts`, "every theme preset passes the strict schema…"). The preset never fixes a size.
 - Duration and seed come from the background: each overlay preset's `durationSeconds` and `seed` equal the pack background's parsed values (`pack.test.ts`, "each kit carries its own background…").
 - Chat: `strokeWidth` 2–3, or exactly the weight the theme has in `CHAT_STROKE_WIDTHS` (`tests/helpers/themes.ts`: a named exception per theme, added only with the owner's yes; `sticker-pop` takes 6, its block's and frames' ink line); a header (`layout.header` non-null, so `headerHeight` > 0); `glow` > 0, since the render test expects `<filter id="chat-stroke-glow"` for every preset (`tests/chat.test.ts`; `sticker-pop`, a flat look, keeps `glow: 2`, `glowStrength: 0.25`). The header keep-out spans the band's whole width minus `padding` (`ChatLoop.tsx:getChatLayout`), so a row of motifs beside the title is not a set's job: the window buttons are kind fields (below).
 - Paper pieces (`sticker-pop`, 2026-11-21) use three engine fields no other kit sets: `strokeMargin` and `strokeMarginColor` (chat and block: a flat band outside the outline, refused with `strokeSides: top-bottom`); `depth` and `depthColor` (all kinds: a flat side down and to the right, which needs `fillOpacity: 1`, and on a border `lines: 1`; a set must keep its motifs off the right, the bottom and the BR corner, where it shows); and the title buttons, `titleButtonSize`, `titleButtonGap`, `titleButtonInset`, `titleButtonColors`, on the chat's header, a block's top bar (`accent: top`) and a border's `titleBarHeight` (rectangular windows only; it needs `corners: none` and `lines: 1`). On a border with a title bar, nothing goes on the top or its corners. Field tables: `docs/overlays.md`, Controls.
@@ -145,7 +145,7 @@ The harness requires a kit preset to place its hero at every named size of every
 ## 11. Speed across sizes
 
 - Every moving layer of every theme preset stays within ±35% of the speed it asks for, on every named size of its kind (`tests/helpers/speed-table.ts:SPEED_TOLERANCE`, `tests/speed-consistency.test.ts`). `DOCUMENTED_MINIMUMS` is empty: no exceptions.
-- Every kind × theme × size needs a moving layer; `pulse` and `still` do not count (`speed-consistency.test.ts`, "a tabela cobre todos os temas…").
+- Every kind × theme × size needs a moving layer; `pulse` and `still` do not count (`speed-consistency.test.ts`, "the table covers every theme…").
 - Why it bites: laps are whole and at least one (`perimeter.ts:lapsFor`), and the period is fitted to the track (`perimeter.ts:fitPeriod`), so a short track or a slow speed sits on the one-lap floor.
 - Minimum `strokeSpeed` for a two-colour `gradient` to pass on every named size, measured on 2026-10-08 with the kinds' default geometry (re-run the test with the real preset):
 

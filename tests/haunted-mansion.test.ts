@@ -16,7 +16,7 @@ const KINDS = ['star', 'bat', 'mote', 'fog', 'cloud', 'window', 'lantern', 'tree
 const pick = (scene: HauntedMansionElement[], kind: HauntedMansionElement['kind']) =>
   scene.filter((element) => element.kind === kind);
 
-test('Mansão: Studio, catálogo, schema e preset abrem a mesma noite de dezesseis segundos', () => {
+test('Mansion: Studio, catalog, schema and preset open the same sixteen-second night', () => {
   const defaults = hauntedMansionLoopSchema.parse({});
   assert.deepEqual(defaults, {
     durationSeconds: 16, seed: 81, transparent: false, backgroundColor: '#0E1520',
@@ -36,7 +36,7 @@ test('Mansão: Studio, catálogo, schema e preset abrem a mesma noite de dezesse
     calculateMetadata: (options: {props: typeof defaults}) => typeof metadata & {props: typeof defaults};
   };
   const composition = findComposition<CompositionProps>(RemotionRoot(), 'HauntedMansionLoop');
-  assert.ok(isValidElement<CompositionProps>(composition), 'a mansão precisa estar registrada no Studio');
+  assert.ok(isValidElement<CompositionProps>(composition), 'the mansion must be registered in the Studio');
   assert.equal(composition.props.schema, hauntedMansionLoopSchema);
   assert.deepEqual(composition.props.defaultProps, defaults);
   for (const key of ['width', 'height', 'fps', 'durationInFrames'] as const) {
@@ -49,7 +49,7 @@ test('Mansão: Studio, catálogo, schema e preset abrem a mesma noite de dezesse
   assert.equal(calculated.fps, 50);
 });
 
-test('Mansão: os controles rejeitam valores inválidos e aceitam seus extremos', () => {
+test('Mansion: the controls reject invalid values and accept their extremes', () => {
   for (const input of [
     {batCount: -1}, {batCount: 13}, {batCount: 0.5}, {batCount: '4'},
     {moteCount: -1}, {moteCount: 101}, {moteCount: 1.5}, {moteCount: Number.NaN},
@@ -67,7 +67,7 @@ test('Mansão: os controles rejeitam valores inválidos e aceitam seus extremos'
   }
 });
 
-test('Mansão: a cena mantém contagens e valores válidos durante o ciclo inclusive nos extremos', () => {
+test('Mansion: the scene keeps valid counts and values throughout the cycle, extremes included', () => {
   for (const controls of [
     {batCount: 0, moteCount: 0, fogIntensity: 0, windowIntensity: 0, moonScale: 0.6},
     {batCount: 4, moteCount: 28, fogIntensity: 0.75, windowIntensity: 0.7, moonScale: 1},
@@ -86,23 +86,23 @@ test('Mansão: a cena mantém contagens e valores válidos durante o ciclo inclu
         for (const key of ['x', 'y', 'scale', 'rotation', 'opacity', 'glow', 'flap'] as const) {
           assert.ok(Number.isFinite(element[key]), `${element.kind}.${key}`);
         }
-        assert.ok(element.opacity >= 0 && element.opacity <= 1, `${element.kind}: opacidade válida`);
-        assert.ok(element.glow >= 0 && element.glow <= 1, `${element.kind}: brilho válido`);
-        assert.ok(element.scale > 0, `${element.kind}: escala positiva`);
+        assert.ok(element.opacity >= 0 && element.opacity <= 1, `${element.kind}: valid opacity`);
+        assert.ok(element.glow >= 0 && element.glow <= 1, `${element.kind}: valid glow`);
+        assert.ok(element.scale > 0, `${element.kind}: positive scale`);
       }
     }
   }
 });
 
-test('Mansão: névoa, luzes e lua respondem aos controles sem reposicionar a cena', () => {
+test('Mansion: fog, lights and moon respond to the controls without repositioning the scene', () => {
   for (const frame of FRAMES) {
     const off = getHauntedMansionScene(hauntedMansionLoopSchema.parse({fogIntensity: 0, windowIntensity: 0, moonScale: 0.6}), frame, 960);
     const half = getHauntedMansionScene(hauntedMansionLoopSchema.parse({fogIntensity: 0.5, windowIntensity: 0.5, moonScale: 1}), frame, 960);
     const full = getHauntedMansionScene(hauntedMansionLoopSchema.parse({fogIntensity: 1, windowIntensity: 1, moonScale: 1.4}), frame, 960);
     for (const [index, element] of full.entries()) {
       assert.equal(element.kind, off[index]!.kind);
-      assert.equal(element.x, off[index]!.x, `${element.kind}: controle alterou x`);
-      assert.equal(element.y, off[index]!.y, `${element.kind}: controle alterou y`);
+      assert.equal(element.x, off[index]!.x, `${element.kind}: control changed x`);
+      assert.equal(element.y, off[index]!.y, `${element.kind}: control changed y`);
       if (element.kind === 'fog') {
         assert.equal(off[index]!.opacity, 0);
         assert.ok(element.opacity > 0);
@@ -114,43 +114,43 @@ test('Mansão: névoa, luzes e lua respondem aos controles sem reposicionar a ce
       } else if (element.kind === 'moon') {
         assert.ok(Math.abs(element.scale / off[index]!.scale - 1.4 / 0.6) < 1e-12);
       } else {
-        assert.deepEqual(element, off[index], `${element.kind}: controle alterou outra camada`);
+        assert.deepEqual(element, off[index], `${element.kind}: control changed another layer`);
       }
     }
   }
 });
 
-test('Mansão: contagens preservam os elementos existentes e as outras camadas', () => {
+test('Mansion: counts preserve the existing elements and the other layers', () => {
   for (const frame of [0, 173, 959]) {
     const few = getHauntedMansionScene(hauntedMansionLoopSchema.parse({batCount: 1, moteCount: 1}), frame, 960);
     const manyBats = getHauntedMansionScene(hauntedMansionLoopSchema.parse({batCount: 12, moteCount: 1}), frame, 960);
     const manyMotes = getHauntedMansionScene(hauntedMansionLoopSchema.parse({batCount: 1, moteCount: 100}), frame, 960);
     for (const kind of KINDS) {
-      if (kind !== 'bat') assert.deepEqual(pick(manyBats, kind), pick(few, kind), `morcegos alteraram ${kind}`);
-      if (kind !== 'mote') assert.deepEqual(pick(manyMotes, kind), pick(few, kind), `partículas alteraram ${kind}`);
+      if (kind !== 'bat') assert.deepEqual(pick(manyBats, kind), pick(few, kind), `bats changed ${kind}`);
+      if (kind !== 'mote') assert.deepEqual(pick(manyMotes, kind), pick(few, kind), `particles changed ${kind}`);
     }
     assert.deepEqual(pick(manyBats, 'bat').slice(0, 1), pick(few, 'bat'));
     assert.deepEqual(pick(manyMotes, 'mote').slice(0, 1), pick(few, 'mote'));
   }
 });
 
-test('Mansão: o céu fica ancorado enquanto luzes, atmosfera e criaturas se movem', () => {
+test('Mansion: the sky stays anchored while lights, atmosphere and creatures move', () => {
   const props = hauntedMansionLoopSchema.parse({});
   const scenes = [0, 173, 481, 719].map((frame) => getHauntedMansionScene(props, frame, 960));
   const positions = (scene: HauntedMansionElement[], kind: HauntedMansionElement['kind']) =>
     pick(scene, kind).map(({x, y}) => ({x, y}));
   for (const scene of scenes.slice(1)) {
     for (const kind of ['star', 'window', 'lantern'] as const) {
-      assert.deepEqual(positions(scene, kind), positions(scenes[0]!, kind), `${kind}: posição deve ficar ancorada`);
+      assert.deepEqual(positions(scene, kind), positions(scenes[0]!, kind), `${kind}: position must stay anchored`);
     }
   }
   for (const kind of ['star', 'bat', 'mote', 'fog', 'cloud', 'window', 'lantern', 'tree'] as const) {
     assert.ok(scenes.slice(1).some((scene) =>
-      JSON.stringify(pick(scene, kind)) !== JSON.stringify(pick(scenes[0]!, kind))), `${kind}: camada congelada`);
+      JSON.stringify(pick(scene, kind)) !== JSON.stringify(pick(scenes[0]!, kind))), `${kind}: frozen layer`);
   }
 });
 
-test('Mansão: calcular outros frames e seeds não altera parâmetros ou cenas já calculadas', () => {
+test('Mansion: computing other frames and seeds does not change parameters or scenes already computed', () => {
   const props = hauntedMansionLoopSchema.parse({seed: -2026, batCount: 12, moteCount: 100});
   const originalProps = structuredClone(props);
   const first = getHauntedMansionScene(props, 173, 960);
@@ -162,7 +162,7 @@ test('Mansão: calcular outros frames e seeds não altera parâmetros ou cenas j
   assert.deepEqual(getHauntedMansionScene(props, 173, 960), original);
 });
 
-test('Mansão: o export preserva resolução, duração e a regra de alpha do preview', () => {
+test('Mansion: the export keeps the preview\'s resolution, duration and alpha rule', () => {
   for (const format of ['mp4', 'webm', 'gif'] as const) {
     for (const transparent of [false, true]) {
       const resolved = resolveExport({compositionId: 'HauntedMansionLoop', format, props: {transparent}});

@@ -35,7 +35,7 @@ const inspect = (schema: Node, where: string, report: Report): void => {
       return;
     case 'default': {
       if (schema.description !== undefined) {
-        report.problems.push(`${where}: ZodDefault com descrição (use .describe() antes de .default())`);
+        report.problems.push(`${where}: ZodDefault with a description (use .describe() before .default())`);
       }
       let inner = def.innerType as Node;
       const chain = [schema];
@@ -44,12 +44,12 @@ const inspect = (schema: Node, where: string, report: Report): void => {
         inner = inner._zod.def.innerType as Node;
       }
       if (chain.some((node) => node.description !== undefined) && inner.description === undefined) {
-        report.problems.push(`${where}: campo descrito com o innerType sem descrição`);
+        report.problems.push(`${where}: described field whose innerType has no description`);
       }
       if (inner.description !== undefined && !isColor(inner)) report.described++;
       // The chain's defaults were checked here; only look inside what they wrap.
       for (const node of chain.slice(1)) {
-        if (node.description !== undefined) report.problems.push(`${where}: ZodDefault aninhado com descrição`);
+        if (node.description !== undefined) report.problems.push(`${where}: nested ZodDefault with a description`);
       }
       inspect(inner, where, report);
       return;
@@ -69,7 +69,7 @@ const inspect = (schema: Node, where: string, report: Report): void => {
       if (isColor(schema)) {
         report.colors++;
         if (schema.description !== COLOR_BRAND) {
-          report.problems.push(`${where}: zColor com descrição (${JSON.stringify(schema.description)}); cor fica sem .describe()`);
+          report.problems.push(`${where}: zColor with a description (${JSON.stringify(schema.description)}); a colour takes no .describe()`);
         }
       }
       return;
@@ -85,7 +85,7 @@ for (const [id, entry] of Object.entries(catalog)) {
     const report: Report = {problems: [], described: 0, colors: 0, texts: []};
     inspect(entry.schema as unknown as Node, id, report);
     assert.deepEqual(report.problems, []);
-    assert.ok(report.colors > 0, `${id}: nenhum zColor encontrado; o percurso do schema quebrou`);
+    assert.ok(report.colors > 0, `${id}: no zColor found; the schema walk broke`);
   });
 }
 
@@ -96,7 +96,7 @@ test('the walk reaches the described fields of every composition', () => {
     inspect(entry.schema as unknown as Node, id, report);
     described += report.described;
   }
-  assert.ok(described >= 100, `só ${described} campos descritos encontrados`);
+  assert.ok(described >= 100, `only ${described} described fields found`);
 });
 
 /**
