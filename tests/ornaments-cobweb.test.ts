@@ -43,23 +43,23 @@ const layoutOf = (adapter: OrnamentKindAdapter, size: NamedSize, extra: Record<s
 const motifs = (placements: readonly OrnamentPlacement[]) => new Set(placements.map((placement) => placement.motif));
 const webs = (elements: readonly OrnamentElement[]) => elements.filter((element) => element.type === 'cobweb-web');
 
-test('cobweb: a teia principal está em todo tamanho nomeado, com o preset do kit e com o neutro, de 12 a 256 px', () => {
+test('cobweb: the hero web is at every named size, with the kit preset and with the neutral one, from 12 to 256 px', () => {
   for (const {adapter, size} of every()) {
     for (const look of [KIT[adapter.kind]!, {}]) {
       for (const ornamentSize of [12, 48, 58, 256]) {
         const props = adapter.parse({...BASE, ...look, ...sizeProps(size), ornamentSize});
         const {placements} = adapter.ornamentLayout(props);
-        assert.equal(placements[0]?.motif, 'cobweb', `${size.id} ${ornamentSize}: a teia principal vem primeiro`);
+        assert.equal(placements[0]?.motif, 'cobweb', `${size.id} ${ornamentSize}: the hero web comes first`);
         const hero = placements.filter((placement) => placement.motif === 'cobweb');
         // The hero keeps at least its minimum radius, or the ornamentSize's own radius when that is smaller.
-        assert.ok(hero[0]!.size >= Math.min(10, ornamentSize) - 1e-9, `${size.id} ${ornamentSize}: raio ${hero[0]!.size}`);
-        assert.ok(hero[0]!.size <= ornamentSize + 1e-9, `${size.id}: nunca maior que ornamentSize`);
+        assert.ok(hero[0]!.size >= Math.min(10, ornamentSize) - 1e-9, `${size.id} ${ornamentSize}: radius ${hero[0]!.size}`);
+        assert.ok(hero[0]!.size <= ornamentSize + 1e-9, `${size.id}: never larger than ornamentSize`);
       }
     }
   }
 });
 
-test('cobweb: quais motivos cada tamanho mantém', () => {
+test('cobweb: which motifs each size keeps', () => {
   for (const {adapter, size} of every()) {
     const {placements, frame} = layoutOf(adapter, size, {ornamentSize: 58});
     const kept = motifs(placements);
@@ -73,7 +73,7 @@ test('cobweb: quais motivos cada tamanho mantém', () => {
     for (const quiet of placements.filter((placement) => placement.motif === 'cobweb-corner')) {
       assert.ok(quiet.size <= (even ? 1 : COBWEB_QUIET_RATIO) * hero + 1e-9 && quiet.size >= COBWEB_COUNTER_MIN - 1e-9, id);
     }
-    if (kept.has('cobweb-counterweight')) assert.ok(radius('cobweb-counterweight') >= COBWEB_COUNTER_MIN - 1e-9, `${id}: contrapeso legível`);
+    if (kept.has('cobweb-counterweight')) assert.ok(radius('cobweb-counterweight') >= COBWEB_COUNTER_MIN - 1e-9, `${id}: legible counterweight`);
     if (size.id === 'twitch-panel') {
       // No glow: no soft light, no spider (crisp). The counterweight only where its room reaches
       // COBWEB_COUNTER_MIN (not at the default padding: the kit's block padding brings it back).
@@ -81,18 +81,18 @@ test('cobweb: quais motivos cada tamanho mantém', () => {
       assert.ok([...kept].every((motif) => want.includes(motif)) && kept.has('cobweb'), `${id}: ${[...kept]}`);
       continue;
     }
-    assert.ok(kept.has('cobweb-counterweight'), `${id}: contrapeso`);
-    assert.ok(kept.has('moonlight') && kept.has('brasa'), `${id}: luar e brasa`);
+    assert.ok(kept.has('cobweb-counterweight'), `${id}: counterweight`);
+    assert.ok(kept.has('moonlight') && kept.has('brasa'), `${id}: moonlight and ember`);
     // The spider hangs beside a panel, or sits in a border's (or a screen's) corner pocket.
     // (A screen's corner pocket holds it only with a larger radius, as the kit's pack gives it.)
-    assert.ok(kept.has('spider') || frame.fit === 'screen', `${id}: a aranha`);
+    assert.ok(kept.has('spider') || frame.fit === 'screen', `${id}: the spider`);
     const spider = placements.find((placement) => placement.motif === 'spider');
     if (spider) assert.ok(spider.size >= SPIDER_MIN_SCALE - 1e-9 && spider.layer === 'front', id);
     // Chat and blocks keep the background's diagonal pair; a border frames all four corners.
-    assert.equal(kept.has('cobweb-corner'), adapter.kind === 'border', `${id}: cantos quietos só na borda`);
+    assert.equal(kept.has('cobweb-corner'), adapter.kind === 'border', `${id}: quiet corners only on the border`);
     // Everything in front: over the panel's corner, draped over a border's band (clear of the
     // window: fitsAt), and a screen has no back room at all.
-    assert.ok(placements.every((placement) => placement.layer === 'front'), `${id}: tudo na frente`);
+    assert.ok(placements.every((placement) => placement.layer === 'front'), `${id}: everything in front`);
   }
   // Sizes: the hero takes ornamentSize where the room allows (circles, round webcams) and the
   // corner's room elsewhere, always within the envelope the rules give.
@@ -144,7 +144,7 @@ const cellsAt = (pieces: readonly Piece[], x: number, y: number) => pieces.filte
   return angle >= piece.from && angle < piece.to;
 });
 
-test('cobweb: cada peça da teia segura toda a parte do envelope na sua célula (e as células não se sobrepõem)', () => {
+test('cobweb: each web piece holds the whole part of the envelope in its cell (and the cells do not overlap)', () => {
   const cases: [string, number][] = [
     ['chat-standard', 58], ['chat-standard', 12], ['label-sm', 256], ['lower-third', 58], ['circle-sm', 58], ['circle-lg', 256],
     ['twitch-panel', 58], ['webcam-16x9', 58], ['webcam-round-lg', 256], ['gameplay', 58], ['fullscreen-vertical', 58],
@@ -170,9 +170,9 @@ test('cobweb: cada peça da teia segura toda a parte do envelope na sua célula 
           if (sectorDistance(first, px, py) > FAN_MARGIN) continue;
           inside++;
           const found = cellsAt(pieces, px, py);
-          assert.equal(found.length, 1, `${id} (${px}, ${py}): uma célula só`);
+          assert.equal(found.length, 1, `${id} (${px}, ${py}): a single cell`);
           const piece = found[0]!.element;
-          assert.ok(Math.hypot(px - piece.x, py - piece.y) <= piece.reach + 1e-6, `${id} (${px}, ${py}): dentro do círculo da peça`);
+          assert.ok(Math.hypot(px - piece.x, py - piece.y) <= piece.reach + 1e-6, `${id} (${px}, ${py}): inside the piece's circle`);
         }
       }
       assert.ok(inside > 50, id);
@@ -180,7 +180,7 @@ test('cobweb: cada peça da teia segura toda a parte do envelope na sua célula 
   }
 });
 
-test('cobweb: tudo o que a teia desenha cabe no envelope (FAN_MARGIN), em qualquer seed, raio, vento, giro e respiro', () => {
+test('cobweb: everything the web draws fits the envelope (FAN_MARGIN), at any seed, radius, wind, spin and breath', () => {
   let worst = -Infinity;
   for (const radius of [10, 12, 15, 20, 30, 47, 58, 90, 128, 180, 250]) {
     const {spokes, rings} = webThreadsFor(radius);
@@ -200,12 +200,12 @@ test('cobweb: tudo o que a teia desenha cabe no envelope (FAN_MARGIN), em qualqu
       }
     }
   }
-  assert.ok(worst <= FAN_MARGIN, `o traço mais largo passa ${worst.toFixed(3)} px do envelope (> ${FAN_MARGIN})`);
+  assert.ok(worst <= FAN_MARGIN, `the widest stroke goes ${worst.toFixed(3)} px past the envelope (> ${FAN_MARGIN})`);
   // The turn never moves the rim further than FAN_SWAY.
   for (const radius of [10, 58, 250]) assert.ok(fanTurn(radius) * Math.PI / 180 * FAN_REACH * radius <= FAN_SWAY + 1e-9, String(radius));
 });
 
-test('cobweb: o frame 0 é a pose principal (teia acesa, faixa de luar sobre o leque, aranha em repouso)', () => {
+test('cobweb: frame 0 is the main pose (web lit, moonlight band over the fan, spider at rest)', () => {
   for (const id of ['chat-standard', 'card', 'circle-lg', 'webcam-16x9', 'webcam-round', 'fullscreen']) {
     const size = getSize(id);
     const adapter = ORNAMENT_KINDS[size.kind as 'chat'];
@@ -216,27 +216,27 @@ test('cobweb: o frame 0 é a pose principal (teia acesa, faixa de luar sobre o l
       const hero = elements.filter((element) => element.type === 'cobweb-web' && placements[element.anchor]!.motif === 'cobweb');
       assert.ok(hero.length > 0, id);
       for (const web of hero) {
-        assert.ok((web.glow as number) >= 0.9, `${id} seed ${seed}: brilho ${web.glow}`);
-        assert.ok(web.opacity >= 0.9, `${id} seed ${seed}: opacidade`);
+        assert.ok((web.glow as number) >= 0.9, `${id} seed ${seed}: glow ${web.glow}`);
+        assert.ok(web.opacity >= 0.9, `${id} seed ${seed}: opacity`);
         // The moonlight band lies across the fan (0 = first radial, 1 = last).
-        assert.ok((web.glint as number) > 0 && (web.glint as number) < 1, `${id} seed ${seed}: faixa de luar ${web.glint}`);
+        assert.ok((web.glint as number) > 0 && (web.glint as number) < 1, `${id} seed ${seed}: moonlight band ${web.glint}`);
       }
       const spider = elements.find((element) => element.type === 'cobweb-spider');
       if (spider) {
         // At rest: not falling nor hauling (curl 0.55, the resting stride), at the top of its line.
-        assert.ok(Math.abs((spider.curl as number) - 0.55) < 1e-9, `${id}: pernas em repouso`);
-        assert.ok(Math.hypot(spider.stepSin as number, spider.stepCos as number) <= 0.3 + 1e-9, `${id}: passo de repouso`);
+        assert.ok(Math.abs((spider.curl as number) - 0.55) < 1e-9, `${id}: legs at rest`);
+        assert.ok(Math.hypot(spider.stepSin as number, spider.stepCos as number) <= 0.3 + 1e-9, `${id}: resting step`);
         const later = cobwebSet.build(frame, placements, props, n * 0.3, n).find((element) => element.type === 'cobweb-spider')!;
-        assert.ok((spider.thread as number) <= (later.thread as number) + 1e-9, `${id}: no alto do fio no frame 0`);
+        assert.ok((spider.thread as number) <= (later.thread as number) + 1e-9, `${id}: at the top of the thread at frame 0`);
       }
       for (const light of elements.filter((element) => element.type === 'cobweb-moon' || element.type === 'cobweb-ember')) {
-        assert.ok(light.light > 0 && light.lightOpacity > 0.1 && light.lightOpacity <= 0.2, `${id}: luz ${light.type}`);
+        assert.ok(light.light > 0 && light.lightOpacity > 0.1 && light.lightOpacity <= 0.2, `${id}: light ${light.type}`);
       }
     }
   }
 });
 
-test('cobweb: harmônicos inteiros do ciclo (3,7 s, 8 s e 12,25 s), sem salto na emenda, com a queda da aranha', () => {
+test('cobweb: whole harmonics of the cycle (3.7 s, 8 s and 12.25 s), no jump at the seam, with the spider\'s drop', () => {
   for (const id of ['chat-standard', 'circle-lg', 'webcam-round-sm', 'gameplay', 'fullscreen', 'twitch-panel']) {
     const size = getSize(id);
     const adapter = ORNAMENT_KINDS[size.kind as 'chat'];
@@ -251,7 +251,7 @@ test('cobweb: harmônicos inteiros do ciclo (3,7 s, 8 s e 12,25 s), sem salto na
   }
 });
 
-test('cobweb: a queda da aranha é a do fundo (spiderTimeline), uma por ciclo, parada na emenda (3, 12, 18 e 30 s)', () => {
+test('cobweb: the spider\'s drop is the background\'s (spiderTimeline), one per cycle, still at the seam (3, 12, 18 and 30 s)', () => {
   const size = getSize('circle-lg');
   const adapter = ORNAMENT_KINDS.block;
   for (const durationSeconds of [3, 12, 18, 30]) {
@@ -262,7 +262,7 @@ test('cobweb: a queda da aranha é a do fundo (spiderTimeline), uma por ciclo, p
     const rest = thread(0);
     if (durationSeconds < COBWEB_DROP_MIN_SECONDS) {
       // Too short a cycle for the seam's rest: the spider only bobs on its line.
-      for (let at = 0; at < n; at++) assert.ok(thread(at) - rest >= -1e-9 && thread(at) - rest <= SPIDER_BOB + 1e-9, `${where} frame ${at}: só balança`);
+      for (let at = 0; at < n; at++) assert.ok(thread(at) - rest >= -1e-9 && thread(at) - rest <= SPIDER_BOB + 1e-9, `${where} frame ${at}: only sways`);
       continue;
     }
     let travel = 0;
@@ -270,26 +270,26 @@ test('cobweb: a queda da aranha é a do fundo (spiderTimeline), uma por ciclo, p
       const {level} = spiderTimeline(at / n);
       const drop = thread(at) - rest;
       if (level > 0.5) travel = Math.max(travel, drop / level);
-      if (level === 0) assert.ok(Math.abs(drop) < 1e-9, `${where} frame ${at}: em repouso no alto`);
+      if (level === 0) assert.ok(Math.abs(drop) < 1e-9, `${where} frame ${at}: at rest at the top`);
     }
-    assert.ok(travel >= 10, `${where}: a aranha cai de verdade no círculo grande (${travel} px)`);
+    assert.ok(travel >= 10, `${where}: the spider really drops in the large circle (${travel} px)`);
     for (let at = 0; at < n; at += 7) {
       const {level} = spiderTimeline(at / n);
-      assert.ok(Math.abs(thread(at) - rest - travel * level) < 1e-6, `${where} frame ${at}: segue a linha do tempo do fundo`);
+      assert.ok(Math.abs(thread(at) - rest - travel * level) < 1e-6, `${where} frame ${at}: follows the background's timeline`);
     }
     // SPEC §2.4: exactly still within max(0.35 s, 8 % of the cycle) on both sides of the seam.
     const still = Math.ceil(n * Math.max(0.35 / durationSeconds, 0.08));
-    for (let at = 0; at <= still; at++) assert.ok(Math.abs(thread(at) - rest) < 1e-9, `${where} frame ${at}: parada depois da emenda`);
-    for (let at = n - still; at < n; at++) assert.ok(Math.abs(thread(at) - rest) < 1e-9, `${where} frame ${at}: parada antes da emenda`);
+    for (let at = 0; at <= still; at++) assert.ok(Math.abs(thread(at) - rest) < 1e-9, `${where} frame ${at}: still after the seam`);
+    for (let at = n - still; at < n; at++) assert.ok(Math.abs(thread(at) - rest) < 1e-9, `${where} frame ${at}: still before the seam`);
   }
 });
 
-test('cobweb: constantes tiradas do fundo e paleta prata (âmbar só na ampulheta e na brasa)', () => {
+test('cobweb: constants taken from the background and a silver palette (amber only on the hourglass and the ember)', () => {
   // The background's fans open 1.33–1.46 rad; its counterweight is 540 px to the hero's 630.
   assert.ok(FAN_SPREAD >= 1.33 && FAN_SPREAD <= 1.46);
   assert.ok(Math.abs(COBWEB_COUNTER_RATIO - 540 / 630) < 0.01);
-  assert.ok(COBWEB_EMBER.opacity + COBWEB_EMBER.swing <= 0.15 + 1e-9, 'brasa suave (≤ 0,15)');
-  assert.ok(COBWEB_MOON.opacity + COBWEB_MOON.swing <= 0.2 + 1e-9, 'luar abaixo do teto sobre o texto');
+  assert.ok(COBWEB_EMBER.opacity + COBWEB_EMBER.swing <= 0.15 + 1e-9, 'soft ember (≤ 0.15)');
+  assert.ok(COBWEB_MOON.opacity + COBWEB_MOON.swing <= 0.2 + 1e-9, 'moonlight below the ceiling over the text');
   const warm = '#E8963C';
   for (const id of ['chat-standard', 'webcam-16x9', 'circle']) {
     const size = getSize(id);
@@ -298,7 +298,7 @@ test('cobweb: constantes tiradas do fundo e paleta prata (âmbar só na ampulhet
     for (const element of cobwebSet.build(frame, placements, props, 123, framesOf(props))) {
       for (const [key, value] of Object.entries(element)) {
         if (value !== warm) continue;
-        assert.ok((element.type === 'cobweb-ember' && key === 'color') || (element.type === 'cobweb-spider' && key === 'mark'), `${id}: âmbar em ${element.type}.${key}`);
+        assert.ok((element.type === 'cobweb-ember' && key === 'color') || (element.type === 'cobweb-spider' && key === 'mark'), `${id}: amber in ${element.type}.${key}`);
       }
     }
   }
@@ -306,7 +306,7 @@ test('cobweb: constantes tiradas do fundo e paleta prata (âmbar só na ampulhet
   assert.ok(spiderBodyReach(1) >= 72 * 0.9 && spiderBodyReach(1) <= 90);
 });
 
-test('cobweb: nada entra no texto nem na janela, nos tamanhos extremos', () => {
+test('cobweb: nothing enters the text or the window, at the extreme sizes', () => {
   for (const {adapter, size} of every()) {
     for (const ornamentSize of [12, 256]) {
       for (const look of [KIT[adapter.kind]!, {}]) {
@@ -320,9 +320,9 @@ test('cobweb: nada entra no texto nem na janela, nos tamanhos extremos', () => {
             assert.ok(Math.hypot(element.x - placement.x, element.y - placement.y) + reach <= placement.extent + 1e-6, size.id);
             const disc = {x: element.x, y: element.y, r: reach};
             if (element.layer === 'front') {
-              for (const area of frame.keepOut) assert.ok(rectDistance(area, disc.x, disc.y) >= disc.r, `${size.id} ${element.type}: fora do texto`);
+              for (const area of frame.keepOut) assert.ok(rectDistance(area, disc.x, disc.y) >= disc.r, `${size.id} ${element.type}: clear of the text`);
             }
-            if (frame.hole) assert.ok(roundRectSdf(frame.hole, disc.x, disc.y) >= disc.r - 1e-6, `${size.id} ${element.type}: fora da janela`);
+            if (frame.hole) assert.ok(roundRectSdf(frame.hole, disc.x, disc.y) >= disc.r - 1e-6, `${size.id} ${element.type}: clear of the window`);
             // A web piece's envelope is inside its circle (previous test), so the web never reaches either.
           }
         }
@@ -331,7 +331,7 @@ test('cobweb: nada entra no texto nem na janela, nos tamanhos extremos', () => {
   }
 });
 
-test('cobweb: os refactors do fundo são só opcionais (padrões idênticos)', () => {
+test('cobweb: the background refactors are opt-in only (identical defaults)', () => {
   const input = {
     spokes: 9, rings: 7, radius: 540, spread: 1.34, tilt: -Math.PI / 2 + 0.13, sag: 0.24, looseSpoke: null, frameShift: -1,
     bounds: {minX: 100, minY: -1170, maxX: 2020, maxY: -90}, draglines: [{x: 1640, bottom: 60}], seed: 47,
@@ -340,7 +340,7 @@ test('cobweb: os refactors do fundo são só opcionais (padrões idênticos)', (
   assert.deepEqual(buildWebGeometry({...input, tear: true}), geometry);
   const whole = buildWebGeometry({...input, tear: false});
   assert.equal(whole.tearStubs.length, 0);
-  assert.ok(whole.structure.rings.flat().length > geometry.structure.rings.flat().length, 'sem rasgo, nenhuma célula falta');
+  assert.ok(whole.structure.rings.flat().length > geometry.structure.rings.flat().length, 'without a tear, no cell is missing');
   for (const point of [{x: -120, y: -300}, {x: 200, y: -80}]) {
     assert.deepEqual(flexPoint(geometry, point, 0.7, 1), flexPoint(geometry, point, 0.7));
   }
@@ -352,7 +352,7 @@ test('cobweb: os refactors do fundo são só opcionais (padrões idênticos)', (
   assert.notEqual(renderToStaticMarkup(createElement(Spider, {...spider, scale: 0.3, minLegWidth: 1.2})), renderToStaticMarkup(createElement(Spider, {...spider, scale: 0.3})));
 });
 
-test('cobweb: minExtent e o frame 0 do painel da Twitch (sem luz, nítido)', () => {
+test('cobweb: minExtent and frame 0 of the Twitch panel (no light, crisp)', () => {
   assert.ok(cobwebSet.minExtent > 0 && cobwebSet.minExtent <= 12);
   const size = getSize('twitch-panel');
   const {props, frame, placements} = layoutOf(ORNAMENT_KINDS.block, size, {ornamentSize: 58});
@@ -389,20 +389,20 @@ const packLayout = (id: string) => {
   return {adapter, props, ...adapter.ornamentLayout(props)};
 };
 
-test('cobweb: no pack, jogo e webcam-16x9-lg escalam o kit (×2 e ×1,5): a teia usa o canto e cresce junto, dentro do bleed', () => {
+test('cobweb: in the pack, game and webcam-16x9-lg scale the kit (×2 and ×1.5): the web uses the corner and grows with it, inside the bleed', () => {
   for (const [id, scale, bleed] of [['gameplay', 2, 96], ['webcam-16x9-lg', 1.5, 72]] as const) {
     const {adapter, props, placements, scale: drawn} = packLayout(id);
     assert.equal(props.bleed, bleed, id);
     assert.equal(drawn, scale, id);
     // In the set's own space the frame's bleed is a webcam's (bleed ÷ scale = 48): its webs are near a webcam's.
-    assert.ok(sizeOf(placements, 'cobweb') >= 60, `${id}: teia ${sizeOf(placements, 'cobweb')}`);
+    assert.ok(sizeOf(placements, 'cobweb') >= 60, `${id}: web ${sizeOf(placements, 'cobweb')}`);
     assert.ok(sizeOf(placements, 'cobweb') * scale >= 0.85 * scale * sizeOf(kitLayout(id).placements, 'cobweb') - 1e-9, id);
-    assert.ok(adapter.outset(props) <= props.bleed + 1e-9, `${id}: cabe no bleed`);
+    assert.ok(adapter.outset(props) <= props.bleed + 1e-9, `${id}: fits the bleed`);
   }
 });
 const sizeOf = (placements: readonly OrnamentPlacement[], motif: string) => placements.find((placement) => placement.motif === motif)?.size ?? 0;
 
-test('cobweb: tamanhos do kit (a sala, não o preset, limita a teia; aranha legível; guirlandas nas bordas longas)', () => {
+test('cobweb: kit sizes (the room, not the preset, limits the web; legible spider; garlands on the long edges)', () => {
   // [size, hero ≥, counterweight ≥, quiet ≥, spider scale ≥, top swags, bottom swags]
   const table: [string, number, number, number, number, number, number][] = [
     ['chat-compact', 62, 53, 0, 0.36, 2, 0], ['chat-standard', 62, 53, 0, 0.36, 2, 0], ['chat-tall', 62, 53, 0, 0.36, 2, 0],
@@ -423,14 +423,14 @@ test('cobweb: tamanhos do kit (a sala, não o preset, limita a teia; aranha leg�
   ];
   for (const [id, hero, counter, quiet, spider, top, bottom] of table) {
     const {placements, frame, props} = kitLayout(id);
-    assert.ok(sizeOf(placements, 'cobweb') >= hero, `${id}: teia ${sizeOf(placements, 'cobweb')} ≥ ${hero}`);
-    assert.ok(sizeOf(placements, 'cobweb-counterweight') >= counter, `${id}: contrapeso ${sizeOf(placements, 'cobweb-counterweight')} ≥ ${counter}`);
-    assert.ok(sizeOf(placements, 'cobweb-corner') >= quiet, `${id}: cantos ${sizeOf(placements, 'cobweb-corner')} ≥ ${quiet}`);
-    assert.ok(sizeOf(placements, 'spider') >= spider - 1e-9, `${id}: aranha ${sizeOf(placements, 'spider')} ≥ ${spider}`);
+    assert.ok(sizeOf(placements, 'cobweb') >= hero, `${id}: web ${sizeOf(placements, 'cobweb')} ≥ ${hero}`);
+    assert.ok(sizeOf(placements, 'cobweb-counterweight') >= counter, `${id}: counterweight ${sizeOf(placements, 'cobweb-counterweight')} ≥ ${counter}`);
+    assert.ok(sizeOf(placements, 'cobweb-corner') >= quiet, `${id}: corners ${sizeOf(placements, 'cobweb-corner')} ≥ ${quiet}`);
+    assert.ok(sizeOf(placements, 'spider') >= spider - 1e-9, `${id}: spider ${sizeOf(placements, 'spider')} ≥ ${spider}`);
     const runs = cobwebGarlandsOf(frame, props.ornamentSize);
     const swags = (slot: string) => runs.find((run) => run.slot === slot)?.swags.length ?? 0;
-    assert.equal(swags('top'), top, `${id}: guirlandas no alto`);
-    assert.equal(swags('bottom'), bottom, `${id}: guirlandas embaixo`);
+    assert.equal(swags('top'), top, `${id}: garlands at the top`);
+    assert.equal(swags('bottom'), bottom, `${id}: garlands at the bottom`);
   }
 });
 
@@ -446,7 +446,7 @@ const kitRuns = () => ORNAMENT_KIND_NAMES.flatMap((kind) => ORNAMENT_KINDS[kind]
 }));
 
 // Dies with (.cache/twitch-layout/mutations-cobweb.json): C-1 the run kept when its swags fall outside GARLAND.span (layout-cam's top run, 146 px swags).
-test('cobweb: guirlandas de seda: nós fixos, vãos inteiros de 150 a 270 px, pontos baixos por encaixe', () => {
+test('cobweb: silk garlands: fixed knots, whole spans of 150 to 270 px, low points per fit', () => {
   for (const {id, props, frame, placements, runs} of kitRuns()) {
     for (const run of runs) {
       const where = `${id} ${run.slot}`;
@@ -457,15 +457,15 @@ test('cobweb: guirlandas de seda: nós fixos, vãos inteiros de 150 a 270 px, po
       // Whole swags, like the comets: n = max(1, round(run / 188)), every span the same, in fixed px.
       assert.equal(swags.length, Math.max(1, Math.round(length / GARLAND.spacing)), where);
       for (const swag of swags) {
-        assert.ok(Math.abs(swag.x1 - swag.x0 - length / swags.length) < 1e-6, `${where}: vãos iguais`);
-        assert.ok(swag.x1 - swag.x0 >= 150 && swag.x1 - swag.x0 <= 270, `${where}: vão ${swag.x1 - swag.x0}`);
+        assert.ok(Math.abs(swag.x1 - swag.x0 - length / swags.length) < 1e-6, `${where}: equal spans`);
+        assert.ok(swag.x1 - swag.x0 >= 150 && swag.x1 - swag.x0 <= 270, `${where}: span ${swag.x1 - swag.x0}`);
       }
       // Knots: inner ones 6 px under the file's top (top run) or on the frame line (bottom run).
       const inner = run.slot === 'top' ? frame.paintLimit.y + GARLAND.knotDrop
         : frame.kind === 'block' ? frame.outline.y + frame.outline.height : frame.track.y + frame.track.height;
       for (const swag of swags) {
-        if (swag.index > 0) assert.ok(Math.abs(swag.y0 - inner) < 1e-9, `${where}: nó interno em y ${swag.y0}`);
-        if (run.slot === 'bottom') assert.ok(swag.tie0 === 0 && swag.tie1 === 0, `${where}: sem amarras embaixo`);
+        if (swag.index > 0) assert.ok(Math.abs(swag.y0 - inner) < 1e-9, `${where}: inner knot at y ${swag.y0}`);
+        if (run.slot === 'bottom') assert.ok(swag.tie0 === 0 && swag.tie1 === 0, `${where}: no ties at the bottom`);
       }
       // The ends tie into the corner webs (at 0.96 of the radius from the hub: on the top edge
       // radial, or where the frame line crosses the rim), or sit where the outline's straight edge
@@ -478,8 +478,8 @@ test('cobweb: guirlandas de seda: nós fixos, vãos inteiros de 150 a 270 px, po
         const {outline} = frame;
         const corner = Math.min(outline.radius, outline.width / 2, outline.height / 2);
         const straight = Math.abs(x - (outline.x + corner)) < 1e-6 || Math.abs(x - (outline.x + outline.width - corner)) < 1e-6;
-        assert.ok(onWeb || straight, `${where}: ponta em (${x}, ${y}) numa teia ou no fim do lado reto`);
-        assert.equal(tie, run.slot === 'top' && !onWeb ? 1 : 0, `${where}: amarra só fora das teias`);
+        assert.ok(onWeb || straight, `${where}: end at (${x}, ${y}) on a web or at the end of the straight edge`);
+        assert.equal(tie, run.slot === 'top' && !onWeb ? 1 : 0, `${where}: a tie only off the webs`);
       }
       // Lows per fit (the AD's targets, lifted only where the file's edge, the text or the window
       // leaves the flashing dew less room): C, then B 7 px higher (6 on a screen), then A.
@@ -487,25 +487,25 @@ test('cobweb: guirlandas de seda: nós fixos, vãos inteiros de 150 a 270 px, po
       const target = run.slot === 'top'
         ? (frame.fit === 'panel' ? frame.outline.y + 5 : frame.fit === 'screen' ? frame.hole!.y - 7 : frame.hole!.y - 10)
         : inner + (frame.kind === 'block' ? 22 : 32);
-      assert.ok(lows[0]! <= target + 1e-6 && lows[0]! >= target - 2.5, `${where}: C em ${lows[0]} (alvo ${target})`);
+      assert.ok(lows[0]! <= target + 1e-6 && lows[0]! >= target - 2.5, `${where}: C at ${lows[0]} (target ${target})`);
       const step = frame.fit === 'screen' ? 6 : 7;
-      lows.forEach((low, thread) => assert.ok(Math.abs(low - (lows[0]! - step * thread)) < 0.05, `${where}: fio ${thread} em ${low}`));
+      lows.forEach((low, thread) => assert.ok(Math.abs(low - (lows[0]! - step * thread)) < 0.05, `${where}: thread ${thread} at ${low}`));
       // Three threads only on deep top runs; two along the bottom.
-      assert.equal(lows.length, run.slot === 'top' && lows[0]! - inner >= GARLAND.three ? 3 : 2, `${where}: fios`);
-      assert.ok(lows[0]! - inner >= GARLAND.least, `${where}: caimento`);
+      assert.equal(lows.length, run.slot === 'top' && lows[0]! - inner >= GARLAND.three ? 3 : 2, `${where}: threads`);
+      assert.ok(lows[0]! - inner >= GARLAND.least, `${where}: sag`);
       // Pieces: whole-px strips, at least 3 px, at most 12 per swag, joined edge to edge.
       for (const swag of swags) {
-        assert.ok(swag.pieces.length <= GARLAND.strip.most, `${where}: ${swag.pieces.length} peças`);
+        assert.ok(swag.pieces.length <= GARLAND.strip.most, `${where}: ${swag.pieces.length} pieces`);
         swag.pieces.forEach((piece, index) => {
-          assert.ok(Number.isInteger(piece.xa) && Number.isInteger(piece.xb) && piece.xb - piece.xa >= GARLAND.strip.least, `${where}: faixa ${piece.xa}–${piece.xb}`);
-          if (index > 0) assert.equal(piece.xa, swag.pieces[index - 1]!.xb, `${where}: faixas contíguas`);
+          assert.ok(Number.isInteger(piece.xa) && Number.isInteger(piece.xb) && piece.xb - piece.xa >= GARLAND.strip.least, `${where}: strip ${piece.xa}–${piece.xb}`);
+          if (index > 0) assert.equal(piece.xa, swag.pieces[index - 1]!.xb, `${where}: contiguous strips`);
         });
-        if (swag.index > 0) assert.equal(swag.pieces[0]!.xa, swags[swag.index - 1]!.pieces.at(-1)!.xb, `${where}: vãos contíguos`);
+        if (swag.index > 0) assert.equal(swag.pieces[0]!.xa, swags[swag.index - 1]!.pieces.at(-1)!.xb, `${where}: contiguous spans`);
       }
     }
     // Panels: C drapes over the panel's top edge (a chat's header text lifts it by at most 1 px).
     const top = runs.find((run) => run.slot === 'top');
-    if (top && frame.fit === 'panel' && frame.outline.y >= 32) assert.ok(restLows(top)[0]! >= frame.outline.y + 4, `${id}: C sobre a borda do painel`);
+    if (top && frame.fit === 'panel' && frame.outline.y >= 32) assert.ok(restLows(top)[0]! >= frame.outline.y + 4, `${id}: C over the panel's edge`);
     // No garlands on circles, and none on a chat's message edge, a screen's thin bottom band or a Twitch panel.
     if (frame.circle || (frame.fit === 'panel' && props.bleed === 0)) assert.equal(runs.length, 0, id);
     if (frame.kind === 'chat' || frame.fit === 'screen') assert.ok(runs.every((run) => run.slot === 'top'), id);
@@ -549,7 +549,7 @@ const garlandPoints = (element: OrnamentElement) => {
   return points;
 };
 
-test('cobweb: cada peça da guirlanda segura o que desenha na sua faixa, longe do texto, da janela, da borda do arquivo e da aranha', () => {
+test('cobweb: each garland piece holds what it draws in its strip, clear of the text, the window, the file\'s edge and the spider', () => {
   for (const {id, props, frame, placements} of kitRuns()) {
     const n = framesOf(props);
     const spider = placements.filter((placement) => placement.motif === 'spider' || placement.motif === 'spider-thread');
@@ -558,19 +558,19 @@ test('cobweb: cada peça da guirlanda segura o que desenha na sua faixa, longe d
         const placement = placements[element.anchor]!;
         for (const point of garlandPoints(element)) {
           const where = `${id} ${placement.slot} frame ${at} (${point.x.toFixed(1)}, ${point.y.toFixed(1)})`;
-          assert.ok(Math.hypot(point.x - placement.x, point.y - placement.y) <= placement.extent + 1e-6, `${where}: dentro do círculo da peça`);
-          for (const area of frame.keepOut) assert.ok(rectDistance(area, point.x, point.y) >= ORNAMENT_CLEARANCE, `${where}: fora do texto`);
-          if (frame.hole) assert.ok(roundRectSdf(frame.hole, point.x, point.y) >= 0, `${where}: fora da janela`);
+          assert.ok(Math.hypot(point.x - placement.x, point.y - placement.y) <= placement.extent + 1e-6, `${where}: inside the piece's circle`);
+          for (const area of frame.keepOut) assert.ok(rectDistance(area, point.x, point.y) >= ORNAMENT_CLEARANCE, `${where}: clear of the text`);
+          if (frame.hole) assert.ok(roundRectSdf(frame.hole, point.x, point.y) >= 0, `${where}: clear of the window`);
           const {paintLimit: limit} = frame;
-          assert.ok(point.y >= limit.y + 1 - 1e-6 && point.y <= limit.y + limit.height - 1 + 1e-6, `${where}: dentro do arquivo`);
-          for (const other of spider) assert.ok(Math.hypot(point.x - other.x, point.y - other.y) >= other.extent + GARLAND.spiderGap - 1e-6, `${where}: longe da aranha`);
+          assert.ok(point.y >= limit.y + 1 - 1e-6 && point.y <= limit.y + limit.height - 1 + 1e-6, `${where}: inside the file`);
+          for (const other of spider) assert.ok(Math.hypot(point.x - other.x, point.y - other.y) >= other.extent + GARLAND.spiderGap - 1e-6, `${where}: away from the spider`);
         }
       }
     }
   }
 });
 
-test('cobweb: orvalho nas guirlandas (uma conta em cada ponto baixo, contas menores alternadas, todas piscam a cada passagem)', () => {
+test('cobweb: dew on the garlands (one bead at each low point, smaller beads alternating, all flash on every pass)', () => {
   for (const id of ['chat-standard', 'label', 'lower-third', 'webcam-16x9', 'gameplay', 'fullscreen']) {
     const {props, frame, placements} = kitLayout(id);
     const n = framesOf(props);
@@ -594,10 +594,10 @@ test('cobweb: orvalho nas guirlandas (uma conta em cada ponto baixo, contas meno
       const shape = {x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1};
       const low = swagPoint(shape, e.sagC, e.skew, swagLow(shape, e.sagC, e.skew));
       const big = [...beads].filter(([, r]) => Math.abs(r - 2.8 * (1 + 0.25 * e.flash)) < 0.01);
-      assert.equal(big.length, 1, `${id} ${key}: uma conta grande`);
+      assert.equal(big.length, 1, `${id} ${key}: one large bead`);
       const [bx, by] = big[0]![0].split(',').map(Number);
-      assert.ok(Math.abs(bx! - low.x) < 0.01 && Math.abs(by! - low.y) < 0.01, `${id} ${key}: no ponto mais baixo de C`);
-      assert.equal(beads.size - 1, e.odd > 0 ? 1 : 2, `${id} ${key}: contas pequenas`);
+      assert.ok(Math.abs(bx! - low.x) < 0.01 && Math.abs(by! - low.y) < 0.01, `${id} ${key}: at the lowest point of C`);
+      assert.equal(beads.size - 1, e.odd > 0 ? 1 : 2, `${id} ${key}: small beads`);
     }
     // The hero's moonlight band crosses every swag's place along the run: each flashes fully on
     // each pass (the band sweeps there and back twice a cycle).
@@ -610,30 +610,30 @@ test('cobweb: orvalho nas guirlandas (uma conta em cada ponto baixo, contas meno
     for (const [x0, series] of flashes) {
       let passes = 0;
       for (let index = 1; index < series.length; index++) if (series[index - 1]! < 0.9 && series[index]! >= 0.9) passes++;
-      assert.ok(passes >= 2, `${id} swag ${x0}: ${passes} passagens`);
+      assert.ok(passes >= 2, `${id} swag ${x0}: ${passes} passes`);
     }
   }
 });
 
-test('cobweb: pontas partidas curtas (nenhum fio vertical além de 10 px, fora as amarras de 4,5 px)', () => {
+test('cobweb: short broken ends (no vertical thread past 10 px, except the 4.5 px ties)', () => {
   for (const {id, frame, placements, props, runs} of kitRuns()) {
     const ends = placements.filter((placement) => placement.motif === 'cobweb-thread');
     assert.equal(ends.length, runs.reduce((sum, run) => sum + run.ends.length, 0), id);
-    for (const end of ends) assert.ok(end.size >= BROKEN_END.least && end.size <= BROKEN_END.long, `${id}: ponta de ${end.size} px`);
+    for (const end of ends) assert.ok(end.size >= BROKEN_END.least && end.size <= BROKEN_END.long, `${id}: end of ${end.size} px`);
     for (const run of runs) {
       // Swag i % 3 === 1: one end (from C, or the thread above where C's would reach the text or
       // the window); i % 3 === 2: one from B; none on i % 3 === 0.
       for (const swag of run.swags) {
         const own = run.ends.filter((end) => end.swag === swag.index);
-        assert.equal(own.length, swag.index % 3 === 0 ? 0 : 1, `${id} ${run.slot} vão ${swag.index}`);
+        assert.equal(own.length, swag.index % 3 === 0 ? 0 : 1, `${id} ${run.slot} span ${swag.index}`);
         for (const end of own) {
-          assert.ok(end.thread >= (swag.index % 3 === 1 ? 0 : 1), `${id}: fio da ponta`);
+          assert.ok(end.thread >= (swag.index % 3 === 1 ? 0 : 1), `${id}: thread of the end`);
           assert.equal(end.u, BROKEN_END.at[swag.index % 3 - 1], id);
         }
       }
       for (const swag of run.swags) {
         for (const tie of [swag.tie0 ? swag.y0 : null, swag.tie1 ? swag.y1 : null]) {
-          if (tie !== null) assert.ok(tie - run.tieTop <= 5 + 1e-9, `${id}: amarra de ${tie - run.tieTop} px`);
+          if (tie !== null) assert.ok(tie - run.tieTop <= 5 + 1e-9, `${id}: tie of ${tie - run.tieTop} px`);
         }
       }
     }
@@ -643,14 +643,14 @@ test('cobweb: pontas partidas curtas (nenhum fio vertical além de 10 px, fora a
       for (const element of cobwebSet.build(frame, placements, props, at, n).filter((element) => element.type === 'cobweb-thread')) {
         const placement = placements[element.anchor]!;
         const tipY = (element.knotY as number) + (element.length as number);
-        assert.ok(Math.hypot((element.knotX as number) - placement.x, tipY - placement.y) + 5.9 <= placement.extent + 1e-6, `${id}: conta da ponta no círculo`);
-        assert.ok(Math.hypot((element.knotX as number) - placement.x, (element.knotY as number) - placement.y) <= placement.extent, `${id}: nó da ponta no círculo`);
+        assert.ok(Math.hypot((element.knotX as number) - placement.x, tipY - placement.y) + 5.9 <= placement.extent + 1e-6, `${id}: bead of the end in the circle`);
+        assert.ok(Math.hypot((element.knotX as number) - placement.x, (element.knotY as number) - placement.y) <= placement.extent, `${id}: knot of the end in the circle`);
       }
     }
   }
 });
 
-test('cobweb: guirlandas voltam ao frame 0 com a mesma velocidade (kit: faixa, jogo e tela)', () => {
+test('cobweb: garlands return to frame 0 at the same speed (kit: band, game and screen)', () => {
   for (const id of ['lower-third', 'gameplay', 'fullscreen']) {
     const size = getSize(id);
     const adapter = ORNAMENT_KINDS[size.kind as 'chat'];
@@ -660,12 +660,12 @@ test('cobweb: guirlandas voltam ao frame 0 com a mesma velocidade (kit: faixa, j
       return front.filter((element) => element.type === 'cobweb-garland' || element.type === 'cobweb-thread') as unknown as Scene;
     };
     assert.ok(sample({}, 0, 720).length > 0, id);
-    assertPeriodic(`[cobweb] guirlanda ${id}`, sample);
-    assertSeamVelocity(`[cobweb] guirlanda ${id}`, sample);
+    assertPeriodic(`[cobweb] garland ${id}`, sample);
+    assertSeamVelocity(`[cobweb] garland ${id}`, sample);
   }
 });
 
-test('cobweb: orvalho nos quatro cantos (teias quietas com quatro contas a menos)', () => {
+test('cobweb: dew in all four corners (quiet webs with four fewer beads)', () => {
   for (const id of ['webcam-16x9', 'gameplay', 'fullscreen', 'webcam-round-sm', 'webcam-round-lg']) {
     const {props, frame, placements} = kitLayout(id);
     const elements = webs(cobwebSet.build(frame, placements, props, 0, framesOf(props)));
@@ -673,19 +673,19 @@ test('cobweb: orvalho nos quatro cantos (teias quietas com quatro contas a menos
       const motif = placements[web.anchor]!.motif;
       const drop = motif === 'cobweb' ? 0 : motif === 'cobweb-counterweight' ? 1 : COBWEB_QUIET_DEW;
       assert.equal(web.dew, Math.max(0, dewCount(web.webRadius as number) - drop), `${id} ${motif}`);
-      if (motif === 'cobweb-corner') assert.ok((web.dew as number) >= 4, `${id}: ${web.dew} contas no canto quieto`);
+      if (motif === 'cobweb-corner') assert.ok((web.dew as number) >= 4, `${id}: ${web.dew} beads in the quiet corner`);
     }
   }
 });
 
-test('cobweb: a aranha do chat pendura num fio longo, abaixo da divisória do cabeçalho e fora do traço', () => {
+test('cobweb: the chat spider hangs from a long thread, below the header divider and clear of the stroke', () => {
   for (const id of ['chat-compact', 'chat-standard', 'chat-tall', 'chat-column', 'chat-vertical']) {
     const {props, frame, placements} = kitLayout(id);
     const n = framesOf(props);
     const divider = props.bleed + (props.headerHeight as number);
     const spider = placements.findIndex((placement) => placement.motif === 'spider');
     const line = placements.findIndex((placement) => placement.motif === 'spider-thread');
-    assert.ok(spider >= 0 && line >= 0, `${id}: aranha e fio`);
+    assert.ok(spider >= 0 && line >= 0, `${id}: spider and thread`);
     const edge = frame.outline.x + frame.outline.width;
     const hero = cobwebPieceOf(frame, props.ornamentSize, 0)!.fan;
     for (const at of [0, 1, n * 0.13, n * 0.37, n * 0.5, n * 0.81, n - 1]) {
@@ -694,21 +694,21 @@ test('cobweb: a aranha do chat pendura num fio longo, abaixo da divisória do ca
       const upper = elements.find((element) => element.anchor === line)!;
       assert.equal(upper.type, 'cobweb-line', id);
       // The body rests well below the header's dividing line, beside the chat.
-      assert.ok(body.y >= divider + SPIDER_UNDER_HEADER - 1, `${id} frame ${at}: corpo em y ${body.y}`);
+      assert.ok(body.y >= divider + SPIDER_UNDER_HEADER - 1, `${id} frame ${at}: body at y ${body.y}`);
       // The line hangs clear outside the panel's edge (not along its stroke), from a knot on the hero web.
-      assert.ok((upper.x1 as number) >= edge + DANGLE_CLEAR - 1e-9, `${id}: fio fora do traço`);
-      assert.ok(Math.hypot((upper.x1 as number) - hero.hubX, (upper.y1 as number) - hero.hubY) < hero.radius, `${id}: nó na teia`);
+      assert.ok((upper.x1 as number) >= edge + DANGLE_CLEAR - 1e-9, `${id}: thread clear of the stroke`);
+      assert.ok(Math.hypot((upper.x1 as number) - hero.hubX, (upper.y1 as number) - hero.hubY) < hero.radius, `${id}: knot on the web`);
       // The two parts of the line meet: the body's part runs from the tie up to the upper part's end.
       const span = Math.hypot((body.knotX as number) - body.x, (body.knotY as number) - body.y);
       const share = (body.drawn as number) / span;
       const joint = {x: body.x + ((body.knotX as number) - body.x) * share, y: body.y + ((body.knotY as number) - body.y) * share};
-      assert.ok(Math.hypot(joint.x - (upper.x2 as number), joint.y - (upper.y2 as number)) < 1e-6, `${id} frame ${at}: o fio é contínuo`);
-      assert.ok((body.drawn as number) + 2.1 <= body.reach, `${id}: a parte de baixo cabe no corpo`);
+      assert.ok(Math.hypot(joint.x - (upper.x2 as number), joint.y - (upper.y2 as number)) < 1e-6, `${id} frame ${at}: the thread is continuous`);
+      assert.ok((body.drawn as number) + 2.1 <= body.reach, `${id}: the lower part fits the body`);
     }
   }
 });
 
-test('cobweb: orvalho visível (≥ 3 contas acesas na principal no frame 0) e o luar a 0,35 R na diagonal', () => {
+test('cobweb: visible dew (≥ 3 lit beads on the hero at frame 0) and the moonlight at 0.35 R on the diagonal', () => {
   for (const id of ['chat-standard', 'label', 'card', 'circle', 'webcam-16x9', 'webcam-round', 'gameplay', 'fullscreen']) {
     const {props, frame, placements} = kitLayout(id);
     const elements = cobwebSet.build(frame, placements, props, 0, framesOf(props));
@@ -720,15 +720,15 @@ test('cobweb: orvalho visível (≥ 3 contas acesas na principal no frame 0) e o
       seed: web.webSeed as number, bisector: piece.fan.bisector, dew: web.dew as number,
     };
     const beads = webThreads(spec, web.billow as number).dew;
-    assert.ok(beads.length >= 3, `${id}: ${beads.length} contas`);
+    assert.ok(beads.length >= 3, `${id}: ${beads.length} beads`);
     const moon = placements.find((placement) => placement.motif === 'moonlight')!;
     const {fan} = piece;
-    assert.ok(Math.abs(Math.hypot(moon.x - fan.hubX, moon.y - fan.hubY) - COBWEB_MOON.at * fan.radius) < 1e-6, `${id}: luar a 0,35 R`);
-    assert.ok(moon.extent <= COBWEB_MOON.ratio * fan.radius + 1e-9, `${id}: luar ≤ 0,7 R`);
+    assert.ok(Math.abs(Math.hypot(moon.x - fan.hubX, moon.y - fan.hubY) - COBWEB_MOON.at * fan.radius) < 1e-6, `${id}: moonlight at 0.35 R`);
+    assert.ok(moon.extent <= COBWEB_MOON.ratio * fan.radius + 1e-9, `${id}: moonlight ≤ 0.7 R`);
   }
 });
 
-test('cobweb: a aranha no bolso do canto (borda e tela) olha para o cubo, só as pernas andam', () => {
+test('cobweb: the spider in the corner pocket (border and screen) faces the hub, only the legs walk', () => {
   for (const id of ['webcam-16x9', 'gameplay', 'fullscreen']) {
     const {props, frame, placements} = kitLayout(id);
     const n = framesOf(props);
@@ -736,9 +736,9 @@ test('cobweb: a aranha no bolso do canto (borda e tela) olha para o cubo, só as
     const hub = cobwebPieceOf(frame, props.ornamentSize, 0)!.fan;
     for (const spider of spiders) {
       assert.equal(spider.thread, 0, id);
-      assert.ok(Math.abs((spider.rotation as number) - 45) < 1e-9, `${id}: cabeça para o cubo (TR)`);
-      assert.ok(Math.hypot(spider.x - spiders[0]!.x, spider.y - spiders[0]!.y) <= 1 + 1e-9, `${id}: só balança 1 px`);
-      assert.ok(Math.hypot(spider.x - hub.hubX, spider.y - hub.hubY) < hub.radius, `${id}: sobre a teia principal`);
+      assert.ok(Math.abs((spider.rotation as number) - 45) < 1e-9, `${id}: head towards the hub (TR)`);
+      assert.ok(Math.hypot(spider.x - spiders[0]!.x, spider.y - spiders[0]!.y) <= 1 + 1e-9, `${id}: sways only 1 px`);
+      assert.ok(Math.hypot(spider.x - hub.hubX, spider.y - hub.hubY) < hub.radius, `${id}: over the hero web`);
     }
   }
 });

@@ -101,7 +101,7 @@ const startRadius = (d: string) => {
   return Math.hypot(Number(numbers[0]), Number(numbers[1]));
 };
 
-test('Teias: os valores iniciais descrevem um ciclo de doze segundos', () => {
+test('Cobwebs: the defaults describe a twelve-second cycle', () => {
   const props = cobwebLoopSchema.parse({});
   assert.equal(props.durationSeconds, 12);
   assert.equal(props.seed, 47);
@@ -118,7 +118,7 @@ test('Teias: os valores iniciais descrevem um ciclo de doze segundos', () => {
   });
 });
 
-test('Teias: a cena preserva as contagens e valores visuais válidos durante o ciclo', () => {
+test('Cobwebs: the scene keeps the counts and valid visual values throughout the cycle', () => {
   // Dew comes from each web's own geometry, so its count is pinned per web at the shipped seed.
   const dewPerWebCount = [0, 27, 35, 50, 58];
   for (const counts of [
@@ -135,7 +135,7 @@ test('Teias: a cena preserva as contagens e valores visuais válidos durante o c
     assert.equal(expected.spider, counts.spiderCount);
     assert.equal(expected.mote, counts.moteCount);
     assert.equal(expected.mist, 4);
-    assert.equal(expected.dew, dewPerWebCount[counts.webCount], `orvalho para webCount ${counts.webCount}`);
+    assert.equal(expected.dew, dewPerWebCount[counts.webCount], `dew for webCount ${counts.webCount}`);
 
     for (const frame of [0, 1, 90, 180, 359, 540, 719]) {
       const scene = getCobwebScene(props, frame, 720);
@@ -145,15 +145,15 @@ test('Teias: a cena preserva as contagens e valores visuais válidos durante o c
           assert.equal(typeof element[key], 'number', `${element.kind}.${key}`);
           assert.ok(Number.isFinite(element[key]), `${element.kind}.${key}`);
         }
-        assert.ok(element.opacity >= 0 && element.opacity <= 1, `${element.kind}: opacidade válida`);
-        assert.ok(element.scale > 0, `${element.kind}: escala positiva`);
+        assert.ok(element.opacity >= 0 && element.opacity <= 1, `${element.kind}: valid opacity`);
+        assert.ok(element.scale > 0, `${element.kind}: positive scale`);
         assert.equal(element.kind === 'web', Boolean(element.geometry));
       }
     }
   }
 });
 
-test('Teias: a geometria é desenhável, determinística e igual em qualquer seed', () => {
+test('Cobwebs: the geometry is drawable, deterministic and the same for any seed', () => {
   for (const seed of [1, 7, 47, 99, -2026, 2026]) {
     const props = cobwebLoopSchema.parse({seed});
     const webs = getCobwebScene(props, 137, 720).filter(({kind}) => kind === 'web');
@@ -164,35 +164,35 @@ test('Teias: a geometria é desenhável, determinística e igual em qualquer see
       assert.ok(geometry.spokes.length >= 8 && geometry.spokes.length <= 12);
       assert.ok(geometry.rings.length >= 6 && geometry.rings.length <= 10);
       assert.ok(geometry.sheen > 0);
-      assert.ok(geometry.nodes.length >= 8, 'a teia precisa de nós para o orvalho');
+      assert.ok(geometry.nodes.length >= 8, 'the web needs nodes for the dew');
 
       // Drawable content, not just a well-formed string: a torn web must still be a web.
-      assert.ok(geometry.spokes.every(({d}) => d.startsWith('M0 0 Q')), 'raio sem conteúdo');
-      assert.equal(geometry.spokes.filter(({frame}) => frame).length, 3, 'a teia precisa de três fios-moldura');
+      assert.ok(geometry.spokes.every(({d}) => d.startsWith('M0 0 Q')), 'empty spoke');
+      assert.equal(geometry.spokes.filter(({frame}) => frame).length, 3, 'the web needs three frame threads');
       // Only the upper webs have open air below the rim; a snapped thread on a lower web
       // would fall back across its own silk.
-      assert.ok(geometry.loose === '' || geometry.loose.startsWith('M'), 'fio rompido sem conteúdo');
-      assert.equal(geometry.loose !== '', web.y < 540, 'só as teias de cima têm fio rompido');
+      assert.ok(geometry.loose === '' || geometry.loose.startsWith('M'), 'empty snapped thread');
+      assert.equal(geometry.loose !== '', web.y < 540, 'only the upper webs have a snapped thread');
       // The rim caps every radial; a gap there, or a radial that overshoots it, leaves
       // a thread ending in open canvas.
       const rim = geometry.rings[geometry.rings.length - 1]!;
-      assert.equal((rim.d.match(/M/g) ?? []).length, geometry.spokes.length - 1, 'o aro externo não pode ter falhas');
+      assert.equal((rim.d.match(/M/g) ?? []).length, geometry.spokes.length - 1, 'the outer rim must have no gaps');
       const rimRadius = startRadius(rim.d);
       for (const {d} of geometry.spokes) {
-        assert.ok(Math.abs(endRadius(d) - rimRadius) < 1, `raio termina em ${endRadius(d).toFixed(1)}, aro em ${rimRadius.toFixed(1)}`);
+        assert.ok(Math.abs(endRadius(d) - rimRadius) < 1, `spoke ends at ${endRadius(d).toFixed(1)}, rim at ${rimRadius.toFixed(1)}`);
       }
       if (geometry.loose) {
-        assert.ok(Math.abs(startRadius(geometry.loose) - rimRadius) < 1, 'o fio rompido precisa nascer no aro');
+        assert.ok(Math.abs(startRadius(geometry.loose) - rimRadius) < 1, 'the snapped thread must start at the rim');
       }
 
       const segments = geometry.rings.reduce((sum, {d}) => sum + (d.match(/M/g) ?? []).length, 0);
       const possible = geometry.rings.length * (geometry.spokes.length - 1);
-      assert.ok(segments > possible * 0.7, `poucos segmentos de anel: ${segments}/${possible}`);
+      assert.ok(segments > possible * 0.7, `few ring segments: ${segments}/${possible}`);
       assert.ok(geometry.rings.filter(({d}) => d !== '').length >= geometry.rings.length - 1);
 
       const paths = [geometry.spokes, geometry.rings, geometry.tearStubs].flatMap((threads) => threads.map(({d}) => d));
       for (const path of [...paths, geometry.loose]) {
-        assert.doesNotMatch(path, /NaN|Infinity|undefined/, 'caminho SVG inválido');
+        assert.doesNotMatch(path, /NaN|Infinity|undefined/, 'invalid SVG path');
       }
       for (const node of geometry.nodes) {
         assert.ok(Number.isFinite(node.x) && Number.isFinite(node.y));
@@ -202,30 +202,30 @@ test('Teias: a geometria é desenhável, determinística e igual em qualquer see
     assert.deepEqual(
       webs.map(({geometry}) => geometry),
       getCobwebScene(props, 400, 720).filter(({kind}) => kind === 'web').map(({geometry}) => geometry),
-      'a geometria não pode depender do frame',
+      'the geometry must not depend on the frame',
     );
   }
   const first = getCobwebScene(cobwebLoopSchema.parse({seed: 1}), 0, 720).filter(({kind}) => kind === 'web');
   const other = getCobwebScene(cobwebLoopSchema.parse({seed: 2}), 0, 720).filter(({kind}) => kind === 'web');
-  assert.notDeepEqual(other.map(({geometry}) => geometry), first.map(({geometry}) => geometry), 'a seed precisa mudar a teia');
+  assert.notDeepEqual(other.map(({geometry}) => geometry), first.map(({geometry}) => geometry), 'the seed must change the web');
 });
 
-test('Teias: cada gota de orvalho fica sobre um fio e dentro do quadro', () => {
+test('Cobwebs: every dew drop sits on a thread and inside the frame', () => {
   const props = cobwebLoopSchema.parse({dewIntensity: 1});
   for (const frame of [0, 97, 311, 604, 719]) {
     const scene = getCobwebScene(props, frame, 720);
     const nodes = silkNodes(scene);
     for (const drop of scene.filter(({kind}) => kind === 'dew')) {
       const onSilk = nodes.some((node) => Math.abs(node.x - drop.x) < 0.01 && Math.abs(node.y - drop.y) < 0.01);
-      assert.ok(onSilk, `gota fora da seda em (${drop.x}, ${drop.y})`);
+      assert.ok(onSilk, `drop off the silk at (${drop.x}, ${drop.y})`);
       // The visibility filter works on the hub-relative node, so the sway can carry a
       // drop a little past the edge; what it must never do is place one far outside.
-      assert.ok(drop.x > -40 && drop.x < 1960 && drop.y > -40 && drop.y < 1120, 'gota longe do quadro');
+      assert.ok(drop.x > -40 && drop.x < 1960 && drop.y > -40 && drop.y < 1120, 'drop far from the frame');
     }
   }
 });
 
-test('Teias: as aranhas descem e sobem penduradas no próprio fio', () => {
+test('Cobwebs: the spiders drop and climb hanging from their own thread', () => {
   const props = cobwebLoopSchema.parse({spiderCount: 3});
   const samples = [0, 180, 360, 540].map((frame) =>
     getCobwebScene(props, frame, 720).filter(({kind}) => kind === 'spider').map(({y, thread}) => ({y, thread})));
@@ -241,7 +241,7 @@ test('Teias: as aranhas descem e sobem penduradas no próprio fio', () => {
   assert.notDeepEqual(samples[1], samples[2]);
 });
 
-test('Teias: teias, orvalho, fios e aranhas nunca entram na área central de conteúdo', () => {
+test('Cobwebs: webs, dew, strands and spiders never enter the central content area', () => {
   // Seeds 49 and 124 bring the rim and a drop closest among seeds −50 to 200; 661, 4839 and -1066
   // are among the tightest over −5000 to 5000. Their closest drop sits on the hero's rim, where the
   // glint band's flash swells it to within about 2 px of the area around frames 600 to 616, so
@@ -276,19 +276,19 @@ test('Teias: teias, orvalho, fios e aranhas nunca entram na área central de con
       ];
       for (const {x, y, reach} of points) {
         assert.ok(Math.abs(x - 960) > 480 + reach || Math.abs(y - 540) > 270 + reach,
-          `seed ${seed}: elemento em (${x.toFixed(0)}, ${y.toFixed(0)}), com ${reach.toFixed(1)} px de alcance, invade o centro`);
+          `seed ${seed}: element at (${x.toFixed(0)}, ${y.toFixed(0)}), with ${reach.toFixed(1)} px of reach, enters the centre`);
       }
       // A spider is its legs, not its knot: the whole box they sweep stays clear on some side.
       for (const spider of scene.filter(({kind}) => kind === 'spider')) {
         const box = spiderBox(spider);
         assert.ok(box.left > 1440 || box.right < 480 || box.top > 810 || box.bottom < 270,
-          `seed ${seed}: pernas da aranha em x ${box.left.toFixed(0)}–${box.right.toFixed(0)} invadem o centro no frame ${frame}`);
+          `seed ${seed}: spider legs at x ${box.left.toFixed(0)}–${box.right.toFixed(0)} enter the centre at frame ${frame}`);
       }
     }
   }
 });
 
-test('Teias: as pernas da aranha cabem na caixa que os testes de área central conferem', () => {
+test('Cobwebs: the spider\'s legs fit the box the central area tests check', () => {
   // The body sits well inside the box; the legs are what reach its edges. Each joint
   // carries the widest segment that meets it, grown and nudged by the moonlit halo.
   const pad = (joint: number) => (LEG_WIDTHS[Math.max(0, joint - 1)]! + LEG_HALO.grow) / 2 + LEG_HALO.shift;
@@ -299,7 +299,7 @@ test('Teias: as pernas da aranha cabem na caixa que os testes de área central c
         for (const leg of spiderLegs(curl, stride * Math.sin(angle), stride * Math.cos(angle))) {
           leg.forEach(([x, y], joint) => {
             assert.ok(Math.abs(x) + pad(joint) <= SPIDER_REACH.side && y - pad(joint) >= -SPIDER_REACH.top
-              && y + pad(joint) <= SPIDER_REACH.bottom, `perna fora da caixa em (${x.toFixed(1)}, ${y.toFixed(1)}) com curl ${curl.toFixed(2)}`);
+              && y + pad(joint) <= SPIDER_REACH.bottom, `leg outside the box at (${x.toFixed(1)}, ${y.toFixed(1)}) with curl ${curl.toFixed(2)}`);
           });
         }
       }
@@ -309,12 +309,12 @@ test('Teias: as pernas da aranha cabem na caixa que os testes de área central c
   const props = cobwebLoopSchema.parse({spiderCount: 3});
   for (let frame = 0; frame < 720; frame += 3) {
     for (const {stepSin, stepCos, curl} of getCobwebScene(props, frame, 720).filter(({kind}) => kind === 'spider')) {
-      assert.ok(Math.hypot(stepSin, stepCos) <= 1 + 1e-9 && curl >= 0 && curl <= 1, `passada fora do alcance no frame ${frame}`);
+      assert.ok(Math.hypot(stepSin, stepCos) <= 1 + 1e-9 && curl >= 0 && curl <= 1, `stride out of range at frame ${frame}`);
     }
   }
 });
 
-test('Teias: cada aranha descansa, cai, quica e sobe aos puxões, sem cair junto com outra', () => {
+test('Cobwebs: each spider rests, drops, bounces and climbs in tugs, never dropping together with another', () => {
   const length = 720;
   const props = cobwebLoopSchema.parse({spiderCount: 3});
   const spidersAt = (frame: number) => getCobwebScene(props, frame, length).filter(({kind}) => kind === 'spider');
@@ -322,10 +322,10 @@ test('Teias: cada aranha descansa, cai, quica e sobe aos puxões, sem cair junto
   const speed = (index: number, frame: number) => frames[frame + 1]![index]!.y - frames[frame]![index]!.y;
   // Spider 0 hangs still at the top across the seam, and still again at the bottom.
   for (const frame of [...Array.from({length: 80}, (_, k) => k), ...Array.from({length: 50}, (_, k) => 668 + k)]) {
-    assert.ok(Math.abs(speed(0, frame)) < 1e-9, `a aranha 0 precisa descansar no alto no frame ${frame}`);
+    assert.ok(Math.abs(speed(0, frame)) < 1e-9, `spider 0 must rest at the top at frame ${frame}`);
   }
   for (let frame = 292; frame < 370; frame++) {
-    assert.ok(Math.abs(speed(0, frame)) < 1e-9, `a aranha 0 precisa descansar embaixo no frame ${frame}`);
+    assert.ok(Math.abs(speed(0, frame)) < 1e-9, `spider 0 must rest at the bottom at frame ${frame}`);
   }
   SPIDER_ANCHORS.forEach(({range, lag}, index) => {
     // The climb comes in four hauls with a hold between them, never one smooth rise. Each
@@ -339,17 +339,17 @@ test('Teias: cada aranha descansa, cai, quica e sobe aos puxões, sem cair junto
       for (let k = frame; rise[k % length]! >= 0.05; k++) total += rise[k % length]!;
       if (total > 0.4 * range) hauls++;
     }
-    assert.equal(hauls, 4, `a aranha ${index} precisa subir em quatro puxões`);
+    assert.equal(hauls, 4, `spider ${index} must climb in four tugs`);
     // The line catches the spider still falling: it stretches well past where the spider
     // comes to rest, throws it back above that point, and settles.
     const at = (u: number) => frames[Math.round(((u + lag) % 1) * length)]![index]!.y;
     const bounce = Array.from({length: 41}, (_, k) => at(0.24 + k * 0.004) - at(0.46));
-    assert.ok(Math.max(...bounce) > 0.15 * range, `a aranha ${index} precisa esticar a linha ao ser pega`);
-    assert.ok(Math.min(...bounce) < -0.05 * range, `a aranha ${index} precisa quicar de volta para cima`);
+    assert.ok(Math.max(...bounce) > 0.15 * range, `spider ${index} must stretch the line when caught`);
+    assert.ok(Math.min(...bounce) < -0.05 * range, `spider ${index} must bounce back up`);
   });
   for (let frame = 0; frame < length; frame++) {
     const falling = SPIDER_ANCHORS.filter((_, index) => speed(index, frame) > 0.3).length;
-    assert.ok(falling <= 1, `duas aranhas caem juntas no frame ${frame}`);
+    assert.ok(falling <= 1, `two spiders drop together at frame ${frame}`);
   }
   // The shared seam scan sees only the default single spider; the other two are mid-climb
   // and mid-bounce at t = 0, so their seam velocity is checked here.
@@ -362,13 +362,13 @@ test('Teias: cada aranha descansa, cai, quica e sobe aos puxões, sem cair junto
         const left = (spider[key] - before![index]![key]) / step;
         const right = (after![index]![key] - spider[key]) / step;
         assert.ok(Math.abs(left - right) < 0.1 + Math.max(Math.abs(left), Math.abs(right)) * 0.001,
-          `aranha ${index}.${key}: velocidade ${left} contra ${right} na emenda`);
+          `spider ${index}.${key}: speed ${left} against ${right} at the seam`);
       }
     });
   }
 });
 
-test('Teias: as pernas da aranha começam e param de andar sem tranco', () => {
+test('Cobwebs: the spider\'s legs start and stop walking without a jolt', () => {
   // A leg that jumped from still to full speed in one frame would twitch at every drop and
   // haul, while the body eases in; its acceleration stays small instead.
   const props = cobwebLoopSchema.parse({spiderCount: 3});
@@ -378,13 +378,13 @@ test('Teias: as pernas da aranha começam e param de andar sem tranco', () => {
     legs[frame]!.forEach((now, index) => {
       for (const key of ['curl', 'stride'] as const) {
         const jolt = legs[frame + 1]![index]![key] - 2 * now[key] + legs[frame - 1]![index]![key];
-        assert.ok(Math.abs(jolt) < 0.01, `aranha ${index}.${key} dá um tranco de ${jolt.toFixed(4)} no frame ${frame - 1}`);
+        assert.ok(Math.abs(jolt) < 0.01, `spider ${index}.${key} jolts by ${jolt.toFixed(4)} at frame ${frame - 1}`);
       }
     });
   }
 });
 
-test('Teias: o fio rompido e as pontas do rasgo pendem longe da linha das aranhas', () => {
+test('Cobwebs: the snapped thread and the tear stubs hang away from the spiders\' line', () => {
   // The whole list, never one sliced by spiderCount: the webs must not depend on it.
   const allSpiders = cobwebLoopSchema.parse({spiderCount: SPIDER_ANCHORS.length});
   const lowest = SPIDER_ANCHORS.map((_, index) => Math.max(...Array.from({length: 180}, (_, step) =>
@@ -398,14 +398,14 @@ test('Teias: o fio rompido e as pontas do rasgo pendem longe da linha das aranha
         // Each hanging thread is checked from its root: a spider that never reaches that
         // height cannot line up with it.
         const hanging = [
-          ...(looseTip ? [{what: 'fio rompido', gap: 90, points: [toFrame(web, pathStart(loose)), toFrame(web, looseTip)]}] : []),
-          ...tearStubs.map(({d, tip}) => ({what: 'ponta do rasgo', gap: 30, points: [toFrame(web, pathStart(d)), toFrame(web, tip)]})),
+          ...(looseTip ? [{what: 'snapped thread', gap: 90, points: [toFrame(web, pathStart(loose)), toFrame(web, looseTip)]}] : []),
+          ...tearStubs.map(({d, tip}) => ({what: 'tear stub', gap: 30, points: [toFrame(web, pathStart(d)), toFrame(web, tip)]})),
         ];
         for (const {what, gap, points} of hanging) {
           SPIDER_ANCHORS.forEach((anchor, index) => {
             if (lowest[index]! < points[0]!.y) return;
             for (const {x} of points) {
-              assert.ok(Math.abs(x - anchor.x) >= gap, `seed ${seed}: ${what} em x ${x.toFixed(0)} junto da aranha em ${anchor.x}`);
+              assert.ok(Math.abs(x - anchor.x) >= gap, `seed ${seed}: ${what} at x ${x.toFixed(0)} next to the spider at ${anchor.x}`);
             }
           });
         }
@@ -414,7 +414,7 @@ test('Teias: o fio rompido e as pontas do rasgo pendem longe da linha das aranha
   }
 });
 
-test('Teias: as pontas do rasgo ficam no quadro, uma por nó', () => {
+test('Cobwebs: the tear stubs stay in the frame, one per node', () => {
   for (const seed of [1, 3, 8, 47, 99, -35, -2026]) {
     // At rest, and as the gust bends the left webs and then the right ones.
     for (const frame of [0, 116, 360, 393]) {
@@ -422,10 +422,10 @@ test('Teias: as pontas do rasgo ficam no quadro, uma por nó', () => {
         const {tearStubs} = flexWeb(web.geometry!, web.billow);
         // Two broken ends from the same knot close into an arch instead of reading as a tear.
         const knots = tearStubs.map(({d}) => JSON.stringify(pathStart(d)));
-        assert.equal(new Set(knots).size, knots.length, `seed ${seed}: duas pontas soltas no mesmo nó`);
+        assert.equal(new Set(knots).size, knots.length, `seed ${seed}: two loose stubs on the same node`);
         for (const {d, tip} of tearStubs) {
           for (const {x, y} of [toFrame(web, pathStart(d)), toFrame(web, tip)]) {
-            assert.ok(x > 0 && x < 1920 && y > 0 && y < 1080, `seed ${seed}: ponta do rasgo fora do quadro em (${x.toFixed(0)}, ${y.toFixed(0)})`);
+            assert.ok(x > 0 && x < 1920 && y > 0 && y < 1080, `seed ${seed}: tear stub outside the frame at (${x.toFixed(0)}, ${y.toFixed(0)})`);
           }
         }
       }
@@ -433,7 +433,7 @@ test('Teias: as pontas do rasgo ficam no quadro, uma por nó', () => {
   }
 });
 
-test('Teias: a teia desenhada é a que a brisa enverga, com as contas nas pontas', () => {
+test('Cobwebs: the web drawn is the one the breeze bends, with the beads at the ends', () => {
   // The dew and every clearance test follow the bent silk; a web drawn at rest would leave
   // the drops floating off its threads at the gust. 393 is the hero's gust peak, 116 the left
   // webs', where the warm bottom-left web (1) also draws its ember rim.
@@ -445,51 +445,51 @@ test('Teias: a teia desenhada é a que a brisa enverga, com as contas nas pontas
       glint: web.glint, billow: web.billow, silk: '#CFC6E4', moonlight: '#F6EFD8', accent: '#E8963C', moon: MOON,
       warm: index === 1 ? EMBER : null, outline: true, beadHalo: '#FFFFFF', id: 'cobweb',
     })));
-    assert.equal(markup.includes('url(#cobweb-ember)'), index === 1, 'só a teia de baixo à esquerda tem a borda âmbar');
+    assert.equal(markup.includes('url(#cobweb-ember)'), index === 1, 'only the lower-left web has the amber edge');
     const bent = flexWeb(geometry, web.billow);
     const paths = [...bent.spokes, ...bent.rings, ...bent.tearStubs].map(({d}) => d).filter((d) => d !== '');
     // No pass, the ember rim included, may draw a thread at rest.
     for (const d of [...geometry.spokes, ...geometry.rings, ...geometry.tearStubs].map(({d}) => d).filter((d) => d !== '')) {
-      assert.ok(paths.includes(d) || !markup.includes(`d="${d}"`), `teia ${index}: um fio é desenhado em repouso`);
+      assert.ok(paths.includes(d) || !markup.includes(`d="${d}"`), `web ${index}: a thread is drawn at rest`);
     }
     for (const d of [...paths, bent.loose].filter((d) => d !== '')) {
-      assert.ok(markup.includes(`d="${d}"`), `teia ${index}: um fio desenhado não acompanha a brisa`);
+      assert.ok(markup.includes(`d="${d}"`), `web ${index}: a drawn thread does not follow the breeze`);
     }
     // The beads ride the bent ends too.
     for (const tip of [...bent.tearStubs.filter(({bead}) => bead).map(({tip}) => tip), ...(bent.looseTip ? [bent.looseTip] : [])]) {
-      assert.ok(markup.includes(`cx="${tip.x}" cy="${tip.y}"`), `teia ${index}: uma conta fica para trás`);
+      assert.ok(markup.includes(`cx="${tip.x}" cy="${tip.y}"`), `web ${index}: a bead is left behind`);
     }
-    if (index === 0) assert.ok(bent.looseTip, 'a teia da lua precisa do fio rompido');
+    if (index === 0) assert.ok(bent.looseTip, 'the moon web needs the snapped thread');
     // A radial is a polyline with a fixed number of points, ending on its bent rim knot: a
     // quadratic whose control moves every frame is flattened afresh, and the whole thread jumps.
     bent.spokes.forEach(({d}, spoke) => {
       const numbers = (d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
       const end = flexPoint(geometry, geometry.structure.spokes[spoke]!.to, web.billow);
       assert.ok(!/[QC]/.test(d) && numbers.length === 2 * (SPOKE_SEGMENTS + 1)
-        && Math.hypot(numbers.at(-2)! - end.x, numbers.at(-1)! - end.y) < 0.01, `teia ${index}: o raio ${spoke} precisa ser uma polilinha fixa até o aro`);
+        && Math.hypot(numbers.at(-2)! - end.x, numbers.at(-1)! - end.y) < 0.01, `web ${index}: spoke ${spoke} must be a fixed polyline up to the rim`);
     });
   }
 });
 
-test('Teias: no WebM transparente, o halo da lua e a faixa âmbar ficam fora da área central', () => {
+test('Cobwebs: in the transparent WebM, the moon halo and the amber band stay outside the central area', () => {
   // The only glows a transparent export keeps. The halo is a circle: the content point
   // nearest the moon must lie beyond its radius.
   const nearest = {x: Math.min(Math.max(MOON.x, 480), 1440), y: Math.min(Math.max(MOON.y, 270), 810)};
   const gap = Math.hypot(MOON.x - nearest.x, MOON.y - nearest.y) - MOON_HALO_RADIUS;
-  assert.ok(gap > 0, `o halo da lua invade o centro por ${(-gap).toFixed(0)} px`);
+  assert.ok(gap > 0, `the moon halo enters the centre by ${(-gap).toFixed(0)} px`);
   // Every point of the ember's ellipse sits at or below its top edge.
-  assert.ok(TRANSPARENT_EMBER.y - TRANSPARENT_EMBER.ry > 810, 'a faixa âmbar invade o centro');
+  assert.ok(TRANSPARENT_EMBER.y - TRANSPARENT_EMBER.ry > 810, 'the amber band enters the centre');
   // And the export draws only those two: no sky, vignette, wide moon glow or full-frame ember.
   const markup = markupOf({transparent: true, outputFormat: 'webm'});
   for (const id of ['cobweb-sky', 'cobweb-vignette', 'cobweb-moonwash', 'cobweb-ember']) {
-    assert.ok(!markup.includes(`fill="url(#${id})"`), `${id} aparece no WebM transparente`);
+    assert.ok(!markup.includes(`fill="url(#${id})"`), `${id} shows in the transparent WebM`);
   }
-  assert.ok(!markup.includes('mix-blend-mode'), 'o WebM transparente não mistura luz em modo tela');
-  assert.ok(markup.includes(`r="${MOON_HALO_RADIUS}" fill="url(#cobweb-moonhalo)"`), 'o halo da lua mudou de tamanho');
-  assert.ok(markup.includes('fill="url(#cobweb-ember-band)"'), 'a faixa âmbar sumiu do WebM transparente');
+  assert.ok(!markup.includes('mix-blend-mode'), 'the transparent WebM does not blend light in screen mode');
+  assert.ok(markup.includes(`r="${MOON_HALO_RADIUS}" fill="url(#cobweb-moonhalo)"`), 'the moon halo changed size');
+  assert.ok(markup.includes('fill="url(#cobweb-ember-band)"'), 'the amber band is gone from the transparent WebM');
 });
 
-test('Teias: MP4 e GIF com transparent: true desenham a mesma cena opaca', () => {
+test('Cobwebs: MP4 and GIF with transparent: true draw the same opaque scene', () => {
   // Only WebM keeps transparency, so an MP4 or GIF export of the alpha preset draws exactly
   // the opaque scene over backgroundColor.
   for (const outputFormat of ['mp4', 'gif'] as const) {
@@ -497,10 +497,10 @@ test('Teias: MP4 e GIF com transparent: true desenham a mesma cena opaca', () =>
       assert.equal(markupOf({transparent: true, outputFormat}, frame), markupOf({transparent: false, outputFormat}, frame), outputFormat);
     }
   }
-  assert.notEqual(markupOf({transparent: true, outputFormat: 'webm'}), markupOf({}), 'o WebM transparente precisa mudar o desenho');
+  assert.notEqual(markupOf({transparent: true, outputFormat: 'webm'}), markupOf({}), 'the transparent WebM must change the drawing');
 });
 
-test('Teias: a névoa corre rente ao chão num só sentido e só recomeça no meio do ciclo', () => {
+test('Cobwebs: the mist runs low along the ground in one direction and restarts only mid-cycle', () => {
   const length = 720;
   const props = cobwebLoopSchema.parse({mistIntensity: 1});
   const mistAt = (frame: number) => getCobwebScene(props, frame, length).filter(({kind}) => kind === 'mist');
@@ -511,14 +511,14 @@ test('Teias: a névoa corre rente ao chão num só sentido e só recomeça no me
     const next = mistAt(frame + 1);
     assert.equal(now.length, 4);
     now.forEach((bank, index) => {
-      assert.ok(bank.y - MIST_BANK.ry * bank.scale > 810, `névoa na área central no frame ${frame}`);
-      assert.ok(bank.opacity <= 0.7 + 1e-9, 'névoa forte demais');
+      assert.ok(bank.y - MIST_BANK.ry * bank.scale > 810, `mist in the central area at frame ${frame}`);
+      assert.ok(bank.opacity <= 0.7 + 1e-9, 'mist too strong');
       const step = next[index]!.x - bank.x;
       if (frame === length / 2 - 1) {
         // Every bank hands its place to the next one, never at the seam.
-        assert.ok(step < -800, `a névoa precisa recomeçar em t = 0,5, não andou ${step.toFixed(1)}`);
+        assert.ok(step < -800, `the mist must restart at t = 0.5, it did not move ${step.toFixed(1)}`);
       } else {
-        assert.ok(step > 0 && step < 2, `a névoa precisa correr para a direita, andou ${step.toFixed(2)} no frame ${frame}`);
+        assert.ok(step > 0 && step < 2, `the mist must run to the right, it moved ${step.toFixed(2)} at frame ${frame}`);
       }
     });
     if (frame === length / 2 - 1) {
@@ -527,19 +527,19 @@ test('Teias: a névoa corre rente ao chão num só sentido e só recomeça no me
         for (const bank of from.filter(onScreen)) {
           assert.ok(to.some((other) => Math.abs(other.x - bank.x) < 2.5 && Math.abs(other.y - bank.y) < 0.5
             && Math.abs(other.scale - bank.scale) < 0.002 && Math.abs(other.opacity - bank.opacity) < 0.005),
-          `banco de névoa em x ${bank.x.toFixed(0)} surge ou some na troca`);
+          `mist bank at x ${bank.x.toFixed(0)} appears or vanishes at the hand-over`);
         }
       }
     }
   }
 });
 
-test('Teias: uma só brisa cruza o quadro e enverga as teias entre bordas presas', () => {
+test('Cobwebs: a single breeze crosses the frame and bends the webs between pinned edges', () => {
   // The spiders' clearance from the strands counts on the wind never blowing harder than 1.
   const cycle = Array.from({length: 720}, (_, frame) => frame * TAU / 720);
-  assert.ok(cycle.every((phase) => Math.abs(wind(phase, 0)) <= 1), 'a brisa passa da força máxima');
+  assert.ok(cycle.every((phase) => Math.abs(wind(phase, 0)) <= 1), 'the breeze exceeds its maximum strength');
   const peak = (x: number) => cycle.reduce((best, phase) => (wind(phase, x) > wind(best, x) ? phase : best), 0);
-  assert.ok(peak(0) < peak(960) && peak(960) < peak(1920), 'a rajada precisa cruzar o quadro da esquerda para a direita');
+  assert.ok(peak(0) < peak(960) && peak(960) < peak(1920), 'the gust must cross the frame from left to right');
   const downwind = {x: 1, y: -0.15};
   for (const seed of [1, 47, -2026]) {
     for (const web of getCobwebScene(cobwebLoopSchema.parse({seed}), 0, 720).filter(({kind}) => kind === 'web')) {
@@ -555,13 +555,13 @@ test('Teias: uma só brisa cruza o quadro e enverga as teias entre bordas presas
         // The hub and both edge radials are tied down, so the web never tears from its corner.
         for (const [angle, radius] of [[tilt, rim], [tilt + fan, rim], [tilt + fan / 2, 0]] as const) {
           const {x, y} = moved(angle, radius, billow);
-          assert.ok(Math.hypot(x, y) < 1e-6, 'a brisa solta a teia das bordas');
+          assert.ok(Math.hypot(x, y) < 1e-6, 'the breeze pulls the web off its edges');
         }
         // Along the rings or in toward the hub, never outward toward the content area.
         for (const angle of across) {
           for (const radius of [rim * 0.5, rim]) {
             const {x, y} = moved(angle, radius, billow);
-            assert.ok(x * Math.cos(angle) + y * Math.sin(angle) <= 1e-9, 'a brisa empurra a teia para fora');
+            assert.ok(x * Math.cos(angle) + y * Math.sin(angle) <= 1e-9, 'the breeze pushes the web outwards');
           }
         }
       }
@@ -570,7 +570,7 @@ test('Teias: uma só brisa cruza o quadro e enverga as teias entre bordas presas
         const [calm, gust] = [moved(angle, rim, -0.56), moved(angle, rim, 1)];
         return sum + ((gust.x - calm.x) * downwind.x + (gust.y - calm.y) * downwind.y) / across.length;
       }, 0);
-      assert.ok(drift > 4, `seed ${seed}: a teia em x ${web.x} precisa ir a favor do vento, andou ${drift.toFixed(1)} px`);
+      assert.ok(drift > 4, `seed ${seed}: the web at x ${web.x} must go with the wind, it moved ${drift.toFixed(1)} px`);
     }
   }
   // The sheet eases through every turn of the wind, so a drop riding it never jolts; a plain
@@ -581,19 +581,19 @@ test('Teias: uma só brisa cruza o quadro e enverga as teias entre bordas presas
     dew[frame]!.forEach((drop, index) => {
       const [before, after] = [dew[frame - 1]![index]!, dew[frame + 1]![index]!];
       const jolt = Math.hypot(after.x - 2 * drop.x + before.x, after.y - 2 * drop.y + before.y);
-      assert.ok(jolt < 0.05, `a gota ${index} dá um tranco de ${jolt.toFixed(3)} px no frame ${frame - 1}`);
+      assert.ok(jolt < 0.05, `drop ${index} jolts by ${jolt.toFixed(3)} px at frame ${frame - 1}`);
     });
   }
 });
 
-test('Teias: uma faixa de luar atravessa cada teia e acende o orvalho quando passa', () => {
+test('Cobwebs: a moonlight band crosses each web and lights the dew as it passes', () => {
   const props = cobwebLoopSchema.parse({dewIntensity: 1});
   const frames = Array.from({length: 180}, (_, step) => getCobwebScene(props, step * 4, 720));
   const webs = frames[0]!.filter(({kind}) => kind === 'web');
   // The band sweeps the whole fan and a little past both edges.
   webs.forEach((_, index) => {
     const glint = frames.map((scene) => scene.filter(({kind}) => kind === 'web')[index]!.glint);
-    assert.ok(Math.min(...glint) < 0 && Math.max(...glint) > 1, `a faixa de luar precisa atravessar a teia ${index}`);
+    assert.ok(Math.min(...glint) < 0 && Math.max(...glint) > 1, `the moonlight band must cross web ${index}`);
   });
   const flashes = frames[0]!.filter(({kind}) => kind === 'dew').map(() => [] as number[]);
   for (const scene of frames) {
@@ -601,7 +601,7 @@ test('Teias: uma faixa de luar atravessa cada teia e acende o orvalho quando pas
     scene.filter(({kind}) => kind === 'dew').forEach((drop, index) => {
       flashes[index]!.push(drop.glow);
       // Between passes a drop keeps half its sparkle; it never goes out.
-      assert.ok(drop.opacity >= 0.5 - 1e-9, 'o orvalho precisa manter o brilho entre as passagens');
+      assert.ok(drop.opacity >= 0.5 - 1e-9, 'the dew must keep its glow between passes');
       if (drop.glow < 0.5) return;
       // A drop flashes only where the band is: its place across the fan, on the band's own
       // scale, sits within the per-drop nudge and the flash's half-width of the band.
@@ -613,16 +613,16 @@ test('Teias: uma faixa de luar atravessa cada teia e acende o orvalho quando pas
       const radians = web.rotation * TAU / 360;
       const local = Math.atan2(drop.y - web.y, drop.x - web.x) - radians - tilt;
       const across = (local - TAU * Math.round(local / TAU)) / fan;
-      assert.ok(Math.abs(across - web.glint) < 0.3, `gota acesa em ${across.toFixed(2)} com a faixa em ${web.glint.toFixed(2)}`);
+      assert.ok(Math.abs(across - web.glint) < 0.3, `drop lit at ${across.toFixed(2)} with the band at ${web.glint.toFixed(2)}`);
     });
   }
   // Every drop is crossed and flashes in full, then rests between passes.
   flashes.forEach((glow, index) => {
-    assert.ok(Math.max(...glow) > 0.9 && Math.min(...glow) < 0.05, `a gota ${index} precisa brilhar quando a faixa passa`);
+    assert.ok(Math.max(...glow) > 0.9 && Math.min(...glow) < 0.05, `drop ${index} must glow when the band passes`);
   });
 });
 
-test('Teias: os fios pendem de nós fixos, espaçados, e só a ponta balança', () => {
+test('Cobwebs: the strands hang from fixed, spaced knots, and only the tip sways', () => {
   for (const seed of [1, 7, 47, 99, -2026, 2026]) {
     const props = cobwebLoopSchema.parse({seed});
     const strandsAt = (frame: number) => getCobwebScene(props, frame, 720).filter(({kind}) => kind === 'strand');
@@ -630,30 +630,30 @@ test('Teias: os fios pendem de nós fixos, espaçados, e só a ponta balança', 
     // Two knots side by side read as one doubled thread, and a spider's line, from the full
     // list, counts as one more knot.
     const knots = rest.map(({x}) => x).sort((a, b) => a - b);
-    knots.slice(1).forEach((x, index) => assert.ok(x - knots[index]! > 46, `seed ${seed}: dois fios presos a ${(x - knots[index]!).toFixed(0)} px`));
+    knots.slice(1).forEach((x, index) => assert.ok(x - knots[index]! > 46, `seed ${seed}: two strands tied ${(x - knots[index]!).toFixed(0)} px apart`));
     for (const x of knots) {
       for (const spider of SPIDER_ANCHORS) {
-        assert.ok(Math.abs(x - spider.x) > 46, `seed ${seed}: fio preso a ${Math.abs(x - spider.x).toFixed(0)} px da linha da aranha em ${spider.x}`);
+        assert.ok(Math.abs(x - spider.x) > 46, `seed ${seed}: strand tied ${Math.abs(x - spider.x).toFixed(0)} px from the line of the spider at ${spider.x}`);
       }
     }
     for (let frame = 0; frame < 720; frame += 15) {
       strandsAt(frame).forEach((strand, index) => {
         // The knot never slides along the top edge, and the bow never switches sides mid-swing.
-        assert.equal(strand.x, rest[index]!.x, `seed ${seed}: o nó do fio ${index} escorrega`);
-        assert.equal(strand.y, STRAND.knotY, `seed ${seed}: o nó do fio ${index} sobe ou desce`);
-        assert.equal(Math.sign(strand.bend), Math.sign(rest[index]!.bend), `seed ${seed}: o fio ${index} troca de lado`);
+        assert.equal(strand.x, rest[index]!.x, `seed ${seed}: the knot of strand ${index} slides`);
+        assert.equal(strand.y, STRAND.knotY, `seed ${seed}: the knot of strand ${index} rises or falls`);
+        assert.equal(Math.sign(strand.bend), Math.sign(rest[index]!.bend), `seed ${seed}: strand ${index} switches sides`);
       });
     }
   }
   // A crowded top edge still keeps the knots apart, and the first strands never move.
   const crowded = getCobwebScene(cobwebLoopSchema.parse({strandCount: 24}), 0, 720).filter(({kind}) => kind === 'strand');
   const knots = crowded.map(({x}) => x).sort((a, b) => a - b);
-  assert.ok(knots.slice(1).every((x, index) => x - knots[index]! > 20), 'fios amontoados com strandCount 24');
+  assert.ok(knots.slice(1).every((x, index) => x - knots[index]! > 20), 'strands crowded with strandCount 24');
   assert.deepEqual(crowded.slice(0, 12).map(({x}) => x), getCobwebScene(cobwebLoopSchema.parse({}), 0, 720)
     .filter(({kind}) => kind === 'strand').map(({x}) => x));
 });
 
-test('Teias: nenhum fio solto passa por uma aranha nem acompanha a linha dela', () => {
+test('Cobwebs: no loose strand crosses a spider or runs along its line', () => {
   // Every spider, whatever spiderCount says: the strands never depend on it. 168 is the seed
   // whose strand ends closest to a spider's legs; the gust tilts strands toward a line
   // hardest at 190 (24 strands) and 38 (12).
@@ -670,14 +670,14 @@ test('Teias: nenhum fio solto passa por uma aranha nem acompanha a linha dela', 
             for (const spider of spiders) {
               const box = spiderBox(spider);
               assert.ok(point.x + reach < box.left || point.x - reach > box.right || point.y + reach < box.top || point.y - reach > box.bottom,
-                `seed ${seed}: o fio em x ${strand.x.toFixed(0)} passa pela aranha em x ${spider.x.toFixed(0)} no frame ${frame}`);
+                `seed ${seed}: the strand at x ${strand.x.toFixed(0)} crosses the spider at x ${spider.x.toFixed(0)} at frame ${frame}`);
               // The line runs straight from its knot to the spider; a strand along it reads as
               // one doubled line. A crowded top edge may bring a strand closer, never onto it.
               const along = (point.y - SPIDER_ANCHOR_Y) / (spider.y - SPIDER_ANCHOR_Y);
               if (along < 0 || along > 1) continue;
               const line = spider.anchorX + (spider.x - spider.anchorX) * along;
               assert.ok(Math.abs(point.x - line) > (strandCount === 12 ? 16 : 2),
-                `seed ${seed}: o fio em x ${strand.x.toFixed(0)} encosta na linha da aranha em ${spider.anchorX} no frame ${frame}`);
+                `seed ${seed}: the strand at x ${strand.x.toFixed(0)} touches the line of the spider at ${spider.anchorX} at frame ${frame}`);
             }
           });
         }
@@ -686,7 +686,7 @@ test('Teias: nenhum fio solto passa por uma aranha nem acompanha a linha dela', 
   }
 });
 
-test('Teias: a poeira tem profundidade e só renasce enquanto está invisível', () => {
+test('Cobwebs: the dust has depth and respawns only while invisible', () => {
   const props = cobwebLoopSchema.parse({moteCount: 120});
   const frames = Array.from({length: 721}, (_, frame) => getCobwebScene(props, frame, 720).filter(({kind}) => kind === 'mote'));
   const sizes: number[] = [];
@@ -696,7 +696,7 @@ test('Teias: a poeira tem profundidade e só renasce enquanto está invisível',
       const [now, next] = [frames[frame]![index]!, frames[frame + 1]![index]!];
       // A mote that drops back to the bottom of its climb does so while it is invisible.
       if (Math.hypot(next.x - now.x, next.y - now.y) > 20) {
-        assert.ok(Math.max(now.opacity, next.opacity) < 0.001, `a poeira ${index} salta visível no frame ${frame}`);
+        assert.ok(Math.max(now.opacity, next.opacity) < 0.001, `mote ${index} jumps while visible at frame ${frame}`);
       }
     }
     sizes.push(mote.scale);
@@ -707,28 +707,28 @@ test('Teias: a poeira tem profundidade e só renasce enquanto está invisível',
   const [sizeMean, travelMean] = [mean(sizes), mean(travels)];
   const covariance = mean(sizes.map((size, index) => (size - sizeMean) * (travels[index]! - travelMean)));
   const correlation = covariance / Math.sqrt(mean(sizes.map((size) => (size - sizeMean) ** 2)) * mean(travels.map((travel) => (travel - travelMean) ** 2)));
-  assert.ok(correlation > 0.8, `o tamanho da poeira não acompanha o deslocamento: correlação ${correlation.toFixed(2)}`);
+  assert.ok(correlation > 0.8, `the dust size does not follow the displacement: correlation ${correlation.toFixed(2)}`);
 });
 
-test('Teias: cada camada continua se movendo ao longo do ciclo', () => {
+test('Cobwebs: every layer keeps moving throughout the cycle', () => {
   const props = cobwebLoopSchema.parse({});
   const frames = Array.from({length: 40}, (_, index) => index * 18);
   const first = (kind: CobwebElement['kind'], frame: number) => getCobwebScene(props, frame, 720).filter((e) => e.kind === kind)[0]!;
   const track = (kind: CobwebElement['kind'], key: keyof CobwebElement) => spread(frames.map((frame) => first(kind, frame)[key] as number));
 
-  assert.ok(track('web', 'rotation') > 0.5, 'a teia precisa balançar');
-  assert.ok(track('web', 'billow') > 0.5, 'a brisa precisa ondular a teia');
-  assert.ok(track('web', 'scale') > 0.004, 'a teia precisa respirar');
-  assert.ok(track('web', 'glow') > 0.3, 'o luar precisa pulsar na seda');
-  assert.ok(track('dew', 'opacity') > 0.15, 'o orvalho precisa cintilar');
+  assert.ok(track('web', 'rotation') > 0.5, 'the web must sway');
+  assert.ok(track('web', 'billow') > 0.5, 'the breeze must ripple the web');
+  assert.ok(track('web', 'scale') > 0.004, 'the web must breathe');
+  assert.ok(track('web', 'glow') > 0.3, 'the moonlight must pulse on the silk');
+  assert.ok(track('dew', 'opacity') > 0.15, 'the dew must twinkle');
   // The knot stays put, so the swing shows at the free end.
-  assert.ok(spread(frames.map((frame) => strandTip(first('strand', frame)).x)) > 10 && track('strand', 'rotation') > 1, 'o fio precisa oscilar');
-  assert.ok(track('spider', 'y') > 40 && track('spider', 'curl') > 0.15, 'a aranha precisa subir, descer e articular');
-  assert.ok(track('mote', 'x') > 5 && track('mote', 'y') > 5, 'a poeira precisa flutuar');
-  assert.ok(track('mist', 'x') > 50, 'a névoa precisa arrastar');
+  assert.ok(spread(frames.map((frame) => strandTip(first('strand', frame)).x)) > 10 && track('strand', 'rotation') > 1, 'the strand must swing');
+  assert.ok(track('spider', 'y') > 40 && track('spider', 'curl') > 0.15, 'the spider must climb, drop and move its joints');
+  assert.ok(track('mote', 'x') > 5 && track('mote', 'y') > 5, 'the dust must float');
+  assert.ok(track('mist', 'x') > 50, 'the mist must drift');
 });
 
-test('Teias: orvalho e névoa desaparecem nos mínimos e reaparecem nos máximos', () => {
+test('Cobwebs: dew and mist vanish at the minimums and come back at the maximums', () => {
   for (const frame of [0, 180, 360, 719]) {
     const dry = getCobwebScene(cobwebLoopSchema.parse({dewIntensity: 0, mistIntensity: 0}), frame, 720);
     assert.ok(dry.filter(({kind}) => kind === 'dew').every(({opacity}) => opacity === 0));
@@ -740,7 +740,7 @@ test('Teias: orvalho e névoa desaparecem nos mínimos e reaparecem nos máximos
   }
 });
 
-test('Teias: calcular frames não altera os parâmetros nem resultados anteriores', () => {
+test('Cobwebs: computing frames changes neither the parameters nor earlier results', () => {
   const props = cobwebLoopSchema.parse({seed: -2026, webCount: 4, strandCount: 24, moteCount: 120, spiderCount: 3});
   const originalProps = structuredClone(props);
   const firstScene = getCobwebScene(props, 173, 720);
@@ -752,7 +752,7 @@ test('Teias: calcular frames não altera os parâmetros nem resultados anteriore
   assert.deepEqual(getCobwebScene(props, 173, 720), originalScene);
 });
 
-test('Teias: mudar uma contagem não reorganiza as outras camadas', () => {
+test('Cobwebs: changing one count does not rearrange the other layers', () => {
   const base = getCobwebScene(cobwebLoopSchema.parse({}), 173, 720);
   const pick = (scene: CobwebElement[], kind: CobwebElement['kind']) => scene.filter((element) => element.kind === kind);
   for (const [changed, untouched] of [
@@ -762,12 +762,12 @@ test('Teias: mudar uma contagem não reorganiza as outras camadas', () => {
   ] as const) {
     const scene = getCobwebScene(cobwebLoopSchema.parse(changed), 173, 720);
     for (const kind of untouched) {
-      assert.deepEqual(pick(scene, kind), pick(base, kind), `${Object.keys(changed)[0]} mexeu em ${kind}`);
+      assert.deepEqual(pick(scene, kind), pick(base, kind), `${Object.keys(changed)[0]} touched ${kind}`);
     }
   }
 });
 
-test('Teias: o export mantém a regra de alpha e a duração compartilhadas com o preview', () => {
+test('Cobwebs: the export keeps the alpha rule and the duration it shares with the preview', () => {
   for (const format of ['mp4', 'webm', 'gif'] as const) {
     for (const transparent of [false, true]) {
       const resolved = resolveExport({compositionId: 'CobwebLoop', format, props: {transparent}});
