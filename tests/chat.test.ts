@@ -46,26 +46,26 @@ const issuesOf = (input: object) => {
 // ── Generic scans ───────────────────────────────────────────────────────────────────────────
 
 const CASES: {id: string; input: object}[] = [
-  {id: 'padrão (neon)', input: {}},
+  {id: 'default (neon)', input: {}},
   ...THEMES.map((theme) => ({id: `preset ${theme}`, input: PRESETS[theme]})),
   ...Object.entries(STYLE_PRESETS).map(([style, input]) => ({id: `preset ${style}`, input})),
-  ...CHAT_SIZES.map((size) => ({id: `tamanho ${size.id}`, input: sizeProps(size)})),
-  {id: 'sem cabeçalho, formigas', input: {headerHeight: 0, strokeMotion: 'dashes', strokeColors: ['#FFFFFF', '#22D3EE']}},
-  {id: 'pílula com cabeçalho, gradiente no contorno', input: {radius: 999, strokeMotion: 'gradient', padding: 24, headerHeight: 64}},
-  {id: 'listras, pulso, halo pulsando', input: {fill: 'stripes', strokeMotion: 'pulse', strokePulses: 3, glowPulses: 2, halo: 24}},
-  {id: 'brilhos no lugar, cantos retos', input: {fill: 'sparkles', radius: 0, strokeWidth: 4, headerLineWidth: 0}},
-  {id: 'vertical com vidro', input: {...sizeProps(CHAT_SIZES.find((size) => size.id === 'chat-vertical')!), fill: 'glass', fillColors: ['#FFFFFF']}},
+  ...CHAT_SIZES.map((size) => ({id: `size ${size.id}`, input: sizeProps(size)})),
+  {id: 'no header, marching ants', input: {headerHeight: 0, strokeMotion: 'dashes', strokeColors: ['#FFFFFF', '#22D3EE']}},
+  {id: 'pill with a header, gradient on the stroke', input: {radius: 999, strokeMotion: 'gradient', padding: 24, headerHeight: 64}},
+  {id: 'stripes, pulse, pulsing halo', input: {fill: 'stripes', strokeMotion: 'pulse', strokePulses: 3, glowPulses: 2, halo: 24}},
+  {id: 'sparkles in place, square corners', input: {fill: 'sparkles', radius: 0, strokeWidth: 4, headerLineWidth: 0}},
+  {id: 'vertical with glass', input: {...sizeProps(CHAT_SIZES.find((size) => size.id === 'chat-vertical')!), fill: 'glass', fillColors: ['#FFFFFF']}},
 ];
 
 for (const {id, input} of CASES) {
   const sample = sampler(input);
-  test(`ChatLoop ${id}: seed e frame determinam a cena`, () => {
+  test(`ChatLoop ${id}: seed and frame determine the scene`, () => {
     assertDeterministic(id, sample);
-    assert.notDeepEqual(sample({seed: 42}, 180, 480), sample({seed: 42}, 137, 480), `${id}: a cena anda`);
+    assert.notDeepEqual(sample({seed: 42}, 180, 480), sample({seed: 42}, 137, 480), `${id}: the scene moves`);
   });
-  test(`ChatLoop ${id}: o ciclo fecha em N para 50/60 fps e durações quebradas`, () => assertPeriodic(id, sample));
-  test(`ChatLoop ${id}: velocidade contínua na emenda, sem exceções`, () => assertSeamVelocity(id, sample));
-  test(`ChatLoop ${id}: dimensões e opacidades válidas`, () => assertValidElements(id, sample));
+  test(`ChatLoop ${id}: the cycle closes at N for 50/60 fps and fractional durations`, () => assertPeriodic(id, sample));
+  test(`ChatLoop ${id}: continuous velocity at the seam, no exceptions`, () => assertSeamVelocity(id, sample));
+  test(`ChatLoop ${id}: valid dimensions and opacities`, () => assertValidElements(id, sample));
 }
 
 // ── Sizes and layout ────────────────────────────────────────────────────────────────────────
@@ -77,22 +77,22 @@ const inside = (shape: RoundRect, rect: Rect) =>
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-test('Tamanhos: os 7 tamanhos de chat, em todos os temas, dão o arquivo da tabela com o brilho dentro do bleed', () => {
+test('Sizes: the 7 chat sizes, in every theme, give the table\'s file with the glow inside the bleed', () => {
   assert.deepEqual(CHAT_SIZES.map((size) => size.id), ['chat-compact', 'chat-standard', 'chat-tall', 'chat-column', 'chat-vertical', 'layout-chat', 'layout-chat-tall']);
   for (const size of CHAT_SIZES) {
-    for (const [theme, preset] of [['padrão', {}], ...Object.entries(PRESETS)] as const) {
+    for (const [theme, preset] of [['default', {}], ...Object.entries(PRESETS)] as const) {
       const props = parse({...preset, ...sizeProps(size)});
       const layout = getChatLayout(props);
       const label = `${size.id} ${theme}`;
       assert.deepEqual(layout.canvas, {width: size.width + 2 * size.bleed, height: size.height + 2 * size.bleed}, label);
       assert.deepEqual(layout.box, {x: size.bleed, y: size.bleed, width: size.width, height: size.height}, label);
       assert.deepEqual(getCompositionMetadata(props, layout.canvas).width, layout.canvas.width);
-      assert.ok(layout.outset <= size.bleed, `${label}: brilho ${layout.outset} > bleed ${size.bleed}`);
-      assert.ok(inside(layout.inner, layout.content), `${label}: conteúdo dentro do traço e dos cantos`);
-      assert.ok(layout.header && inside(layout.inner, layout.header), `${label}: título dentro do traço e dos cantos`);
+      assert.ok(layout.outset <= size.bleed, `${label}: glow ${layout.outset} > bleed ${size.bleed}`);
+      assert.ok(inside(layout.inner, layout.content), `${label}: content inside the stroke and the corners`);
+      assert.ok(layout.header && inside(layout.inner, layout.header), `${label}: title inside the stroke and the corners`);
       for (const rect of [layout.content, layout.header!]) {
         assert.ok(rect.width >= 1 && rect.height >= 1, label);
-        for (const value of Object.values(rect)) assert.ok(Number.isInteger(value), `${label}: pixels inteiros`);
+        for (const value of Object.values(rect)) assert.ok(Number.isInteger(value), `${label}: whole pixels`);
       }
     }
   }
@@ -103,7 +103,7 @@ test('Tamanhos: os 7 tamanhos de chat, em todos os temas, dão o arquivo da tabe
   assert.deepEqual(vertical.canvas, {width: 1024, height: 704});
 });
 
-test('Layout: o cabeçalho fica no topo, a linha logo abaixo e as mensagens um padding depois', () => {
+test('Layout: the header sits at the top, the line right below it and the messages one padding after', () => {
   const props = parse({});
   const layout = getChatLayout(props);
   const {inner} = layout;
@@ -125,14 +125,14 @@ test('Layout: o cabeçalho fica no topo, a linha logo abaixo e as mensagens um p
   assert.equal(noLine.content.y, inner.y + 48 + props.padding);
 });
 
-test('Layout: a seed nunca move a caixa, o conteúdo nem o título', () => {
+test('Layout: the seed never moves the box, the content or the title', () => {
   for (const theme of THEMES) {
     const layout = getChatLayout(parse({...PRESETS[theme], seed: 1}));
     for (const seed of [-7, 2, 2026]) assert.deepEqual(getChatLayout(parse({...PRESETS[theme], seed})), layout, theme);
   }
 });
 
-test('Decoração: faixa e linha do cabeçalho ficam fora das mensagens, e a linha fora do título', () => {
+test('Decoration: the header band and line stay off the messages, and the line off the title', () => {
   for (const size of CHAT_SIZES) {
     // The pill keeps an 8 px padding, so its glow is the engine's plain one (the neon's would wash the text).
     for (const input of [{}, ...Object.values(PRESETS), {radius: 999, headerHeight: 96, headerLineWidth: 6, padding: 8, glowStrength: 1}]) {
@@ -140,14 +140,14 @@ test('Decoração: faixa e linha do cabeçalho ficam fora das mensagens, e a lin
       const layout = getChatLayout(props);
       const layers = getChatLayers(props, 77, 480);
       for (const band of layers.header) {
-        assert.ok(!overlaps(band, layout.content), `${size.id}: a faixa não cobre as mensagens`);
-        assert.ok(rectContains(band, layout.header!), `${size.id}: o título fica na faixa`);
+        assert.ok(!overlaps(band, layout.content), `${size.id}: the band does not cover the messages`);
+        assert.ok(rectContains(band, layout.header!), `${size.id}: the title sits in the band`);
       }
       for (const line of layers.divider) {
         const rect = {x: line.x1, y: line.y - line.width / 2, width: line.x2 - line.x1, height: line.width};
-        assert.ok(!overlaps(rect, layout.content), `${size.id}: a linha não cobre as mensagens`);
-        assert.ok(!overlaps(rect, layout.header!), `${size.id}: a linha não cobre o título`);
-        assert.ok(line.width >= 2, 'linha de 2 px ou mais (croma do VP9)');
+        assert.ok(!overlaps(rect, layout.content), `${size.id}: the line does not cover the messages`);
+        assert.ok(!overlaps(rect, layout.header!), `${size.id}: the line does not cover the title`);
+        assert.ok(line.width >= 2, 'a line of 2 px or more (VP9 chroma)');
       }
       // The stroke is a band inside the box edge: the content sits wholly inside it.
       assert.ok(inside(layout.inner, layout.content));
@@ -161,7 +161,7 @@ test('Decoração: faixa e linha do cabeçalho ficam fora das mensagens, e a lin
 const bruteOver = (props: ChatLoopProps, area: Rect) =>
   Math.max(...cornersOf(area).map(([x, y]) => bruteGlowAt(chatGlowSources(getChatLayout(props)), props.glow, x, y, 0.25, props.glowStrength)));
 
-test('Legibilidade: o brilho do contorno e da linha fica fraco sobre as mensagens e o título', () => {
+test('Legibility: the glow of the stroke and of the line stays faint over the messages and the title', () => {
   // What the review found accepted, now refused with the way out: glow over the messages from the
   // edge, and over the title from the line 4 px below it.
   for (const [input, where] of [
@@ -214,24 +214,24 @@ test('Legibilidade: o brilho do contorno e da linha fica fraco sobre as mensagen
   }
 });
 
-test('Legibilidade: numa pílula, mensagens e título guardam o padding da curva', () => {
+test('Legibility: on a pill, messages and title keep the padding from the curve', () => {
   const props = parse({radius: 999, padding: 24, headerHeight: 64});
   const layout = getChatLayout(props);
   const clearance = (area: Rect) => Math.min(...cornersOf(area).map(([x, y]) => -roundRectSdf(layout.inner, x, y)));
-  assert.ok(clearance(layout.content) >= 24 - 1, `mensagens a ${clearance(layout.content)} px da curva`);
-  assert.ok(clearance(layout.header!) >= 16 - 1, `título a ${clearance(layout.header!)} px da curva`);
+  assert.ok(clearance(layout.content) >= 24 - 1, `messages ${clearance(layout.content)} px from the curve`);
+  assert.ok(clearance(layout.header!) >= 16 - 1, `title ${clearance(layout.header!)} px from the curve`);
 });
 
 // ── Refusals ────────────────────────────────────────────────────────────────────────────────
 
-test('Recusas: tamanho ímpar, arquivo acima de 4K e tamanho livre par aceito', () => {
+test('Refusals: an odd size, a file above 4K, and an even free size accepted', () => {
   assert.match(issuesOf({width: 401})[0]!.message, /width must be even/);
   assert.match(issuesOf({bleed: 33})[0]!.message, /bleed must be even/);
   assert.match(issuesOf({width: 3840, height: 2160, bleed: 32})[0]!.message, /above the 3840×2160 limit/);
   assert.equal(chatLoopSchema.safeParse({width: 520, height: 900, bleed: 40}).success, true);
 });
 
-test('Recusas: brilho ou halo além do bleed pedem o bleed par que cabe, que é aceito', () => {
+test('Refusals: glow or halo past the bleed ask for the even bleed that fits, which is accepted', () => {
   // A 40 px glow at the neon's strength would also wash the messages: the plain strength keeps
   // the bleed the only refusal.
   for (const input of [{glow: 40, halo: 0, glowStrength: 1}, {glow: 0, halo: 45}, {bleed: 0}]) {
@@ -246,7 +246,7 @@ test('Recusas: brilho ou halo além do bleed pedem o bleed par que cabe, que é 
   assert.equal(chatLoopSchema.safeParse({bleed: 0, glow: 0, halo: 0}).success, true);
 });
 
-test('Recusas: cabeçalho alto demais para as mensagens, ou baixo demais para o título', () => {
+test('Refusals: a header too tall for the messages, or too short for the title', () => {
   const tall = issuesOf({height: 200, headerHeight: 170});
   assert.equal(tall.length, 1);
   assert.deepEqual(tall[0]!.path, ['headerHeight']);
@@ -262,7 +262,7 @@ test('Recusas: cabeçalho alto demais para as mensagens, ou baixo demais para o 
   assert.match(issuesOf({headerHeight: 0, width: 64, height: 32, padding: 40})[0]!.message, /The padding leaves no room/);
 });
 
-test('Aliasing: contorno rápido demais é recusado com a velocidade máxima, que é aceita', () => {
+test('Aliasing: a stroke too fast is refused with the maximum speed, which is accepted', () => {
   for (const outputFormat of ['webm', 'gif'] as const) {
     const input = {strokeMotion: 'dashes', strokeColors: ['#FFFFFF'], dashLength: 4, gapLength: 4, durationSeconds: 3.7, outputFormat};
     const issues = issuesOf({...input, strokeSpeed: 4000});
@@ -280,7 +280,7 @@ test('Aliasing: contorno rápido demais é recusado com a velocidade máxima, qu
   }
 });
 
-test('Aliasing: pontos rápidos demais no fundo são recusados com a saída', () => {
+test('Aliasing: dots too fast in the fill are refused with the way out', () => {
   const issues = issuesOf({fill: 'dots', fillScale: 8, fillSpeed: 480, fillAngle: 0, outputFormat: 'gif'});
   assert.equal(issues.length, 1);
   assert.deepEqual(issues[0]!.path, ['fillSpeed']);
@@ -289,7 +289,7 @@ test('Aliasing: pontos rápidos demais no fundo são recusados com a saída', ()
 
 // ── Scene details ───────────────────────────────────────────────────────────────────────────
 
-test('Cena: o cabeçalho e a linha são fixos, só a borda, o brilho e o fundo andam', () => {
+test('Scene: the header and the line are fixed, only the edge, the glow and the fill move', () => {
   const props = parse({});
   const a = getChatLayers(props, 0, 480);
   const b = getChatLayers(props, 211, 480);
@@ -309,7 +309,7 @@ test('Cena: o cabeçalho e a linha são fixos, só a borda, o brilho e o fundo a
   assert.equal(getChatLayers(parse({headerOpacity: 0}), 0, 480).header.length, 0);
 });
 
-test('Cena: o reflexo do vidro fica mais discreto que o padrão do motor, pelas mensagens', () => {
+test('Scene: the glass sheen stays subtler than the engine default, for the messages\' sake', () => {
   const props = parse(PRESETS.glass);
   for (const frame of [0, 100, 300]) {
     const sheen = getChatLayers(props, frame, 480).fill.find((element) => element.type === 'sheen');
@@ -325,7 +325,7 @@ const render = (input: object, frame = 123) => {
 };
 
 // Dies with (.cache/illustration-inspired-overlay/mutations-boxes-f2.json): F2-2, glow 2 → 0 in chat-sticker-pop-indigo-pop.json.
-test('Render: SVG do tamanho do arquivo, sem blend mode, alpha só nos formatos com alpha', () => {
+test('Render: SVG at the file\'s size, no blend mode, alpha only in the formats with alpha', () => {
   for (const input of [{}, ...Object.values(PRESETS), ...Object.values(STYLE_PRESETS), {headerHeight: 0}, {fill: 'stripes', strokeMotion: 'dashes'}]) {
     const markup = render(input);
     assert.match(markup, /<svg width="464" height="664" viewBox="0 0 464 664"/);
@@ -348,7 +348,7 @@ test('Render: SVG do tamanho do arquivo, sem blend mode, alpha só nos formatos 
   assert.match(guides, /data-guides="header"/);
 });
 
-test('Cena: o contorno apagado sob formigas e cometas é a prop trackOpacity, como no bloco e na borda', () => {
+test('Scene: the dimmed outline under the ants and comets is the trackOpacity prop, as in the block and the border', () => {
   const outlines = (input: object) => getChatLayers(parse({strokeMotion: 'dashes', ...input}), 50, 480).stroke
     .filter((element) => element.type === 'outline');
   assert.deepEqual(outlines({}).map((element) => element.opacity), [0.45]);
@@ -362,7 +362,7 @@ test('Cena: o contorno apagado sob formigas e cometas é a prop trackOpacity, co
 
 // ── Catalog, Root and presets ───────────────────────────────────────────────────────────────
 
-test('Catálogo: entrada do chat, defaults do schema e o literal do Root', () => {
+test('Catalog: the chat entry, the schema defaults and the Root literal', () => {
   assert.equal(chatCatalogEntry.id, 'ChatLoop');
   assert.equal(chatCatalogEntry.kind, 'chat');
   assert.equal(chatCatalogEntry.schema, chatLoopSchema);
@@ -379,10 +379,10 @@ test('Catálogo: entrada do chat, defaults do schema e o literal do Root', () =>
 });
 
 // Dies with (.cache/illustration-inspired-overlay/mutations-boxes-f2.json): F2-1, strokeWidth 3 → 4 in chat-sticker-pop-cream-soda.json.
-test('Presets: cada tema passa no schema estrito, sem tamanho, e o padrão é o neon', () => {
+test('Presets: every theme passes the strict schema, without a size, and the default is neon', () => {
   for (const [theme, preset] of [...Object.entries(PRESETS), ...Object.entries(STYLE_PRESETS)]) {
     assert.equal(chatLoopSchema.strict().safeParse(preset).success, true, theme);
-    for (const key of ['width', 'height', 'bleed', 'guides']) assert.ok(!(key in preset), `${theme}: sem ${key}`);
+    for (const key of ['width', 'height', 'bleed', 'guides']) assert.ok(!(key in preset), `${theme}: no ${key}`);
   }
   const neon = parse(PRESETS.neon);
   const defaults = parse({});

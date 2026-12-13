@@ -67,7 +67,7 @@ const fakeDeps: PackDeps = {
 
 const manifest = (items: PackManifest['items'], name = 'test'): PackManifest => ({name, items});
 
-test('pack: o manifesto é estrito e recusa campos desconhecidos com mensagem em inglês', () => {
+test('pack: the manifest is strict and refuses unknown fields with a message in English', () => {
   const valid = {name: 'neon', items: [{composition: 'ChatLoop', formats: ['webm']}]};
   assert.deepEqual(parsePackManifest(valid), valid);
   // A pack has no title: the name is all it has, so a title is an unknown field.
@@ -82,7 +82,7 @@ test('pack: o manifesto é estrito e recusa campos desconhecidos com mensagem em
   assert.throws(() => parsePackManifest({...valid, items: []}), /Invalid pack manifest/);
 });
 
-test('pack: o plano segue a ordem do manifesto e nomeia <pack>-<peça>.<ext> na pasta do tipo', () => {
+test('pack: the plan follows the manifest\'s order and names <pack>-<piece>.<ext> in the kind\'s folder', () => {
   const plan = planPack(manifest([
     {composition: 'FakeLoop', preset: 'test-background', formats: ['webm', 'png']},
     {composition: 'ChatLoop', preset: 'chat-test', sizes: ['chat-compact', 'chat-column'], formats: ['webm', 'png']},
@@ -98,7 +98,7 @@ test('pack: o plano segue a ordem do manifesto e nomeia <pack>-<peça>.<ext> na 
     'out/packs/test/borders/test-fullscreen.mov',
   ]);
   assert.deepEqual(plan.map((file) => file.folder), ['backgrounds', 'backgrounds', 'chat', 'chat', 'chat', 'chat', 'borders']);
-  assert.deepEqual(plan[0]!.canvas, {width: 1920, height: 1080}, 'fundos usam o tamanho fixo do tipo');
+  assert.deepEqual(plan[0]!.canvas, {width: 1920, height: 1080}, 'backgrounds use their kind\'s fixed size');
   assert.deepEqual(plan[2]!.canvas, {width: 424, height: 544});
   assert.deepEqual(plan[4]!.canvas, {width: 512, height: 1080});
   assert.deepEqual(plan[6]!.canvas, {width: 1920, height: 1080});
@@ -106,11 +106,11 @@ test('pack: o plano segue a ordem do manifesto e nomeia <pack>-<peça>.<ext> na 
   assert.equal(plan[0]!.size, undefined);
   // fps and frames come from the shared metadata rule: 60 fps, 4 s from the preset.
   assert.deepEqual([plan[0]!.fps, plan[0]!.frames], [60, 240]);
-  assert.equal(plan[1]!.frame, 0, 'PNG usa o frame 0 por padrão');
-  assert.equal(plan[0]!.frame, undefined, 'vídeos não levam frame');
+  assert.equal(plan[1]!.frame, 0, 'PNG uses frame 0 by default');
+  assert.equal(plan[0]!.frame, undefined, 'videos take no frame');
 });
 
-test('pack: props mesclam preset < props do item < tamanho < formato', () => {
+test('pack: props merge preset < item props < size < format', () => {
   const [file] = planPack(manifest([{
     composition: 'ChatLoop', preset: 'chat-test', props: {glow: 4, width: 800, seed: 7, outputFormat: 'gif'},
     sizes: ['chat-tall'], formats: ['webm'],
@@ -122,19 +122,19 @@ test('pack: props mesclam preset < props do item < tamanho < formato', () => {
   assert.equal(border!.output, 'out/packs/test/borders/test-webcam-4x3.png');
 });
 
-test('pack: o bleed do item vence o do tamanho (a caixa continua a do tamanho)', () => {
+test('pack: the item\'s bleed wins over the size\'s (the box stays the size\'s)', () => {
   const [file] = planPack(manifest([{
     composition: 'BorderLoop', props: {bleed: 96, width: 999}, sizes: ['gameplay'], formats: ['webm'],
   }]), fakeDeps);
   assert.deepEqual([file!.props.width, file!.props.height, file!.props.bleed], [1440, 810, 96]);
   assert.deepEqual(file!.canvas, {width: 1440 + 2 * 96, height: 810 + 2 * 96});
-  assert.equal(file!.output, 'out/packs/test/borders/test-gameplay.webm', 'o nome segue o tamanho');
+  assert.equal(file!.output, 'out/packs/test/borders/test-gameplay.webm', 'the name follows the size');
   // Without an item bleed, the size's.
   const [plain] = planPack(manifest([{composition: 'BorderLoop', sizes: ['gameplay'], formats: ['webm']}]), fakeDeps);
   assert.equal(plain!.props.bleed, 48);
 });
 
-test('pack: a variante marca o nome dos arquivos, e o mesmo tamanho cabe duas vezes num pack', () => {
+test('pack: the variant marks the file names, and the same size can go twice into one pack', () => {
   const plan = planPack(manifest([
     {composition: 'FakeLoop', formats: ['png']},
     {composition: 'FakeLoop', props: {speed: 2}, formats: ['png'], variant: 'slow'},
@@ -186,7 +186,7 @@ test('pack: a variante marca o nome dos arquivos, e o mesmo tamanho cabe duas ve
     'out/packs/test/borders/test-fullscreen-vertical-plain.png');
 });
 
-test('pack: sem tamanhos, itens de tamanho livre usam o tamanho das props no nome', () => {
+test('pack: without sizes, free-size items use the size from their props in the name', () => {
   const plan = planPack(manifest([
     {composition: 'BlockLoop', preset: 'block-test', formats: ['webm']},
     {composition: 'BlockLoop', props: {width: 700, height: 100, bleed: 16}, formats: ['webm']},
@@ -198,7 +198,7 @@ test('pack: sem tamanhos, itens de tamanho livre usam o tamanho das props no nom
   assert.deepEqual(plan[1]!.canvas, {width: 732, height: 132});
 });
 
-test('pack: tamanhos em fundos e tamanhos de outro tipo são recusados em inglês', () => {
+test('pack: sizes on backgrounds and sizes of another kind are refused in English', () => {
   assert.throws(
     () => planPack(manifest([{composition: 'FakeLoop', sizes: ['card'], formats: ['webm']}]), fakeDeps),
     /Item 1 \(FakeLoop\): .*with a fixed size \(1920×1080\): remove "sizes"/,
@@ -213,7 +213,7 @@ test('pack: tamanhos em fundos e tamanhos de outro tipo são recusados em inglê
   );
 });
 
-test('pack: composição, preset e props inválidos param o plano antes de qualquer render', () => {
+test('pack: an invalid composition, preset or props stop the plan before any render', () => {
   assert.throws(() => planPack(manifest([{composition: 'NoSuchLoop', formats: ['webm']}]), fakeDeps), /Item 1 \(NoSuchLoop\): Unknown composition/);
   assert.throws(() => planPack(manifest([{composition: 'ChatLoop', preset: 'sumiu', formats: ['webm']}]), fakeDeps), /Preset not found/);
   assert.throws(() => planPack(manifest([{composition: 'ChatLoop', preset: 'quebrado', formats: ['webm']}]), fakeDeps), /JSON object/);
@@ -221,7 +221,7 @@ test('pack: composição, preset e props inválidos param o plano antes de qualq
   assert.throws(() => planPack(manifest([{composition: 'ChatLoop', props: {guides: true}, formats: ['png']}]), fakeDeps), /turn guides off/);
 });
 
-test('pack: nomes de arquivo repetidos são recusados', () => {
+test('pack: repeated file names are refused', () => {
   assert.throws(
     () => planPack(manifest([
       {composition: 'ChatLoop', sizes: ['chat-standard'], formats: ['webm']},
@@ -235,7 +235,7 @@ test('pack: nomes de arquivo repetidos são recusados', () => {
   );
 });
 
-test('pack: frame vale só com PNG e precisa existir no loop', () => {
+test('pack: frame is valid only with PNG and must exist in the loop', () => {
   const plan = planPack(manifest([{composition: 'ChatLoop', formats: ['gif', 'png'], frame: 120}]), fakeDeps);
   assert.deepEqual(plan.map((file) => [file.format, file.frame, file.fps]), [['gif', undefined, 50], ['png', 120, 60]]);
   assert.throws(() => planPack(manifest([{composition: 'ChatLoop', formats: ['webm'], frame: 3}]), fakeDeps), /"frame" only applies to PNG/);
@@ -249,7 +249,7 @@ const samplePlan = () => planPack(manifest([
   {composition: 'BorderLoop', sizes: ['webcam-16x9'], formats: ['png']},
 ]), fakeDeps);
 
-test('pack: --only filtra pelo caminho e recusa um filtro vazio', () => {
+test('pack: --only filters by path and refuses an empty filter', () => {
   const plan = samplePlan();
   assert.equal(filterPlan(plan, undefined).length, 4);
   assert.deepEqual(filterPlan(plan, 'CHAT-STANDARD').map((file) => file.format), ['webm', 'png']);
@@ -257,7 +257,7 @@ test('pack: --only filtra pelo caminho e recusa um filtro vazio', () => {
   assert.throws(() => filterPlan(plan, 'xyz'), /No pack file contains "xyz"/);
 });
 
-test('pack: --dry-run lista cada arquivo com o tamanho do arquivo e o total', () => {
+test('pack: --dry-run lists each file with its file size and the total', () => {
   const plan = samplePlan();
   const text = dryRunText(plan, new Set(['out/packs/test/chat/test-chat-standard.png']));
   assert.deepEqual(text.split('\n'), [
@@ -281,7 +281,7 @@ const fakeRun = (initial: Record<string, unknown> = {}, freeBytes = 10 * 1024 **
     exists: async (file) => disk.has(file),
     freeBytes: async () => freeBytes,
     exportFile: async (file: PlannedFile, overwrite) => {
-      if (disk.has(file.output) && !overwrite) throw new Error('já existe');
+      if (disk.has(file.output) && !overwrite) throw new Error('already exists');
       exported.push(file.output);
       // Stands for the file's bytes: fileBytes reads it back as the size on disk.
       disk.set(file.output, FAKE_BYTES[file.format]);
@@ -314,13 +314,13 @@ const fakeRun = (initial: Record<string, unknown> = {}, freeBytes = 10 * 1024 **
   return {disk, exported, logs, effects};
 };
 
-test('pack: a execução exporta um por vez, move os sidecars para o manifesto e limpa as pastas', async () => {
+test('pack: the run exports one at a time, moves the sidecars into the manifest and cleans up the folders', async () => {
   const plan = samplePlan();
   const run = fakeRun();
   const result = await runPack({manifest: manifest([]), plan, fullPlan: plan, overwrite: false, deps: fakeDeps, effects: run.effects, diskLabel: 'out'});
   assert.deepEqual(run.exported, plan.map((file) => file.output));
   assert.deepEqual([result.rendered, result.skipped], [4, 0]);
-  assert.equal([...run.disk.keys()].some((file) => file.endsWith('.png.json') || file.endsWith('.webm.json')), false, 'sem sidecars soltos');
+  assert.equal([...run.disk.keys()].some((file) => file.endsWith('.png.json') || file.endsWith('.webm.json')), false, 'no stray sidecars');
   const data = run.disk.get('out/packs/test/manifest.json') as {name: string; files: Record<string, unknown>[]};
   assert.deepEqual(Object.keys(data).sort(), ['files', 'name', 'profile'], 'the manifest records the name, the profile and the files, no title');
   assert.equal(data.name, 'test');
@@ -496,7 +496,7 @@ test('pack --wait-disk: files already rendered stay skipped, before and after th
   assert.ok(run.logs.indexOf(run.waitLines()[0]!) > run.logs.findIndex((line) => line.startsWith('[2/4]')));
 });
 
-test('pack: arquivos prontos são pulados (retomável) e --overwrite os refaz', async () => {
+test('pack: finished files are skipped (resumable) and --overwrite redoes them', async () => {
   const plan = samplePlan();
   const first = fakeRun();
   await runPack({manifest: manifest([]), plan: plan.slice(0, 2), fullPlan: plan, overwrite: false, deps: fakeDeps, effects: first.effects, diskLabel: 'out'});
@@ -507,14 +507,14 @@ test('pack: arquivos prontos são pulados (retomável) e --overwrite os refaz', 
   assert.deepEqual([result.rendered, result.skipped], [2, 2]);
   assert.ok(resumed.logs.some((line) => line.includes('test-background.webm: already exists, skipping.')));
   const files = (resumed.disk.get('out/packs/test/manifest.json') as {files: {file: string}[]}).files;
-  assert.equal(files.length, 4, 'o manifesto mantém os arquivos da execução anterior');
+  assert.equal(files.length, 4, 'the manifest keeps the files of the previous run');
 
   const again = fakeRun(Object.fromEntries(resumed.disk));
   await runPack({manifest: manifest([]), plan, fullPlan: plan, overwrite: true, deps: fakeDeps, effects: again.effects, diskLabel: 'out'});
   assert.deepEqual(again.exported, plan.map((file) => file.output));
 });
 
-test('pack: uma execução com --only preserva no manifesto os arquivos das outras', async () => {
+test('pack: a run with --only keeps the other runs\' files in the manifest', async () => {
   const plan = samplePlan();
   const run = fakeRun();
   await runPack({manifest: manifest([]), plan: filterPlan(plan, 'backgrounds/'), fullPlan: plan, overwrite: false, deps: fakeDeps, effects: run.effects, diskLabel: 'out'});
@@ -635,7 +635,7 @@ test('pack: a finished file without a recorded props hash is skipped with a warn
   assert.deepEqual(savedFiles(run), unhashed);
 });
 
-test('pack: as pastas temporárias de um export interrompido somem antes de tudo, inclusive da pasta vendida', async () => {
+test('pack: the scratch folders of an interrupted export are removed before anything else, including those in the sold folder', async () => {
   const leftover = 'out/packs/test/borders/.asset-render-abc123/render.webm';
   const run = fakeRun({[leftover]: 'bytes parciais'});
   await runPack({manifest: manifest([]), plan: samplePlan(), fullPlan: samplePlan(), overwrite: false, deps: fakeDeps, effects: run.effects, diskLabel: 'out'});
@@ -649,7 +649,7 @@ test('pack: as pastas temporárias de um export interrompido somem antes de tudo
   assert.equal(low.disk.has(leftover), false);
 });
 
-test('pack: pouco disco recusa antes de exportar qualquer arquivo', async () => {
+test('pack: low disk refuses before exporting any file', async () => {
   const run = fakeRun({}, 512 * 1024 ** 2);
   await assert.rejects(
     runPack({manifest: manifest([]), plan: samplePlan(), fullPlan: samplePlan(), overwrite: false, deps: fakeDeps, effects: run.effects, diskLabel: 'out'}),
@@ -716,7 +716,7 @@ const isSticker = (item: {composition: string}) => getAsset(item.composition).ki
 // sticker-pop-cream-grid.json (the last background), and "variant": "night" on halloween-cobweb's background.
 // Dies with (mutations-stickers-f2.json): F2-6, durationSeconds 12 → 10 in sticker-pop-sticker.json.
 // Dies with (mutations-boxes-f2.json): F2-10, durationSeconds 12 → 10 in chat-sticker-pop-fine-line.json.
-test('packs: cada kit traz o seu fundo e os presets seguem a duração e a seed dele', () => {
+test('packs: each kit carries its own background and the presets follow its duration and seed', () => {
   for (const theme of KIT_THEMES) {
     const pack = parsePackManifest(readPack(theme));
     // The kit's backgrounds are its items of the background kind: one without a variant, or exactly the
@@ -748,7 +748,7 @@ test('packs: cada kit traz o seu fundo e os presets seguem a duração e a seed 
 
 // Dies with (mutations-stickers-f2.json): F2-2, the variant bolt-pink → bolt-rose; F2-3, the star-blue fill
 // #9AC7F2 → #9AC7F3; F2-5, the star-orange preset sticker-pop-sticker → sticker-pop.
-test('packs: o kit sticker-pop traz os adesivos de KIT_STICKERS em stickers/', () => {
+test('packs: the sticker-pop kit carries the stickers of KIT_STICKERS in stickers/', () => {
   // The stage's palette, by the colour name each file carries: its five stickerColors, then the accent pink.
   const stage = getAsset('StickerStageLoop').schema.parse({}) as {stickerColors: string[]; accentColor: string};
   const palette = Object.fromEntries(['orange', 'cream', 'yellow', 'blue', 'lilac'].map((name, index) => [name, stage.stickerColors[index]!]));
@@ -773,7 +773,7 @@ test('packs: o kit sticker-pop traz os adesivos de KIT_STICKERS em stickers/', (
   }
 });
 
-test('packs: os manifestos seguem o schema e cobrem todos os tamanhos do tema', () => {
+test('packs: the manifests follow the schema and cover every size of the theme', () => {
   // Every theme's pack, exactly, and nothing else but background packs.
   assert.deepEqual(PACK_FILES, expectedPackFiles(PACK_FILES));
   const screens = new Set(sizesForKind('border').filter((size) => size.props?.fit === 'screen').map((size) => size.id));
@@ -794,7 +794,7 @@ test('packs: os manifestos seguem o schema e cobrem todos os tamanhos do tema', 
     assert.deepEqual(blocks.flatMap((item) => item.sizes).sort(), blockIds.sort());
     if (!kit) {
       const twitch = blocks.find((item) => item.sizes?.includes('twitch-panel'))!;
-      assert.deepEqual(twitch.sizes, ['twitch-panel'], 'o painel da Twitch é um item separado');
+      assert.deepEqual(twitch.sizes, ['twitch-panel'], 'the Twitch panel is an item of its own');
       assert.deepEqual(twitch.formats, ['gif', 'png'], name);
       // The size itself turns glow and halo off; the panel takes item props only where it needs them.
       for (const key of Object.keys(twitch.props ?? {})) assert.ok(TWITCH_PANEL_KEYS.has(key), `${name}: ${key}`);
@@ -819,8 +819,8 @@ test('packs: os manifestos seguem o schema e cobrem todos os tamanhos do tema', 
     if (kit) {
       for (const kind of ['chat', 'block', 'border'] as const) {
         const items = byPreset(`${kind}-${name}`, 'plain');
-        assert.deepEqual(items.flatMap((item) => item.sizes).sort(), (kind === 'block' ? blockIds : ids(kind)).sort(), `${name}: ${kind} sem enfeites`);
-        for (const item of items) assert.deepEqual(item.props, {ornaments: 'none'}, `${name}: ${kind} sem enfeites`);
+        assert.deepEqual(items.flatMap((item) => item.sizes).sort(), (kind === 'block' ? blockIds : ids(kind)).sort(), `${name}: ${kind} without ornaments`);
+        for (const item of items) assert.deepEqual(item.props, {ornaments: 'none'}, `${name}: ${kind} without ornaments`);
       }
     } else {
       assert.deepEqual(plain, [], name);
@@ -835,10 +835,10 @@ test('packs: os manifestos seguem o schema e cobrem todos os tamanhos do tema', 
     }
     for (const item of pack.items.filter((entry) => !entry.sizes?.includes('twitch-panel') && !isAlert(entry))) {
       const still = isStaticOnly(name, item.composition);
-      assert.deepEqual(item.formats, still ? ['png'] : ['webm', 'png'], `${name}/${item.composition}: mov é opcional`);
+      assert.deepEqual(item.formats, still ? ['png'] : ['webm', 'png'], `${name}/${item.composition}: mov is optional`);
     }
     const backgrounds = pack.items.filter(isBackground);
-    assert.ok(backgrounds.length >= 1, `${name}: o pack traz o fundo do tema`);
+    assert.ok(backgrounds.length >= 1, `${name}: the pack carries the theme's background`);
     // With two or more backgrounds, each carries its look as its variant, or they would share a name.
     // Dies with (mutations-bg-f3.json): the sticker-pop variant cream-grid → cream, its first two backgrounds swapped.
     assert.deepEqual(backgrounds.map((item) => item.variant),
@@ -853,7 +853,7 @@ test('packs: os manifestos seguem o schema e cobrem todos os tamanhos do tema', 
 // Dies with (mutations-boxes-f2.json): F2-5, radius 12 → 16 in border-sticker-pop-cream-soda.json; F2-6, the
 // variant fine-line-plain → plain; F2-9, ornaments sticker → none in block-sticker-pop-cream-soda.json; F2-11,
 // the cream-soda chat item's preset → chat-sticker-pop; F2-12, the indigo-pop block's ornamentSize 24 → 36.
-test('packs: o kit sticker-pop traz os estilos de KIT_BOX_STYLES', () => {
+test('packs: the sticker-pop kit carries the styles of KIT_BOX_STYLES', () => {
   for (const theme of KIT_THEMES) {
     // The alert plays are not boxes a style repeats (KIT_ALERTS, checked with the manifests above).
     const boxes = (item: {sizes?: readonly string[]; variant?: string}) =>
@@ -867,13 +867,13 @@ test('packs: o kit sticker-pop traz os estilos de KIT_BOX_STYLES', () => {
     assert.deepEqual(styled, styles.flatMap((style) => main.map((item) => ({
       ...item, preset: `${item.preset}-${style}`, variant: item.variant === 'plain' ? `${style}-plain` : style,
     }))), theme);
-    assert.ok(pack.items.indexOf(styled[0] ?? main.at(-1)!) >= pack.items.indexOf(main.at(-1)!), `${theme}: os estilos vêm depois das caixas do kit`);
+    assert.ok(pack.items.indexOf(styled[0] ?? main.at(-1)!) >= pack.items.indexOf(main.at(-1)!), `${theme}: the styles come after the kit's boxes`);
     // Each style's presets pass the strict schema and wear the kit's ornament set, as the kit's own do.
     for (const kind of ['chat', 'block', 'border'] as const) {
       for (const name of themePresetNames(kind, theme)) {
         const preset = presetJson(name);
         assert.equal(getAsset(kind === 'chat' ? 'ChatLoop' : kind === 'block' ? 'BlockLoop' : 'BorderLoop').schema.strict().safeParse(preset).success, true, name);
-        assert.equal(preset.ornaments, KIT_SETS[theme], `${name}: o enfeite do kit`);
+        assert.equal(preset.ornaments, KIT_SETS[theme], `${name}: the kit's ornament`);
       }
     }
     // Each style ships the kit's 58 files with ornaments and 62 without (48 and 52 before the layout grid's five sizes,
@@ -887,7 +887,7 @@ test('packs: o kit sticker-pop traz os estilos de KIT_BOX_STYLES', () => {
   }
 });
 
-test('packs: os manifestos reais planejam com o catálogo e os presets reais', () => {
+test('packs: the real manifests plan with the real catalog and presets', () => {
   for (const name of PACKS) {
     const pack = parsePackManifest(readPack(name));
     const plan = planPack(pack, realPackDeps);
@@ -925,12 +925,12 @@ test('packs: os manifestos reais planejam com o catálogo e os presets reais', (
       assert.deepEqual(canvasOf(`${name}-gameplay-plain.${ext}`), {width: 1440 + 2 * 48, height: 810 + 2 * 48});
       assert.deepEqual(canvasOf(`${name}-webcam-16x9-lg.${ext}`), {width: 960 + 2 * 72, height: 540 + 2 * 72});
       assert.deepEqual(canvasOf(`${name}-fullscreen-plain.${ext}`), {width: 1920, height: 1080});
-      assert.ok(!plan.some((file) => file.output.endsWith(`${name}-fullscreen.${ext}`)), `${name}: telas só sem enfeites`);
+      assert.ok(!plan.some((file) => file.output.endsWith(`${name}-fullscreen.${ext}`)), `${name}: screens only without ornaments`);
     }
   }
 });
 
-test('packs: halloween-backgrounds traz o fundo de cada kit de Halloween, como no kit, em mp4, webm e png', () => {
+test('packs: halloween-backgrounds carries the background of each Halloween kit, as in the kit, in mp4, webm and png', () => {
   const pack = parsePackManifest(readPack('halloween-backgrounds'));
   // The kit's background is its one item without sizes; this pack sells it with the same composition and preset.
   const kitBackground = (theme: string) => parsePackManifest(readPack(theme)).items.find((item) => item.sizes === undefined)!;
@@ -945,7 +945,7 @@ test('packs: halloween-backgrounds traz o fundo de cada kit de Halloween, como n
   for (const file of plan) assert.deepEqual(file.canvas, {width: 1920, height: 1080}, file.output);
 });
 
-test('packs: galaxy-backgrounds traz a estampa galaxy nas três paletas, em mp4, webm e png, no perfil delivery', () => {
+test('packs: galaxy-backgrounds carries the galaxy pattern in the three palettes, in mp4, webm and png, on the delivery profile', () => {
   const pack = parsePackManifest(readPack('galaxy-backgrounds'));
   // One background in three palettes: each preset as it is, its variant the preset minus `galaxy-`.
   assert.deepEqual(pack.items.map((item) => [item.composition, item.preset, item.variant, item.props]),
@@ -968,12 +968,12 @@ const checkBackgroundPack = (pack: PackManifest, name: string) => {
   for (const file of plan) assert.deepEqual(file.canvas, {width: 1920, height: 1080}, file.output);
 };
 
-test('packs: todo pack só de fundos traz só fundos, em 1920×1080, na pasta backgrounds/', () => {
+test('packs: every backgrounds-only pack carries only backgrounds, at 1920×1080, in the backgrounds/ folder', () => {
   assert.ok(BACKGROUND_PACKS.length >= 2, BACKGROUND_PACKS.join(', '));
   for (const name of BACKGROUND_PACKS) checkBackgroundPack(packManifestSchema.parse(readPack(name)), name);
 });
 
-test('packs: um pack só de fundos novo (background-*, series-*) passa sem entrar em lista nenhuma', () => {
+test('packs: a new backgrounds-only pack (background-*, series-*) passes without being added to any list', () => {
   const files = [...OVERLAY_THEMES.map((name) => `${name}.json`), ...VERTICAL_PACKS.map((name) => `${name}.json`), 'background-flow.json', 'series-pastel-webgl.json', 'halloween-backgrounds.json'].sort();
   assert.deepEqual(expectedPackFiles(files), files);
   assert.deepEqual(backgroundPacksIn(files), ['background-flow', 'halloween-backgrounds', 'series-pastel-webgl']);
@@ -986,7 +986,7 @@ test('packs: um pack só de fundos novo (background-*, series-*) passa sem entra
   ]}), 'background-flow');
 });
 
-test('packs: todo manifesto real tem versão, e zip e ship recusam um sem ela', () => {
+test('packs: every real manifest has a version, and zip and ship refuse one without it', () => {
   // The version names the delivery zip (<pack>-overlay-pack-v<N>.zip), decided 2026-10-07.
   for (const name of [...PACKS, ...BACKGROUND_PACKS]) {
     const version = deliveryVersion(parsePackManifest(readPack(name)));
@@ -997,7 +997,7 @@ test('packs: todo manifesto real tem versão, e zip e ship recusam um sem ela', 
   assert.throws(() => parsePackManifest({name: 'kit', version: 0, items: [{composition: 'ChatLoop', formats: ['png']}]}), /version/);
 });
 
-test('packs: cada arquivo exporta todas as props do schema, sem herdar os defaults salvos no Studio', () => {
+test('packs: each file exports every prop of the schema, without inheriting the defaults saved in the Studio', () => {
   for (const name of [...PACKS, ...BACKGROUND_PACKS]) {
     for (const file of planPack(parsePackManifest(readPack(name)), realPackDeps)) {
       // Optional props with no default (the checkerboard outline style) are exported when the preset sets them.
@@ -1017,7 +1017,7 @@ test('packs: cada arquivo exporta todas as props do schema, sem herdar os defaul
   }
 });
 
-test('packs: o plano, o --dry-run e o manifesto mostram a velocidade real de cada tamanho', () => {
+test('packs: the plan, the --dry-run and the manifest show the real speed of each size', () => {
   const plan = planPack(parsePackManifest(readPack('neon')), realPackDeps);
   for (const file of plan) {
     const motion = getMotionOf(getAsset(file.composition));
@@ -1034,7 +1034,7 @@ test('packs: o plano, o --dry-run e o manifesto mostram a velocidade real de cad
   assert.match(dryRunText([column]), new RegExp(`, stroke ${column.motion!.strokeSpeed} px/s, fill ${column.motion!.fillSpeed} px/s\n`));
 });
 
-test('packs: cada borda de janela aponta a máscara OBS do seu tamanho, planejada uma vez logo depois dela', () => {
+test('packs: each window border points to the OBS mask of its size, planned once right after it', () => {
   for (const name of PACKS) {
     const plan = planPack(parsePackManifest(readPack(name)), realPackDeps);
     const masks = plan.filter((file) => file.role === 'mask');
@@ -1047,7 +1047,7 @@ test('packs: cada borda de janela aponta a máscara OBS do seu tamanho, planejad
       .map((mask) => `out/packs/${name}/masks/${name}-${mask.name}-mask.png`).sort(), name);
     for (const mask of masks) {
       const size = groups.masks.find((entry) => entry.name === mask.size)!.widest;
-      assert.deepEqual(mask.canvas, {width: size.width, height: size.height}, 'do tamanho da câmera');
+      assert.deepEqual(mask.canvas, {width: size.width, height: size.height}, 'at the camera\'s size');
       assert.deepEqual([mask.format, mask.frame, mask.composition, mask.folder], ['png', 0, 'BorderLoop', 'masks']);
       assert.deepEqual(
         [mask.exportProps.mask, mask.exportProps.bleed, mask.exportProps.outputFormat, mask.exportProps.transparent],
@@ -1080,7 +1080,7 @@ test('packs: cada borda de janela aponta a máscara OBS do seu tamanho, planejad
   }
 });
 
-test('packs: a máscara depende só do tamanho e do raio; raios diferentes no mesmo pack levam o raio no nome', () => {
+test('packs: the mask depends only on the size and the radius; different radii in the same pack carry the radius in the name', () => {
   // One pack holds a size once per format, so the two themes here differ by format.
   const border = (preset: string, format: 'webm' | 'png', props: Record<string, unknown> = {}) => ({
     composition: 'BorderLoop', preset, props, sizes: ['webcam-16x9', 'webcam-square', 'fullscreen'], formats: [format],
@@ -1105,10 +1105,10 @@ test('packs: a máscara depende só do tamanho e do raio; raios diferentes no me
   ]);
   const pastel = mixed.find((file) => file.output === 'out/packs/test/borders/test-webcam-16x9.png')!;
   assert.equal(pastel.mask, 'out/packs/test/masks/test-webcam-16x9-mask-radius-24.png');
-  assert.equal(filterPlan(mixed, 'webcam-square').filter((file) => file.role === 'mask').length, 2, '--only leva as máscaras do tamanho');
+  assert.equal(filterPlan(mixed, 'webcam-square').filter((file) => file.role === 'mask').length, 2, '--only takes the size\'s masks along');
 });
 
-test('packs: OBS estica a máscara, então só a forma em proporção decide quem a divide', () => {
+test('packs: OBS stretches the mask, so only the shape in proportion decides who shares it', () => {
   const border = (sizes: string[], format: 'webm' | 'png', radius: number) => ({
     composition: 'BorderLoop', preset: 'border-neon', props: {radius}, sizes, formats: [format],
   });

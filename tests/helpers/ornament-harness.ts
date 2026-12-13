@@ -79,7 +79,7 @@ const variants = (adapter: OrnamentKindAdapter, radii: readonly number[] = SCOPE
     for (const size of adapter.sizes) {
       for (const radius of radii) cases.push({label: `${size.id} radius ${radius}`, input: {...sizeProps(size), radius}, mustFit: true});
     }
-    ROUND_SCREENS.forEach((input, index) => cases.push({label: `tela redonda ${index}`, input}));
+    ROUND_SCREENS.forEach((input, index) => cases.push({label: `round screen ${index}`, input}));
   }
   if (adapter.kind === 'block') {
     for (const size of adapter.sizes.filter((entry) => entry.props?.shape === 'circle')) {
@@ -113,16 +113,16 @@ const checkPlacements = (id: string, frame: OrnamentFrame, placements: readonly 
   for (const [index, placement] of placements.entries()) {
     const where = `${id} #${index} ${placement.motif}@${placement.slot}`;
     const {x, y, extent} = placement;
-    assert.ok(extent > 0 && Number.isFinite(x) && Number.isFinite(y), `${where}: extent positivo`);
-    assert.equal(extent * 2, Math.floor(extent * 2), `${where}: extent em passos de 0,5 px`);
+    assert.ok(extent > 0 && Number.isFinite(x) && Number.isFinite(y), `${where}: positive extent`);
+    assert.equal(extent * 2, Math.floor(extent * 2), `${where}: extent in 0.5 px steps`);
     const limit = frame.paintLimit;
     assert.ok(x - extent >= limit.x + ORNAMENT_EDGE - 1e-6 && x + extent <= limit.x + limit.width - ORNAMENT_EDGE + 1e-6
-      && y - extent >= limit.y + ORNAMENT_EDGE - 1e-6 && y + extent <= limit.y + limit.height - ORNAMENT_EDGE + 1e-6, `${where}: dentro do arquivo`);
-    if (frame.hole) assert.ok(roundRectSdf(frame.hole, x, y) >= extent - 1e-6, `${where}: fora da janela`);
+      && y - extent >= limit.y + ORNAMENT_EDGE - 1e-6 && y + extent <= limit.y + limit.height - ORNAMENT_EDGE + 1e-6, `${where}: inside the file`);
+    if (frame.hole) assert.ok(roundRectSdf(frame.hole, x, y) >= extent - 1e-6, `${where}: clear of the window`);
     // A screen frame has no back room: the rest of its box is the band's fillet, which the band fill covers.
-    if (frame.fit === 'screen') assert.equal(placement.layer, 'front', `${where}: em tela só na frente`);
+    if (frame.fit === 'screen') assert.equal(placement.layer, 'front', `${where}: on a screen, front only`);
     if (placement.layer === 'front') {
-      for (const area of frame.keepOut) assert.ok(rectDistance(area, x, y) >= extent + ORNAMENT_CLEARANCE - 1e-6, `${where}: longe do texto`);
+      for (const area of frame.keepOut) assert.ok(rectDistance(area, x, y) >= extent + ORNAMENT_CLEARANCE - 1e-6, `${where}: clear of the text`);
     }
   }
 };
@@ -141,27 +141,27 @@ const checkElements = (
 ) => {
   const prefix = `${set}-`;
   for (const element of elements) {
-    if (!(typeof element.type === 'string' && element.type.startsWith(prefix))) elementFail(id, element, ': tipo com o prefixo do conjunto');
+    if (!(typeof element.type === 'string' && element.type.startsWith(prefix))) elementFail(id, element, ': type with the set prefix');
     const placement = placements[element.anchor];
-    if (!placement) return elementFail(id, element, ': anchor aponta um lugar');
-    if (element.layer !== placement.layer) elementFail(id, element, `: camada do lugar (${element.layer} ≠ ${placement.layer})`);
+    if (!placement) return elementFail(id, element, ': anchor points to a placement');
+    if (element.layer !== placement.layer) elementFail(id, element, `: the placement's layer (${element.layer} ≠ ${placement.layer})`);
     for (const key in element) {
       const value = (element as Record<string, unknown>)[key];
-      if (!(typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)))) elementFail(id, element, `.${key}: plano e finito`);
+      if (!(typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)))) elementFail(id, element, `.${key}: flat and finite`);
       if (key.startsWith('radius') && !((value as number) > 0)) elementFail(id, element, `.${key} > 0`);
     }
-    if (!(element.opacity >= 0 && element.opacity <= 1)) elementFail(id, element, ': opacidade');
-    if (!(element.lightOpacity >= 0 && element.lightOpacity <= 1)) elementFail(id, element, ': opacidade da luz');
-    if (!(element.reach >= 0 && element.light >= 0)) elementFail(id, element, ': alcances');
+    if (!(element.opacity >= 0 && element.opacity <= 1)) elementFail(id, element, ': opacity');
+    if (!(element.lightOpacity >= 0 && element.lightOpacity <= 1)) elementFail(id, element, ': light opacity');
+    if (!(element.reach >= 0 && element.light >= 0)) elementFail(id, element, ': reaches');
     const reach = Math.hypot(element.x - placement.x, element.y - placement.y) + Math.max(element.reach, element.light);
-    if (!(reach <= placement.extent + 1e-6)) elementFail(id, element, `: cabe no lugar (${reach} > ${placement.extent})`);
+    if (!(reach <= placement.extent + 1e-6)) elementFail(id, element, `: fits its placement (${reach} > ${placement.extent})`);
     // In front only: the back layer is clipped to outside the cover, which holds every text area.
     // Unreachable today (checkPlacements keeps a front circle extent + 1 px from the text, and the
     // light stays inside the extent), kept as a guard should either rule loosen.
     if (element.layer === 'front' && element.light > 0 && meetsKeepOut(frame, element.x, element.y, element.light)) {
-      if (!(element.lightOpacity <= MAX_CONTENT_OPACITY + 1e-9)) elementFail(id, element, `: luz sobre o texto no máximo ${MAX_CONTENT_OPACITY}`);
+      if (!(element.lightOpacity <= MAX_CONTENT_OPACITY + 1e-9)) elementFail(id, element, `: light over the text at most ${MAX_CONTENT_OPACITY}`);
     }
-    if (frame.glow === 0 && element.light !== 0) elementFail(id, element, ': sem brilho (painel da Twitch), sem luz');
+    if (frame.glow === 0 && element.light !== 0) elementFail(id, element, ': no glow (Twitch panel), no light');
   }
 };
 
@@ -175,13 +175,13 @@ const checkCase = (
 ) => {
   const issues = adapter.issues(input);
   if (issues.length > 0) {
-    assert.ok(!mustFit, `${id}: recusado (${issues.map((issue) => issue.message).join(' | ')})`);
+    assert.ok(!mustFit, `${id}: refused (${issues.map((issue) => issue.message).join(' | ')})`);
     for (const issue of issues) {
-      assert.deepEqual(issue.path, ['ornaments'], `${id}: só a recusa documentada (${issue.message})`);
+      assert.deepEqual(issue.path, ['ornaments'], `${id}: only the documented refusal (${issue.message})`);
       assert.match(issue.message, REFUSAL, id);
     }
     const layout = adapter.ornamentLayout({...adapter.parse({...input, ornaments: 'none'}), ornaments: set});
-    assert.equal(layout.placements.length, 0, `${id}: recusado só quando nada cabe`);
+    assert.equal(layout.placements.length, 0, `${id}: refused only when nothing fits`);
     // The way out named is the one of this kind and fit (a border has no padding; screen, no bleed).
     for (const issue of issues) assert.equal(issue.message, `The "${set}" ornaments do not fit this size: ${ornamentWayOut(layout.frame)}`, id);
     return false;
@@ -191,25 +191,25 @@ const checkCase = (
   // A scaled layout (ornamentScale) is in the set's own space: frame and placements shrunk by 1/scale.
   const layout = adapter.ornamentLayout(props);
   const {frame, placements} = layout;
-  assert.ok(placements.length >= 1, `${id}: o motivo principal cabe`);
+  assert.ok(placements.length >= 1, `${id}: the hero motif fits`);
   const ornamentSet = ORNAMENT_REGISTRY[set];
   // Below the default ornamentSize the hero may ask for less than its minimum (fitMotif's hero
   // rule places it at its nominal), but never under a quarter of the ornamentSize.
   const least = props.ornamentSize >= NEUTRAL.ornamentSize ? ornamentSet.minExtent : Math.min(ornamentSet.minExtent, props.ornamentSize / 4);
-  assert.ok(placements[0]!.extent >= least - 1e-9, `${id}: o principal não fica abaixo do mínimo do conjunto (${placements[0]!.extent} < ${least})`);
+  assert.ok(placements[0]!.extent >= least - 1e-9, `${id}: the hero does not fall below the set's minimum (${placements[0]!.extent} < ${least})`);
   // place() itself is deterministic: called afresh (bypassing the registry's memo, which would hand
   // back the same frozen array) it lays out the same, as a separate render worker would.
   const fresh = () => ornamentSet.place(frame, {ornamentSize: props.ornamentSize});
-  assert.deepEqual(fresh(), placements, `${id}: place() determinístico`);
+  assert.deepEqual(fresh(), placements, `${id}: place() is deterministic`);
   // A border's back layer tucks under the band: its cover is the whole outer edge (window and screen).
-  if (adapter.kind === 'border') assert.deepEqual(frame.cover, {path: roundRectPath(frame.outline), fillRule: 'nonzero'}, `${id}: a faixa esconde os de trás`);
+  if (adapter.kind === 'border') assert.deepEqual(frame.cover, {path: roundRectPath(frame.outline), fillRule: 'nonzero'}, `${id}: the band hides the back ones`);
   // Seed- and frame-free: another seed lays out exactly the same.
-  assert.deepEqual(adapter.ornamentLayout(adapter.parse({...input, seed: 999})), layout, `${id}: a seed não move os enfeites`);
-  assert.deepEqual(adapter.ornamentLayout(adapter.parse({...input, seed: 1})), layout, `${id}: a seed não move os enfeites`);
+  assert.deepEqual(adapter.ornamentLayout(adapter.parse({...input, seed: 999})), layout, `${id}: the seed does not move the ornaments`);
+  assert.deepEqual(adapter.ornamentLayout(adapter.parse({...input, seed: 1})), layout, `${id}: the seed does not move the ornaments`);
   checkPlacements(id, frame, placements);
   const outset = adapter.outset(props);
-  assert.ok(ornamentOutset(frame, placements) <= outset + 1e-9, `${id}: o outset inclui os enfeites`);
-  assert.ok(outset <= props.bleed + 1e-9, `${id}: tudo cabe no bleed`);
+  assert.ok(ornamentOutset(frame, placements) <= outset + 1e-9, `${id}: the outset includes the ornaments`);
+  assert.ok(outset <= props.bleed + 1e-9, `${id}: everything fits in the bleed`);
 
   const n = framesOf(props);
   let count: number | null = null;
@@ -217,17 +217,17 @@ const checkCase = (
     const {back, front, flash} = adapter.layers(props, at, n);
     const elements = [...back, ...front];
     count ??= elements.length;
-    assert.equal(elements.length, count, `${id} frame ${at}: quantidade constante`);
-    assert.ok(back.every((element) => element.layer === 'back') && front.every((element) => element.layer === 'front'), `${id}: camadas`);
+    assert.equal(elements.length, count, `${id} frame ${at}: constant count`);
+    assert.ok(back.every((element) => element.layer === 'back') && front.every((element) => element.layer === 'front'), `${id}: layers`);
     checkElements(`${id} frame ${at}`, set, frame, placements, elements);
     if (props.lightning > 0) {
       const [left, right] = getWindowFlash(props, at, n);
-      assert.deepEqual(flash, [{type: 'flash', left, right, color: FLASH_COLOR, opacity: props.lightning}], `${id} frame ${at}: um clarão`);
+      assert.deepEqual(flash, [{type: 'flash', left, right, color: FLASH_COLOR, opacity: props.lightning}], `${id} frame ${at}: one flash`);
     } else {
-      assert.deepEqual(flash, [], `${id}: sem relâmpago, sem clarão`);
+      assert.deepEqual(flash, [], `${id}: no lightning, no flash`);
     }
   }
-  assert.ok(count! >= placements.length, `${id}: ao menos um elemento por lugar`);
+  assert.ok(count! >= placements.length, `${id}: at least one element per placement`);
   // The contract holds in EVERY frame, not only at the samples: each integer frame and the half
   // frame past it, straight from the set (cheap: no kind layers). And no jump inside the loop
   // either (SPEC §2: no fract()/wrapped phase and no pixel snapping in a field): a smooth field's
@@ -249,20 +249,20 @@ const checkCase = (
             const half = halfElement[key] as number;
             const next = nextElement[key] as number;
             // The message is built only on failure: an eager template string cost +45 % on this file.
-            if (Math.abs(half - (value + next) / 2) > 0.02 + 0.25 * Math.abs(next - value)) assert.fail(`${id} ${element.type}.${key}: salto entre ${at - 1} e ${at}`);
+            if (Math.abs(half - (value + next) / 2) > 0.02 + 0.25 * Math.abs(next - value)) assert.fail(`${id} ${element.type}.${key}: jump between ${at - 1} and ${at}`);
           }
         }
       }
       if (at === n) break; // frame N is frame 0: only its continuity with N−1 is checked
       middle = ornamentSet.build(frame, placements, props, at + 0.5, n);
       for (const [f, built] of [[at, elements], [at + 0.5, middle]] as const) {
-        assert.equal(built.length, count, `${id} frame ${f}: quantidade constante`);
+        assert.equal(built.length, count, `${id} frame ${f}: constant count`);
         checkElements(`${id} frame ${f}`, set, frame, placements, built);
       }
       previous = elements;
     }
   }
-  if (props.lightning > 0) assert.deepEqual(adapter.layers({...props, lightning: 0}, 37, n).flash, [], `${id}: lightning 0 não desenha clarão`);
+  if (props.lightning > 0) assert.deepEqual(adapter.layers({...props, lightning: 0}, 37, n).flash, [], `${id}: lightning 0 draws no flash`);
   return true;
 };
 
@@ -278,7 +278,7 @@ const closingOf = (markup: string, start: number) => {
     depth += match[0] === '</g>' ? -1 : 1;
     if (depth === 0) return match.index + 4;
   }
-  throw new Error('grupo sem fechamento');
+  throw new Error('group without a closing tag');
 };
 
 /** Where each ornament and flash group starts and ends in the markup. */
@@ -300,12 +300,12 @@ const checkMarkup = (id: string, adapter: OrnamentKindAdapter, props: OrnamentPr
   const all = idsIn(markup);
   for (const group of groups) {
     const body = markup.slice(group.start, group.end);
-    assert.doesNotMatch(body, /filter[=:]|<filter\b|mix-blend-mode/, `${id}: ${group.name} sem filtro`);
+    assert.doesNotMatch(body, /filter[=:]|<filter\b|mix-blend-mode/, `${id}: ${group.name} without a filter`);
     // Every def is the layer's own: `<kind>-ornament-<layer>-…` (ornamentPartId) or `<kind>-flash-…`.
     const own = group.name === 'flash="true"' ? `${adapter.kind}-flash-` : `${adapter.kind}-ornament-${group.name.includes('back') ? 'back' : 'front'}-`;
     for (const def of idsIn(body)) {
-      assert.equal(all.filter((other) => other === def).length, 1, `${id}: id único ${def}`);
-      assert.ok(def.startsWith(own), `${id}: id ${def} fora do prefixo ${own}`);
+      assert.equal(all.filter((other) => other === def).length, 1, `${id}: unique id ${def}`);
+      assert.ok(def.startsWith(own), `${id}: id ${def} outside the prefix ${own}`);
     }
   }
   const find = (name: string) => groups.find((group) => group.name === name);
@@ -313,33 +313,33 @@ const checkMarkup = (id: string, adapter: OrnamentKindAdapter, props: OrnamentPr
   const front = find('ornaments="front"');
   const flash = find('flash="true"');
   const {back: backElements, front: frontElements, flash: flashElements} = adapter.layers(props, 0, 480);
-  assert.equal(!!back, backElements.length > 0, `${id}: grupo de trás só com elementos`);
-  assert.equal(!!front, frontElements.length > 0, `${id}: grupo da frente só com elementos`);
-  assert.equal(!!flash, flashElements.length > 0, `${id}: clarão só com relâmpago`);
+  assert.equal(!!back, backElements.length > 0, `${id}: a back group only with elements`);
+  assert.equal(!!front, frontElements.length > 0, `${id}: a front group only with elements`);
+  assert.equal(!!flash, flashElements.length > 0, `${id}: a flash only with lightning`);
   const prefix = adapter.kind;
   const fill = markup.indexOf(adapter.kind === 'border' ? `id="${prefix}-band-clip"` : `id="${prefix}-fill-clip"`);
   const stroke = markup.indexOf(`id="${prefix}-stroke-glow"`);
   if (back) {
-    assert.ok(back.end <= fill, `${id}: os enfeites de trás vêm antes do preenchimento`);
+    assert.ok(back.end <= fill, `${id}: the back ornaments come before the fill`);
     const {frame} = adapter.ornamentLayout(props);
     assert.ok(markup.slice(back.start, back.end).includes(`${roundRectPath({...frame.paintLimit, radius: 0})}${frame.cover.path}" clip-rule="evenodd"`),
-      `${id}: recortados fora do painel`);
+      `${id}: clipped to outside the panel`);
     const halo = markup.indexOf(`id="${prefix}-halo-blur"`);
-    if (halo >= 0) assert.ok(halo < back.start, `${id}: depois do halo`);
+    if (halo >= 0) assert.ok(halo < back.start, `${id}: after the halo`);
   }
-  if (front && stroke >= 0) assert.ok(front.start > stroke, `${id}: os da frente vêm depois do contorno`);
-  if (flash && front) assert.ok(flash.start >= front.end, `${id}: o clarão por cima de tudo`);
+  if (front && stroke >= 0) assert.ok(front.start > stroke, `${id}: the front ones come after the stroke`);
+  if (flash && front) assert.ok(flash.start >= front.end, `${id}: the flash on top of everything`);
   if (adapter.kind === 'border') {
     const masked = markup.indexOf('<g mask="url(#border-frame-hole)">');
     assert.ok(masked > 0, id);
     const end = closingOf(markup, masked);
-    for (const group of groups) assert.ok(group.start > masked && group.end <= end, `${id}: ${group.name} dentro da moldura mascarada`);
+    for (const group of groups) assert.ok(group.start > masked && group.end <= end, `${id}: ${group.name} inside the masked frame`);
     // The band's clip keeps the matte (or the fill) as its first child: no ornament inside it.
     const bandClip = markup.indexOf('clip-path="url(#border-band-clip)"');
     if (bandClip >= 0) {
       const bandGroup = markup.lastIndexOf('<g', bandClip);
       const bandEnd = closingOf(markup, bandGroup);
-      for (const group of groups) assert.ok(group.end <= bandGroup || group.start >= bandEnd, `${id}: ${group.name} fora do recorte da faixa`);
+      for (const group of groups) assert.ok(group.end <= bandGroup || group.start >= bandEnd, `${id}: ${group.name} outside the band's clip`);
     }
   }
 };
@@ -355,22 +355,22 @@ const FLASH_PEAKS = {panel: 0.16, band: 0.35, edge: 0.6};
 export const checkFlashAlpha = (id: string, adapter: OrnamentKindAdapter, props: OrnamentProps) => {
   const n = framesOf(props);
   const at = Array.from({length: n}, (_, frame) => frame).find((frame) => Math.max(...getWindowFlash(props, frame, n)) > 0.5);
-  assert.ok(at !== undefined, `${id}: há um clarão forte no ciclo`);
+  assert.ok(at !== undefined, `${id}: there is a strong flash in the cycle`);
   const [flash] = adapter.layers(props, at, n).flash;
-  assert.ok(flash, `${id}: clarão no frame ${at}`);
+  assert.ok(flash, `${id}: a flash at frame ${at}`);
   const markup = adapter.render(props, at, n);
   const stops = (part: string) => [...(new RegExp(`id="${adapter.kind}-flash-0-${part}"[^]*?</linearGradient>`).exec(markup)?.[0] ?? '')
     .matchAll(/stop-opacity="([^"]+)"/g)].map((match) => Number(match[1]));
   const peak = adapter.kind === 'border' ? FLASH_PEAKS.band : FLASH_PEAKS.panel;
-  assert.ok(markup.includes(`<g data-flash="true"><g opacity="${props.lightning}">`), `${id}: opacidade = lightning`);
+  assert.ok(markup.includes(`<g data-flash="true"><g opacity="${props.lightning}">`), `${id}: opacity = lightning`);
   const wash = stops('wash');
-  assert.equal(wash.length, 2, `${id}: véu com duas paradas`);
-  wash.forEach((value, index) => assert.ok(Math.abs(value - peak * (index ? flash.right : flash.left)) < 1e-9, `${id}: véu ${value}`));
+  assert.equal(wash.length, 2, `${id}: wash with two stops`);
+  wash.forEach((value, index) => assert.ok(Math.abs(value - peak * (index ? flash.right : flash.left)) < 1e-9, `${id}: wash ${value}`));
   const edge = stops('edge');
-  assert.equal(edge.length, (props.strokeWidth as number) > 0 ? 2 : 0, `${id}: fio do contorno`);
-  edge.forEach((value, index) => assert.ok(Math.abs(value - FLASH_PEAKS.edge * (index ? flash.right : flash.left)) < 1e-9, `${id}: fio ${value}`));
+  assert.equal(edge.length, (props.strokeWidth as number) > 0 ? 2 : 0, `${id}: stroke edge`);
+  edge.forEach((value, index) => assert.ok(Math.abs(value - FLASH_PEAKS.edge * (index ? flash.right : flash.left)) < 1e-9, `${id}: edge ${value}`));
   if (adapter.kind !== 'border') {
-    assert.ok(props.lightning * Math.max(...wash) <= MAX_CONTENT_OPACITY + 1e-9, `${id}: clarão sobre o texto no máximo ${MAX_CONTENT_OPACITY}`);
+    assert.ok(props.lightning * Math.max(...wash) <= MAX_CONTENT_OPACITY + 1e-9, `${id}: flash over the text at most ${MAX_CONTENT_OPACITY}`);
   }
 };
 
@@ -388,7 +388,7 @@ const ornamentSampler = (adapter: OrnamentKindAdapter, base: Record<string, unkn
 const registerSizeCases = (set: OrnamentSetId, kindName: OrnamentKindName, ornamentSizes: readonly number[]) => {
   if (ornamentSizes.length === 0) return;
   const adapter = ORNAMENT_KINDS[kindName];
-  test(`ornaments [${set}] ${kindName}: cada tamanho aceita (a tela redonda pequena pode recusar com a saída), lugares fixos e dentro dos limites, elementos e clarão válidos (ornamentSize ${ornamentSizes.join(', ')})`, () => {
+  test(`ornaments [${set}] ${kindName}: every size accepted (the small round screen may refuse with the way out), placements fixed and within bounds, valid elements and flash (ornamentSize ${ornamentSizes.join(', ')})`, () => {
     for (const ornamentSize of ornamentSizes) {
       for (const {label, input, mustFit} of variants(adapter)) {
         checkCase(adapter, set, `[${set}] ${kindName} ${label} ornamentSize ${ornamentSize}`, {...NEUTRAL, ornaments: set, ornamentSize, ...input}, {mustFit});
@@ -418,7 +418,7 @@ export const registerOrnamentHarness = (
   {kinds = ORNAMENT_KIND_NAMES, ornamentSizes = SCOPE.ornamentSizes}: {kinds?: readonly OrnamentKindName[]; ornamentSizes?: readonly number[]} = {},
 ) => {
   if (kinds.includes('chat')) {
-    test(`ornaments [${set}]: o mínimo do principal cabe em todo tamanho nomeado (≤ 12 px)`, () => {
+    test(`ornaments [${set}]: the hero's minimum fits every named size (≤ 12 px)`, () => {
       assert.ok(ORNAMENT_REGISTRY[set].minExtent > 0 && ORNAMENT_REGISTRY[set].minExtent <= 12, `${set}: minExtent ${ORNAMENT_REGISTRY[set].minExtent}`);
     });
   }
@@ -427,7 +427,7 @@ export const registerOrnamentHarness = (
     const adapter = ORNAMENT_KINDS[kindName];
     registerSizeCases(set, kindName, ornamentSizes.filter((size) => SCOPE.ornamentSizes.includes(size)));
 
-    test(`ornaments [${set}] ${kindName}: em todo tamanho nomeado, enfeites e clarão periódicos, sem salto na emenda, markup limpo`, () => {
+    test(`ornaments [${set}] ${kindName}: at every named size, ornaments and flash periodic, no jump at the seam, clean markup`, () => {
       for (const size of adapter.sizes) {
         const base = {...NEUTRAL, ornaments: set, ...sizeProps(size)};
         const id = `[${set}] ${kindName} ${size.id}`;
@@ -440,7 +440,7 @@ export const registerOrnamentHarness = (
       }
     });
 
-    test(`ornaments [${set}] ${kindName}: varreduras genéricas no tamanho padrão e num redondo`, () => {
+    test(`ornaments [${set}] ${kindName}: generic scans at the default size and at a round one`, () => {
       for (const input of [{}, sizeProps(roundSize(adapter))]) {
         const base = {...NEUTRAL, ornaments: set, ...input};
         const id = `[${set}] ${kindName} ${JSON.stringify(input)}`;
@@ -464,7 +464,7 @@ export const registerOrnamentHarness = (
       }
     });
 
-    test(`ornaments [${set}] ${kindName}: markup limpo, na ordem das camadas${kindName === 'border' ? ', tudo dentro da moldura' : ''}`, () => {
+    test(`ornaments [${set}] ${kindName}: clean markup, in layer order${kindName === 'border' ? ', all inside the frame' : ''}`, () => {
       for (const input of [{}, sizeProps(roundSize(adapter)), ...(kindName === 'border' ? [sizeProps(getSize('fullscreen'))] : [])]) {
         for (const lightning of [0, 0.7]) {
           const props = adapter.parse({...NEUTRAL, ornaments: set, ...input, lightning});
@@ -477,12 +477,12 @@ export const registerOrnamentHarness = (
     });
   }
 
-  if (kinds.includes('border')) test(`ornaments [${set}] border: a máscara não muda com enfeites nem relâmpago`, () => {
+  if (kinds.includes('border')) test(`ornaments [${set}] border: the mask does not change with ornaments or lightning`, () => {
     const adapter = ORNAMENT_KINDS.border;
     for (const size of adapter.sizes.filter((entry) => entry.props?.fit !== 'screen')) {
       const mask = getBorderMask(borderLoopSchema.parse({...sizeProps(size), ornaments: set, lightning: 0.7}));
       assert.ok(mask, size.id);
-      assert.ok(!('ornaments' in mask) && !('lightning' in mask), `${size.id}: a máscara não leva enfeites`);
+      assert.ok(!('ornaments' in mask) && !('lightning' in mask), `${size.id}: the mask carries no ornaments`);
       const plain = borderLoopSchema.parse(mask);
       const decorated = borderLoopSchema.parse({...mask, ornaments: set, lightning: 0.7});
       assert.deepEqual(getBorderScene(decorated, 0, 480), getBorderScene(plain, 0, 480), size.id);
@@ -507,11 +507,11 @@ export const registerOrnamentHarness = (
       };
       // Dies with (.cache/illustration-inspired-overlay/mutations-boxes-f2.json): F2-13, the indigo-pop gameplay
       // item's "bleed": 96 → 40 in packs/sticker-pop.json (refused at ×2; the preset alone fits every size).
-      test(`ornaments kit [${look}] [${set}] ${kindName}: o preset põe o motivo principal em todo tamanho, com os mesmos limites`, () => {
+      test(`ornaments kit [${look}] [${set}] ${kindName}: the preset places the hero motif at every size, within the same bounds`, () => {
         const preset = adapter.preset(look);
         const props = adapter.parse(preset);
         assert.equal(props.ornaments, set, `${look}: ornaments ${set}`);
-        if (kindName === 'border') assert.equal((props as Record<string, unknown>).corners, 'none', `${look}: com enfeites, corners none`);
+        if (kindName === 'border') assert.equal((props as Record<string, unknown>).corners, 'none', `${look}: with ornaments, corners none`);
         for (const size of adapter.sizes) {
           checkCase(adapter, set, `[${look}] ${kindName} ${size.id}`, {...preset, ...sizeProps(size)}, {mustFit: true});
           // And as the pack renders it, where its item adds props (the screens' band, the Twitch panel's padding).
@@ -521,7 +521,7 @@ export const registerOrnamentHarness = (
         }
       });
 
-      test(`ornaments kit [${look}] [${set}] ${kindName}: varreduras genéricas e markup do preset`, () => {
+      test(`ornaments kit [${look}] [${set}] ${kindName}: generic scans and the preset's markup`, () => {
         const preset = adapter.preset(look);
         for (const input of [{}, sizeProps(roundSize(adapter))]) {
           const base = {...preset, ...input};
