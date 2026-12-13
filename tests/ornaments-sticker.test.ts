@@ -103,7 +103,7 @@ const groupOf = (item: Case) => {
 
 // Dies with: the sparkle's 1.1 blink → 1.0 in STICKER_POSES (`[1, 0.8, 1, 1.1]` → `[1, 0.8, 1, 1.0]`), the bolt's
 // box 0.62 → 0.5, the 3 px line from 24 px → from 20 px (`size < LINE_STEP` → `size <= 20`).
-test('sticker: o alcance de cada motivo pela tabela (estrela size/2, brilho 1,1·h/2 + linha/2, raio 0,588·h + linha/2)', () => {
+test('sticker: the reach of each motif from the table (star size/2, sparkle 1.1·h/2 + line/2, bolt 0.588·h + line/2)', () => {
   assert.equal(lineOf(23.5), LINE_THIN);
   assert.equal(lineOf(24), LINE_THICK);
   assert.equal(lineOf(20), 2);
@@ -118,7 +118,7 @@ test('sticker: o alcance de cada motivo pela tabela (estrela size/2, brilho 1,1�
 });
 
 // Dies with: the sparkle's minimum 20 → 16 in STICKER_SIZES, `ceilHalf` → `floorHalf` in minExtentOf, the bolt's 30 → 20.
-test('sticker: os mínimos do dono como extent (estrela 20 → 10, brilho 20 → 11, raio 30 → 17,5; estrela 16 → 8 nas telas)', () => {
+test('sticker: the owner\'s minimums as extents (star 20 → 10, sparkle 20 → 11, bolt 30 → 17.5; star 16 → 8 on the screens)', () => {
   assert.deepEqual({star: STICKER_SIZES.star.min, sparkle: STICKER_SIZES.sparkle.min, bolt: STICKER_SIZES.bolt.min}, {star: 20, sparkle: 20, bolt: 30});
   assert.equal(minExtentOf('star'), 10);
   assert.equal(minExtentOf('sparkle'), 11);
@@ -131,7 +131,7 @@ test('sticker: os mínimos do dono como extent (estrela 20 → 10, brilho 20 →
 
 // Dies with: the 3 px line tried first in sizeOf → the 2 px one first (`thick >= LINE_STEP ? thick` → `thick >= 999 ? thick`),
 // `- line / 2` → `+ line / 2` in sizeOf.
-test('sticker: sizeOf é o inverso de extentOf, o maior tamanho que cabe no extent, dos dois lados do degrau da linha', () => {
+test('sticker: sizeOf is the inverse of extentOf, the largest size that fits the extent, on both sides of the line step', () => {
   for (const motif of ['star', 'sparkle', 'bolt'] as const) {
     for (let size = 12; size <= 96; size += 0.5) {
       const extent = extentOf(motif, size, 0);
@@ -145,7 +145,7 @@ test('sticker: sizeOf é o inverso de extentOf, o maior tamanho que cabe no exte
 
 // Dies with: the sparkle's pull 0.15 → 0.9 (its control points then leave the tips' circle), SPAN's `star: Math.max(` →
 // `star: Math.min(` (the reach then misses the outer tips), the star's inner vertices 0.52 → 0.6.
-test('sticker: todo ponto do caminho desenhado, em toda pose, fica dentro do alcance menos meia linha', () => {
+test('sticker: every point of the drawn path, in every pose, stays within the reach minus half a line', () => {
   for (const motif of ['star', 'sparkle', 'bolt'] as const) {
     for (const size of [17, 20, 23.5, 24, 36, 39.6, 72]) {
       for (const pose of STICKER_POSES[motif]) {
@@ -187,7 +187,7 @@ const EXPECTED: Record<string, string[]> = {
 
 // Dies with: the chat's bolt share 0.6 → 0.4 (EDGE_SHARE), the label's sparkle 'TR' → 'BR', the border's star edge
 // 'left' → corner 'TL', the round border's sparkle 'BL' → 'BR', the label threshold 96 → 64, the block's star share 0.86 → 0.5.
-test('sticker: os slots de cada tipo no preset do kit, em todo tamanho e nos dois itens escalados do pack', () => {
+test('sticker: the slots of each kind under the kit preset, at every size and on the two scaled items of the pack', () => {
   assert.equal(CASES.length, 34);
   for (const item of CASES) {
     const placements = place(item) as StickerPlacement[];
@@ -211,7 +211,7 @@ test('sticker: os slots de cada tipo no preset do kit, em todo tamanho e nos doi
 
 // Dies with: the border's sparkle corner 'BL' → 'BR', the label's sparkle 'TR' → 'BR' (BR), the round block's star
 // list `['BL', 'TL', 'TR']` → `['BR', 'TL', 'TR']`; the slide's preference for the outside (`range, extent)` → `range, -extent)`).
-test('sticker: nada em BR, à direita nem embaixo; nada em cima nem em TL/TR na moldura retangular; tudo na frente, fora do contorno onde cabe', () => {
+test('sticker: nothing at BR, on the right or at the bottom; nothing on top or at TL/TR on the rectangular border; everything in front, outside the outline where it fits', () => {
   for (const item of CASES) {
     const placements = place(item);
     const {outline} = item.frame;
@@ -243,7 +243,7 @@ test('sticker: nada em BR, à direita nem embaixo; nada em cima nem em TL/TR na 
 });
 
 // Dies with: the round block's free slots taken from cornerSlots instead of slotsOffAccent.
-test('sticker: no bloco redondo com acento, a estrela sai dos slots do arco', () => {
+test('sticker: on the round block with an accent, the star leaves the arc slots', () => {
   const left = place(caseOf('circle', {accent: 'left'}));
   assert.deepEqual(left.map((placement) => `${placement.motif}@${placement.slot}`), ['star@TR']);
   const top = place(caseOf('circle', {accent: 'top'}));
@@ -252,7 +252,7 @@ test('sticker: no bloco redondo com acento, a estrela sai dos slots do arco', ()
 
 // Dies with: the star's nominal per ornamentSize 1 → 0.9, the bolt's 1.1 → 1.0 (STICKER_SIZES), `Math.min(nominalSize, sizeOf(...))`
 // → `sizeOf(...)` (the sparkle at 36.6 px, its 20 px extent's whole size).
-test('sticker: os tamanhos do kit (estrela 36, brilho 36, raio 39,6; a sala corta: 35 no painel da Twitch, 17 nas telas)', () => {
+test('sticker: the kit sizes (star 36, sparkle 36, bolt 39.6; the room cuts them: 35 on the Twitch panel, 17 on the screens)', () => {
   const sizes = (sizeId: string, extra?: Record<string, unknown>) =>
     Object.fromEntries(place(caseOf(sizeId, extra)).map((placement) => [placement.motif, Math.round(placement.size * 10) / 10]));
   assert.deepEqual(sizes('chat-standard'), {star: 36, sparkle: 36, bolt: 39.6});
@@ -273,7 +273,7 @@ test('sticker: os tamanhos do kit (estrela 36, brilho 36, raio 39,6; a sala cort
 
 // Dies with: the bolt's minimum 30 → 20 (bolt kept at ornamentSize 26), the sparkle's 20 → 16 (kept at 19), the hero rule
 // `Math.min(heroFloor, …)` → `heroFloor` (the star dropped at 19).
-test('sticker: o secundário abaixo do mínimo sai; a estrela fica com o tamanho dela', () => {
+test('sticker: a secondary below its minimum drops out; the star keeps its own size', () => {
   const chat = caseOf('chat-standard');
   const motifs = (ornamentSize: number) => place(chat, ornamentSize).map((placement) => `${placement.motif}:${Math.round(placement.size * 1e6) / 1e6}`);
   // 26 px: the bolt asks 28.6 px (< 30) and drops; the sparkle keeps its 26.
@@ -290,7 +290,7 @@ test('sticker: o secundário abaixo do mínimo sai; a estrela fica com o tamanho
 
 // Dies with: the screen's floor SCREEN_STAR_MIN 16 → 20 (fullscreen refused), the tall block's fallback to BL removed
 // (`corner(frame, 'BL')],` dropped from its hero list), `if (!hero) return [];` → `if (!hero && false) return [];`.
-test('sticker: sem lugar para a estrela, place devolve []; a estrela do bloco alto cai para BL quando a borda de cima não cabe', () => {
+test('sticker: with no room for the star, place returns []; the star of the tall block falls back to BL when the top edge does not fit', () => {
   const chat = caseOf('chat-standard');
   assert.deepEqual(placeSticker({...chat.frame, keepOut: [chat.frame.canvas]}, 36), []);
   // The screens keep their 17 px star (8.5 of room, over the 16 px floor).
@@ -306,7 +306,7 @@ test('sticker: sem lugar para a estrela, place devolve []; a estrela do bloco al
 
 // Dies with: `STEPS_PER_SECOND = 8` → `6`, `Math.floor((inLoop * steps) / durationInFrames)` → `Math.round(…)`,
 // `((frame % durationInFrames) + durationInFrames) % durationInFrames` → `frame % durationInFrames`.
-test('sticker: o passo k(f) = floor(f·S/n), S = 96 a 12 s; 8 e 7 quadros por passo em alternância, também na emenda', () => {
+test('sticker: the step k(f) = floor(f·S/n), S = 96 at 12 s; 8 and 7 frames per step in turn, across the seam too', () => {
   const n = 720;
   const steps = stepsPerLoop(12);
   assert.equal(steps, 96);
@@ -327,7 +327,7 @@ test('sticker: o passo k(f) = floor(f·S/n), S = 96 a 12 s; 8 e 7 quadros por pa
 // Dies with: the half-frame blend `from.turn + (to.turn - from.turn) * blend` → `from.turn`, `Math.floor(frameIndex)` →
 // `Math.round(frameIndex)` (frame 7.5 then blends from frame 8). Frames 6 and 718 sit just before a step: the blend's `stepAt(whole + 1` →
 // `stepAt(whole + 2` blends toward the step after the next one.
-test('sticker: no meio quadro, cada campo é a média exata dos dois quadros inteiros; nos inteiros, a pose pura', () => {
+test('sticker: on a half frame, each field is the exact mean of the two whole frames; on whole frames, the pure pose', () => {
   const item = caseOf('chat-standard');
   for (const seed of [23, 4, 77]) {
     for (const whole of [0, 6, 7, 14, 22, 300, 712, 718, 719]) {
@@ -356,7 +356,7 @@ test('sticker: no meio quadro, cada campo é a média exata dos dois quadros int
 
 // Dies with: the table's `% table.length` removed (frame 720 reads past the table), the stepAt modulo removed (frame
 // −711 reads step −95).
-test('sticker: o quadro n é o quadro 0, e a tabela segue para o sucessor de sempre na emenda', () => {
+test('sticker: frame n is frame 0, and the table goes on to its usual successor at the seam', () => {
   for (const item of [caseOf('chat-standard'), caseOf('lower-third'), caseOf('webcam-16x9')]) {
     const n = framesOf(item.props);
     assert.deepEqual(build(item, n), build(item, 0), item.label);
@@ -378,7 +378,7 @@ test('sticker: o quadro n é o quadro 0, e a tabela segue para o sucessor de sem
 
 // Dies with: the hero's offset `anchor === 0 ? 0 :` removed (the star reads a seeded offset), the tables' first pose
 // changed (`{turn: 0, scale: 1}, {turn: 5` → `{turn: 5, scale: 0.95}, {turn: 0`).
-test('sticker: no quadro 0 a estrela está em repouso, em todo tamanho e semente; os outros saem do sorteio', () => {
+test('sticker: at frame 0 the star is at rest, at every size and seed; the others come from the draw', () => {
   const offsets = new Set<string>();
   const mirrored = new Set<number>();
   for (const item of CASES) {
@@ -401,7 +401,7 @@ test('sticker: no quadro 0 a estrela está em repouso, em todo tamanho e semente
 
 // Dies with: the mirror drawn for stars only (`const mirrorDraw = random();` → `const mirrorDraw = motif === 'star' ? random() : 0;`:
 // the bolt then reads the sparkle's spare value), seedOffset 100 → 120.
-test('sticker: o sorteio, dois valores por enfeite (deslocamento e espelho), usados ou não, do fluxo seed + 503 + 100', () => {
+test('sticker: the draw, two values per ornament (offset and mirror), used or not, from the stream seed + 503 + 100', () => {
   const item = caseOf('chat-standard');
   for (const seed of [0, 5, 23, 61, 200]) {
     const random = ornamentRandom(seed, {seedOffset: 100});
@@ -423,7 +423,7 @@ test('sticker: o sorteio, dois valores por enfeite (deslocamento e espelho), usa
 
 // Dies with: `light: 0` → `light: 2`, STICKER_RIM 0 → 4 (the kit's rim), `layer: 'front'` → `layer: 'back'`, the reach at
 // the pose's scale → at scale 1, the bolt's fill `bolt` → `sparkle`.
-test('sticker: todo elemento na frente, sem luz, aro 0, linha de tinta, dentro do extent; cores pela paleta (1, 2 e 3 cores)', () => {
+test('sticker: every element in front, no light, rim 0, an ink line, within the extent; colours from the palette (1, 2 and 3 colours)', () => {
   for (const item of CASES) {
     const placements = place(item);
     for (const frame of [0, 3.5, 7.5, 100, 359.25, 719]) {
@@ -462,7 +462,7 @@ const renderOf = (element: StickerOrnamentElement) => {
 
 // Dies with: the rim drawn only `element.rim > 99`, its width `element.line + 2 * element.rim` → `element.line`, the turn
 // left out of the transform (`rotate(${n(element.angle)})` → `rotate(0)`), the stroke `element.ink` → `element.fill`.
-test('sticker: o desenho de um elemento, com a linha de tinta por cima e o aro creme por baixo quando rim > 0', () => {
+test('sticker: the drawing of one element, with the ink line on top and the cream rim underneath when rim > 0', () => {
   const [star] = build(caseOf('chat-standard'), 23);
   const plain = renderOf(star!);
   assert.match(plain, new RegExp(`transform="translate\\(${svgNumber(star!.x)} ${svgNumber(star!.y)}\\) rotate\\(${svgNumber(star!.angle)}\\)"`));
@@ -483,7 +483,7 @@ test('sticker: o desenho de um elemento, com a linha de tinta por cima e o aro c
 // two poses), written here as literals so that no snapshot rewritten in the same phase stands in for them.
 // Dies with: `star: -14` → `star: 14` in MOTIF_TILT, `[0.96, 0.4]` → `[0.9, 0.4]` in BOLT_POINTS,
 // `{turn: 6, scale: 0.92}` → `{turn: 6, scale: 0.8}` in the star's poses.
-test('sticker: as constantes de desenho são as do mock aprovado (inclinação, contorno do raio, poses)', () => {
+test('sticker: the drawing constants are those of the approved mock (tilt, bolt outline, poses)', () => {
   assert.deepEqual(MOTIF_TILT, {sparkle: 12, star: -14, bolt: 18});
   assert.deepEqual(BOLT_POINTS, [[0.48, 0], [1, 0], [0.66, 0.4], [0.96, 0.4], [0.2, 1], [0.4, 0.54], [0.04, 0.54]]);
   assert.deepEqual(STICKER_POSES.star, [
@@ -497,7 +497,7 @@ test('sticker: as constantes de desenho são as do mock aprovado (inclinação, 
 // No input of the harness makes this set refuse, so its REFUSAL entry was never read there: a webcam with a 16 px bleed
 // and no title bar has no room for the star (tangent outside a 12 px band), and the schema says so in the harness's words.
 // Dies with: `|terminal|sticker)` → `|terminal)` in the harness's REFUSAL.
-test('sticker: sem lugar para a estrela, a moldura recusa com a frase que o harness documenta', () => {
+test('sticker: with no room for the star, the border refuses with the sentence the harness documents', () => {
   const input = {
     ...PRESETS.border, ...sizeProps(getSize('webcam-16x9')), ornaments: 'sticker', bleed: 16, depth: 0, titleBarHeight: 0, titleButtonSize: 0,
   };
@@ -512,7 +512,7 @@ test('sticker: sem lugar para a estrela, a moldura recusa com a frase que o harn
 // dark as the outline (ChatLoop's default headerLineOpacity is 0.9). Read from the kit's own preset files.
 // Dies with: `"strokeCore": 0,` removed from presets/block-sticker-pop.json; `"headerLineOpacity": 1,` removed from
 // presets/chat-sticker-pop.json.
-test('sticker: os presets do kit desenham a linha índigo cheia, sem núcleo claro e com o divisor do chat opaco', () => {
+test('sticker: the kit presets draw the solid indigo line, with no light core and an opaque chat divider', () => {
   const preset = (kind: string) => JSON.parse(readFileSync(`presets/${kind}-sticker-pop.json`, 'utf8')) as Record<string, unknown>;
   const chat = chatLoopSchema.parse(preset('chat'));
   const block = blockLoopSchema.parse(preset('block'));
@@ -525,7 +525,7 @@ test('sticker: os presets do kit desenham a linha índigo cheia, sem núcleo cla
 // block's gradient runs top to bottom like the approved mock's (strong pink on top), still moving for the speed rule.
 // Dies with: `"props": {"ornamentSize": 24}` → `"props": {"ornamentSize": 36}` in packs/sticker-pop.json; `"fillAngle": 90,`
 // removed from presets/block-sticker-pop.json; the two fill colours swapped back.
-test('sticker: no checkpoint do dono, etiquetas com enfeite de 24 px e o degradê da caixa de cima para baixo', () => {
+test('sticker: at the owner\'s checkpoint, labels with 24 px ornaments and the box gradient running top to bottom', () => {
   const pack = JSON.parse(readFileSync('packs/sticker-pop.json', 'utf8')) as {items: {preset: string; sizes?: string[]; variant?: string; props?: Record<string, unknown>}[]};
   const blocks = pack.items.filter((item) => item.preset === 'block-sticker-pop' && item.variant === undefined);
   const sized = blocks.filter((item) => item.props?.ornamentSize !== undefined);

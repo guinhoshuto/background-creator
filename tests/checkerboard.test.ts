@@ -61,7 +61,7 @@ const assertCovered = (from: CheckerSquare[], to: CheckerSquare[], message: stri
     const twin = [-1, 0, 1].some((a) => [-1, 0, 1].some((b) =>
       (buckets.get(`${Math.round(square.x) + a},${Math.round(square.y) + b}`) ?? [])
         .some((other) => Math.abs(other.x - square.x) < 1e-6 && Math.abs(other.y - square.y) < 1e-6)));
-    assert.ok(twin, `${message}: quadrado em (${square.x}, ${square.y}) sem par`);
+    assert.ok(twin, `${message}: square at (${square.x}, ${square.y}) has no twin`);
   }
 };
 
@@ -70,7 +70,7 @@ const assertSteadyStep = (props: CheckerboardLoopProps, frame: number, length: n
   const {x: dx, y: dy} = frameTravel(props, length);
   const moved = getCheckerboardScene(props, frame, length).map((square) => ({...square, x: square.x + dx, y: square.y + dy}));
   const next = getCheckerboardScene(props, frame + 1, length);
-  const message = `${props.direction} a ${props.angle}°: o frame ${frame + 1} não é o frame ${frame} deslocado`;
+  const message = `${props.direction} at ${props.angle}°: frame ${frame + 1} is not frame ${frame} shifted`;
   assertCovered(next, moved, message);
   assertCovered(moved, next, message);
 };
@@ -157,7 +157,7 @@ const assertBoard = (
     if (Math.min(column - Math.floor(column), Math.ceil(column) - column) * size < 2e-3) continue;
     if (Math.min(row - Math.floor(row), Math.ceil(row) - row) * size < 2e-3) continue;
     const coloured = (Math.floor(column) + Math.floor(row)) % 2 === 0;
-    assert.equal(inside(x, y), coloured, `${message}: (${x}, ${y}) deveria ser ${coloured ? 'quadrado' : 'fundo'}`);
+    assert.equal(inside(x, y), coloured, `${message}: (${x}, ${y}) should be ${coloured ? 'square' : 'background'}`);
   }
 };
 
@@ -165,9 +165,9 @@ const assertBoard = (
 const drawnBoard = (props: CheckerboardLoopProps, frame: number, durationInFrames: number) => {
   const markup = renderToStaticMarkup(createElement(CheckerboardFrame, {props, frame, durationInFrames}));
   const paths = [...markup.matchAll(/<path d="([^"]*)" fill="([^"]*)"/g)];
-  assert.equal(paths.length, 1, 'o tabuleiro inteiro é um único path');
+  assert.equal(paths.length, 1, 'the whole board is a single path');
   const polygons = paths[0]![1]!.split('Z').filter(Boolean).map((subpath) => {
-    assert.match(subpath, /^M[^ML]+L[^ML]+L[^ML]+L[^ML]+$/, 'cada quadrado é um contorno fechado de quatro cantos');
+    assert.match(subpath, /^M[^ML]+L[^ML]+L[^ML]+L[^ML]+$/, 'each square is a closed outline of four corners');
     return subpath.slice(1).split('L').map((corner) => {
       const [x, y] = corner.split(' ').map(Number);
       return {x: x!, y: y!};
@@ -176,7 +176,7 @@ const drawnBoard = (props: CheckerboardLoopProps, frame: number, durationInFrame
   return {markup, fill: paths[0]![2]!, polygons};
 };
 
-test('Xadrez: os valores iniciais descrevem oito segundos de tabuleiro diagonal', () => {
+test('Checkerboard: the defaults describe eight seconds of a diagonal board', () => {
   const props = checkerboardLoopSchema.parse({});
   assert.equal(props.durationSeconds, 8);
   assert.equal(props.seed, 1);
@@ -186,30 +186,30 @@ test('Xadrez: os valores iniciais descrevem oito segundos de tabuleiro diagonal'
   assert.equal(props.squareColor, '#222C57');
   assert.equal(props.squareSize, 80);
   assert.equal(props.speed, 40);
-  assert.equal('colors' in props, false, 'as cores vêm de squareColor e backgroundColor, não da paleta compartilhada');
+  assert.equal('colors' in props, false, 'the colours come from squareColor and backgroundColor, not from the shared palette');
   assert.deepEqual(getCompositionMetadata(props), {width: 1920, height: 1080, fps: 60, durationInFrames: 480});
 });
 
-test('Xadrez: um ciclo percorre passos inteiros do tabuleiro, no sentido pedido', () => {
+test('Checkerboard: one cycle covers whole steps of the board, in the requested direction', () => {
   for (const direction of CHECKER_DIRECTIONS) {
     for (const [speed, durationSeconds, squareSize] of [[40, 8, 80], [1, 3.7, 16], [960, 12.25, 480], [37.5, 10, 61.3]]) {
       const props = checkerboardLoopSchema.parse({direction, speed, durationSeconds, squareSize});
       const travel = getCheckerTravel(props);
       const [ux, uy] = DIRECTION_VECTORS[direction];
-      assert.deepEqual([ux, uy], BOARD_SIGNS[direction], `${direction}: vetor da tabela`);
-      assert.ok(travel.steps >= 1, `${direction}: movimento pedido precisa de ao menos um passo`);
-      assert.ok(Number.isInteger(travel.lattice.a) && Number.isInteger(travel.lattice.b), 'diagonais inteiras por ciclo');
+      assert.deepEqual([ux, uy], BOARD_SIGNS[direction], `${direction}: table vector`);
+      assert.ok(travel.steps >= 1, `${direction}: requested motion needs at least one step`);
+      assert.ok(Number.isInteger(travel.lattice.a) && Number.isInteger(travel.lattice.b), 'whole diagonals per cycle');
       // The distance is the one the lattice counts: a = (s, s) and b = (s, −s).
       assert.ok(Math.abs(travel.distance.x - squareSize * (travel.lattice.a + travel.lattice.b)) < 1e-9);
       assert.ok(Math.abs(travel.distance.y - squareSize * (travel.lattice.a - travel.lattice.b)) < 1e-9);
-      assert.equal(Math.sign(travel.distance.x), ux, `${direction}: sentido horizontal`);
-      assert.equal(Math.sign(travel.distance.y), uy, `${direction}: sentido vertical`);
+      assert.equal(Math.sign(travel.distance.x), ux, `${direction}: horizontal direction`);
+      assert.equal(Math.sign(travel.distance.y), uy, `${direction}: vertical direction`);
       // A diagonal moves the same distance on both axes: 45° on the board.
       if (ux !== 0 && uy !== 0) assert.equal(Math.abs(travel.distance.x), Math.abs(travel.distance.y));
       // The shown speed is the closest whole step to the requested one.
       if (travel.steps > 1) {
         const perStep = travel.stepLength / props.durationSeconds;
-        assert.ok(Math.abs(travel.speed - speed) <= perStep / 2 + 1e-9, `${direction}: ${travel.speed} contra ${speed}`);
+        assert.ok(Math.abs(travel.speed - speed) <= perStep / 2 + 1e-9, `${direction}: ${travel.speed} vs ${speed}`);
       }
     }
   }
@@ -231,7 +231,7 @@ test('Xadrez: um ciclo percorre passos inteiros do tabuleiro, no sentido pedido'
   assert.equal(exact.speed, 40);
 });
 
-test('Xadrez: o tabuleiro anda sempre à mesma velocidade, inclusive na emenda', () => {
+test('Checkerboard: the board always moves at the same speed, across the seam too', () => {
   for (const angle of [0, 45, -45, 17.5]) {
     for (const direction of CHECKER_DIRECTIONS) {
       const props = checkerboardLoopSchema.parse({direction, angle, seed: 2026, speed: 90, squareSize: 64});
@@ -253,7 +253,7 @@ test('Xadrez: o tabuleiro anda sempre à mesma velocidade, inclusive na emenda',
   for (const frame of [0, 91, durationInFrames - 1]) assertSteadyStep(gif, frame, durationInFrames);
 });
 
-test('Xadrez: cada direção move o tabuleiro para o lado que o nome diz, girado com a inclinação', () => {
+test('Checkerboard: each direction moves the board the way its name says, turned with the tilt', () => {
   for (const angle of [0, 30, -45]) {
     for (const direction of CHECKER_DIRECTIONS) {
       const props = checkerboardLoopSchema.parse({direction, angle, speed: 60});
@@ -261,11 +261,11 @@ test('Xadrez: cada direção move o tabuleiro para o lado que o nome diz, girado
       const [boardX, boardY] = BOARD_SIGNS[direction]!;
       const meant = turn(boardX, boardY, angle);
       // Same line, same side: the seen step is a positive multiple of the named direction, turned.
-      assert.ok(Math.abs(seen.x * meant.y - seen.y * meant.x) < 1e-6, `${direction} a ${angle}°: fora da linha`);
-      assert.ok(seen.x * meant.x + seen.y * meant.y > 0, `${direction} a ${angle}°: sentido`);
+      assert.ok(Math.abs(seen.x * meant.y - seen.y * meant.x) < 1e-6, `${direction} at ${angle}°: off the line`);
+      assert.ok(seen.x * meant.x + seen.y * meant.y > 0, `${direction} at ${angle}°: side`);
       if (angle === 0) {
-        assert.equal(Math.sign(Math.round(seen.x * 1e6)), boardX, `${direction}: lado horizontal na tela`);
-        assert.equal(Math.sign(Math.round(seen.y * 1e6)), boardY, `${direction}: lado vertical na tela`);
+        assert.equal(Math.sign(Math.round(seen.x * 1e6)), boardX, `${direction}: horizontal side on screen`);
+        assert.equal(Math.sign(Math.round(seen.y * 1e6)), boardY, `${direction}: vertical side on screen`);
       }
     }
   }
@@ -287,14 +287,14 @@ test('Xadrez: cada direção move o tabuleiro para o lado que o nome diz, girado
     const props = checkerboardLoopSchema.parse(readPreset(filename));
     return [filename, seenStep(props, 10, getCompositionMetadata(props).durationInFrames)];
   }));
-  assert.ok(moves['checkerboard-classic.json']!.x > 0 && moves['checkerboard-classic.json']!.y > 0, 'clássico: para baixo e para a direita');
-  assert.ok(moves['checkerboard-diamonds.json']!.x > 0 && Math.abs(moves['checkerboard-diamonds.json']!.y) < 1e-9, 'losangos: para a direita');
+  assert.ok(moves['checkerboard-classic.json']!.x > 0 && moves['checkerboard-classic.json']!.y > 0, 'classic: down and to the right');
+  assert.ok(moves['checkerboard-diamonds.json']!.x > 0 && Math.abs(moves['checkerboard-diamonds.json']!.y) < 1e-9, 'diamonds: to the right');
   const tilted = moves['checkerboard-tilted.json']!;
-  assert.ok(tilted.x < 0 && tilted.y > 0 && tilted.y < -tilted.x / 3, 'inclinado: para a esquerda, descendo com a fileira');
-  assert.ok(moves['checkerboard-alpha.json']!.y < 0 && Math.abs(moves['checkerboard-alpha.json']!.x) < 1e-9, 'alpha: subindo');
+  assert.ok(tilted.x < 0 && tilted.y > 0 && tilted.y < -tilted.x / 3, 'tilted: to the left, going down with the row');
+  assert.ok(moves['checkerboard-alpha.json']!.y < 0 && Math.abs(moves['checkerboard-alpha.json']!.x) < 1e-9, 'alpha: going up');
 });
 
-test('Xadrez: velocidade alta demais para o tamanho da casa é recusada, nunca exibida ao contrário', () => {
+test('Checkerboard: a speed too high for the square size is refused, never shown running backwards', () => {
   let refused = 0;
   let accepted = 0;
   for (const direction of CHECKER_DIRECTIONS) {
@@ -319,7 +319,7 @@ test('Xadrez: velocidade alta demais para o tamanho da casa é recusada, nunca e
               }
             }
             const name = JSON.stringify(input);
-            if (aliased) assert.equal(result.success, false, `${name}: aliasing aceito`);
+            if (aliased) assert.equal(result.success, false, `${name}: aliasing accepted`);
             if (result.success) {
               accepted++;
               assert.ok(getFrameShare(props, durationInFrames) <= MAX_FRAME_SHARE, name);
@@ -350,7 +350,7 @@ test('Xadrez: velocidade alta demais para o tamanho da casa é recusada, nunca e
       }
     }
   }
-  assert.ok(refused > 0 && accepted > refused, `${accepted} aceitas, ${refused} recusadas`);
+  assert.ok(refused > 0 && accepted > refused, `${accepted} accepted, ${refused} refused`);
   // The limits docs/themes/checkerboard.md quotes for 16 px squares: rows and columns, then diagonals.
   const limitFor = (direction: string, outputFormat: string) => {
     const issue = checkerboardLoopSchema.safeParse({direction, outputFormat, squareSize: 16, speed: 960}).error!.issues[0]!;
@@ -380,12 +380,12 @@ test('Xadrez: velocidade alta demais para o tamanho da casa é recusada, nunca e
       const {durationInFrames} = getCompositionMetadata(props);
       const seen = seenStep(props, 7, durationInFrames);
       const meant = frameTravel(props, durationInFrames);
-      assert.ok(Math.hypot(seen.x - meant.x, seen.y - meant.y) < 1e-6, `${direction} ${outputFormat} a ${fastest} px/s`);
+      assert.ok(Math.hypot(seen.x - meant.x, seen.y - meant.y) < 1e-6, `${direction} ${outputFormat} at ${fastest} px/s`);
     }
   }
 });
 
-test('Xadrez: com velocidade zero o tabuleiro fica parado', () => {
+test('Checkerboard: at speed zero the board stands still', () => {
   for (const direction of CHECKER_DIRECTIONS) {
     const props = checkerboardLoopSchema.parse({direction, speed: 0, angle: 20});
     assert.equal(getCheckerTravel(props).steps, 0);
@@ -398,7 +398,7 @@ test('Xadrez: com velocidade zero o tabuleiro fica parado', () => {
   assert.equal(crawl.speed, 20);
 });
 
-test('Xadrez: o tabuleiro cobre o quadro inteiro, sem falhas nas bordas, em qualquer frame e inclinação', () => {
+test('Checkerboard: the board covers the whole frame, with no gaps at the edges, at any frame and tilt', () => {
   const extremes = [
     {},
     {squareSize: 16},
@@ -415,7 +415,7 @@ test('Xadrez: o tabuleiro cobre o quadro inteiro, sem falhas nas bordas, em qual
     for (const frame of [0, 1, 97, 173, 240, 331, length - 1]) {
       const squares = getCheckerboardScene(props, frame, length);
       const name = `${JSON.stringify(extreme)} frame ${frame}`;
-      assert.equal(squares.length, count, `${name}: a quantidade de lugares é fixa`);
+      assert.equal(squares.length, count, `${name}: the number of places is fixed`);
       for (const square of squares) {
         assert.equal(square.size, props.squareSize);
         assert.equal(square.angle, props.angle);
@@ -426,7 +426,7 @@ test('Xadrez: o tabuleiro cobre o quadro inteiro, sem falhas nas bordas, em qual
   }
 });
 
-test('Xadrez: o path desenhado é o tabuleiro da cena, com a cor e a inclinação pedidas', () => {
+test('Checkerboard: the drawn path is the board of the scene, with the requested colour and tilt', () => {
   const cases = [
     {},
     {angle: -15, direction: 'left', squareSize: 64},
@@ -442,30 +442,30 @@ test('Xadrez: o path desenhado é o tabuleiro da cena, com a cor e a inclinaçã
       const name = `${JSON.stringify(input)} frame ${frame}`;
       const squares = getCheckerboardScene(props, frame, length);
       const {markup, fill, polygons} = drawnBoard(props, frame, length);
-      assert.equal(fill, props.squareColor, `${name}: cor dos quadrados`);
-      assert.equal(polygons.length, squares.length, `${name}: um contorno por quadrado`);
+      assert.equal(fill, props.squareColor, `${name}: square colour`);
+      assert.equal(polygons.length, squares.length, `${name}: one outline per square`);
       // Every drawn square has the side and the tilt asked, corner by corner, within the path's rounding.
       const side = turn(props.squareSize, 0, props.angle);
       const across = turn(0, props.squareSize, props.angle);
       for (const [index, polygon] of polygons.entries()) {
         const [a, b, c, d] = polygon as [Point, Point, Point, Point];
         for (const [from, to, edge] of [[a, b, side], [b, c, across], [d, c, side], [a, d, across]] as const) {
-          assert.ok(Math.hypot(to.x - from.x - edge.x, to.y - from.y - edge.y) < 2e-3, `${name}: quadrado ${index} torto`);
+          assert.ok(Math.hypot(to.x - from.x - edge.x, to.y - from.y - edge.y) < 2e-3, `${name}: square ${index} askew`);
         }
         const square = squares[index]!;
-        assert.ok(Math.hypot((a.x + c.x) / 2 - square.x, (a.y + c.y) / 2 - square.y) < 1e-3, `${name}: quadrado ${index} fora do lugar`);
+        assert.ok(Math.hypot((a.x + c.x) / 2 - square.x, (a.y + c.y) / 2 - square.y) < 1e-3, `${name}: square ${index} out of place`);
       }
       // The drawn polygons, not the scene's centres, make a full board over the whole frame.
-      assertBoard(props, squares, `${name} (desenhado)`, insidePolygons(polygons, props.squareSize));
+      assertBoard(props, squares, `${name} (drawn)`, insidePolygons(polygons, props.squareSize));
       // The alpha rule is the shared one: only a transparent WebM drops the background.
       const transparent = props.transparent && props.outputFormat === 'webm';
-      assert.equal(markup.includes('background-color:transparent'), transparent, `${name}: fundo transparente`);
-      if (!transparent) assert.ok(markup.includes(`background-color:${props.backgroundColor}`), `${name}: cor de fundo`);
+      assert.equal(markup.includes('background-color:transparent'), transparent, `${name}: transparent background`);
+      if (!transparent) assert.ok(markup.includes(`background-color:${props.backgroundColor}`), `${name}: background colour`);
     }
   }
 });
 
-test('Xadrez: a seed só posiciona o tabuleiro, sem mudar tamanho, inclinação ou velocidade', () => {
+test('Checkerboard: the seed only positions the board, without changing size, tilt or speed', () => {
   const base = checkerboardLoopSchema.parse({seed: 1, angle: 10});
   const other = checkerboardLoopSchema.parse({seed: 99, angle: 10});
   assert.notDeepEqual(getCheckerboardScene(base, 0, 480), getCheckerboardScene(other, 0, 480));
@@ -475,7 +475,7 @@ test('Xadrez: a seed só posiciona o tabuleiro, sem mudar tamanho, inclinação 
   assertBoard(other, second!, 'seed 99');
 });
 
-test('Xadrez: calcular frames não altera os parâmetros nem resultados anteriores', () => {
+test('Checkerboard: computing frames changes neither the parameters nor earlier results', () => {
   const props = checkerboardLoopSchema.parse({seed: -2026, angle: -33, direction: 'up-left'});
   const originalProps = structuredClone(props);
   const firstScene = getCheckerboardScene(props, 173, 480);
@@ -487,7 +487,7 @@ test('Xadrez: calcular frames não altera os parâmetros nem resultados anterior
   assert.deepEqual(getCheckerboardScene(props, 173, 480), originalScene);
 });
 
-test('Xadrez: os presets usam o mesmo schema e trazem direções, inclinações e cores diferentes', () => {
+test('Checkerboard: the presets use the same schema and bring different directions, tilts and colours', () => {
   const variations = PRESETS.map((filename) => ({filename, props: checkerboardLoopSchema.strict().parse(readPreset(filename))}));
   assert.equal(new Set(variations.map(({props}) => props.direction)).size, PRESETS.length);
   assert.equal(new Set(variations.map(({props}) => props.angle)).size, 3);
@@ -495,13 +495,13 @@ test('Xadrez: os presets usam o mesmo schema e trazem direções, inclinações 
   assert.deepEqual(variations.filter(({props}) => props.transparent).map(({filename}) => filename), ['checkerboard-alpha.json']);
   for (const {filename, props} of variations) {
     const {durationInFrames} = getCompositionMetadata(props);
-    assert.ok(getCheckerTravel(props).steps >= 1, `${filename}: o tabuleiro precisa se mover`);
+    assert.ok(getCheckerTravel(props).steps >= 1, `${filename}: the board must move`);
     assertSteadyStep(props, durationInFrames - 1, durationInFrames);
     assertBoard(props, getCheckerboardScene(props, 0, durationInFrames), filename);
   }
 });
 
-test('Xadrez: o export mantém a regra de alpha e a duração compartilhadas com o preview', () => {
+test('Checkerboard: the export keeps the alpha rule and the duration it shares with the preview', () => {
   for (const format of ['mp4', 'webm', 'gif'] as const) {
     for (const transparent of [false, true]) {
       const resolved = resolveExport({compositionId: 'CheckerboardLoop', format, props: {transparent}});
@@ -516,7 +516,7 @@ test('Xadrez: o export mantém a regra de alpha e a duração compartilhadas com
   assert.throws(() => resolveExport({compositionId: 'CheckerboardLoop', format: 'mp4', props: {colors: ['#FFFFFF', '#000000']}}));
 });
 
-test('Xadrez: o modo outline desenha só as linhas, com espessura e tracejado, e o fill segue igual', () => {
+test('Checkerboard: outline mode draws only the lines, with width and dashes, and the fill stays the same', () => {
   const durationInFrames = 480;
   const render = (overrides: Partial<CheckerboardLoopProps>) => renderToStaticMarkup(createElement(CheckerboardFrame, {
     props: checkerboardLoopSchema.parse({durationSeconds: 8, ...overrides}), frame: 37, durationInFrames,

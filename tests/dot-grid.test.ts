@@ -46,7 +46,7 @@ const assertCovered = (from: DotElement[], to: DotElement[], message: string) =>
     const twin = [-1, 0, 1].some((a) => [-1, 0, 1].some((b) =>
       (buckets.get(`${Math.round(dot.x) + a},${Math.round(dot.y) + b}`) ?? [])
         .some((other) => Math.abs(other.x - dot.x) < 1e-6 && Math.abs(other.y - dot.y) < 1e-6)));
-    assert.ok(twin, `${message}: ponto em (${dot.x}, ${dot.y}) sem par`);
+    assert.ok(twin, `${message}: dot at (${dot.x}, ${dot.y}) has no twin`);
   }
 };
 
@@ -55,7 +55,7 @@ const assertSteadyStep = (props: DotGridLoopProps, frame: number, length: number
   const {x: dx, y: dy} = frameTravel(props, length);
   const moved = getDotGridScene(props, frame, length).map((dot) => ({...dot, x: dot.x + dx, y: dot.y + dy}));
   const next = getDotGridScene(props, frame + 1, length);
-  const message = `${props.layout} ${props.direction}: o frame ${frame + 1} não é o frame ${frame} deslocado`;
+  const message = `${props.layout} ${props.direction}: frame ${frame + 1} is not frame ${frame} shifted`;
   assertCovered(next, moved, message);
   assertCovered(moved, next, message);
 };
@@ -70,7 +70,7 @@ const rowsOf = (dots: DotElement[]) => {
   return [...rows.values()].map((row) => row.sort((a, b) => a.x - b.x)).sort((a, b) => a[0]!.y - b[0]!.y);
 };
 
-test('Pontos: os valores iniciais descrevem oito segundos de grade diagonal', () => {
+test('Dot grid: the defaults describe eight seconds of a diagonal grid', () => {
   const props = dotGridLoopSchema.parse({});
   assert.equal(props.durationSeconds, 8);
   assert.equal(props.seed, 1);
@@ -81,21 +81,21 @@ test('Pontos: os valores iniciais descrevem oito segundos de grade diagonal', ()
   assert.equal(props.dotSize, 10);
   assert.equal(props.spacing, 48);
   assert.equal(props.speed, 24);
-  assert.equal('colors' in props, false, 'a cor dos pontos vem de dotColor, não da paleta compartilhada');
+  assert.equal('colors' in props, false, 'the dot colour comes from dotColor, not from the shared palette');
   assert.deepEqual(getCompositionMetadata(props), {width: 1920, height: 1080, fps: 60, durationInFrames: 480});
 });
 
-test('Pontos: um ciclo percorre passos inteiros do padrão, no sentido pedido', () => {
+test('Dot grid: one cycle covers whole steps of the pattern, in the requested direction', () => {
   for (const layout of DOT_LAYOUTS) {
     for (const direction of DOT_DIRECTIONS) {
       for (const [speed, durationSeconds, spacing] of [[24, 8, 48], [1, 3.7, 16], [480, 12.25, 240], [37.5, 10, 61.3]]) {
         const props = dotGridLoopSchema.parse({layout, direction, speed, durationSeconds, spacing});
         const travel = getDotTravel(props);
         const [ux, uy] = DIRECTION_VECTORS[direction];
-        assert.ok(travel.steps >= 1, `${layout} ${direction}: movimento pedido precisa de ao menos um passo`);
-        assert.ok(Number.isInteger(travel.cells.x) && Number.isInteger(travel.cells.y), 'células inteiras por ciclo');
-        assert.equal(Math.sign(travel.cells.x), ux, `${layout} ${direction}: sentido horizontal`);
-        assert.equal(Math.sign(travel.cells.y), uy, `${layout} ${direction}: sentido vertical`);
+        assert.ok(travel.steps >= 1, `${layout} ${direction}: requested motion needs at least one step`);
+        assert.ok(Number.isInteger(travel.cells.x) && Number.isInteger(travel.cells.y), 'whole cells per cycle');
+        assert.equal(Math.sign(travel.cells.x), ux, `${layout} ${direction}: horizontal direction`);
+        assert.equal(Math.sign(travel.cells.y), uy, `${layout} ${direction}: vertical direction`);
         // A diagonal moves the same distance on both axes: 45°, whatever the layout.
         if (ux !== 0 && uy !== 0) {
           assert.equal(Math.abs(travel.cells.x * travel.cell.x), Math.abs(travel.cells.y * travel.cell.y));
@@ -103,7 +103,7 @@ test('Pontos: um ciclo percorre passos inteiros do padrão, no sentido pedido', 
         // The shown speed is the closest whole step to the requested one.
         if (travel.steps > 1) {
           const perStep = travel.stepLength / props.durationSeconds;
-          assert.ok(Math.abs(travel.speed - speed) <= perStep / 2 + 1e-9, `${layout} ${direction}: ${travel.speed} contra ${speed}`);
+          assert.ok(Math.abs(travel.speed - speed) <= perStep / 2 + 1e-9, `${layout} ${direction}: ${travel.speed} vs ${speed}`);
         }
       }
     }
@@ -126,7 +126,7 @@ test('Pontos: um ciclo percorre passos inteiros do padrão, no sentido pedido', 
   assert.equal(exact.speed, 24);
 });
 
-test('Pontos: o padrão anda sempre à mesma velocidade, inclusive na emenda', () => {
+test('Dot grid: the pattern always moves at the same speed, across the seam too', () => {
   for (const layout of DOT_LAYOUTS) {
     for (const direction of DOT_DIRECTIONS) {
       const props = dotGridLoopSchema.parse({layout, direction, seed: 2026, speed: 60});
@@ -144,14 +144,14 @@ test('Pontos: o padrão anda sempre à mesma velocidade, inclusive na emenda', (
   for (const frame of [0, 91, durationInFrames - 1]) assertSteadyStep(gif, frame, durationInFrames);
 });
 
-test('Pontos: cada direção move o padrão para o lado que o nome diz, na tela', () => {
+test('Dot grid: each direction moves the pattern the way its name says, on screen', () => {
   for (const layout of DOT_LAYOUTS) {
     for (const direction of DOT_DIRECTIONS) {
       const props = dotGridLoopSchema.parse({layout, direction, speed: 60});
       const seen = seenStep(props, 100, 480);
       const [signX, signY] = SCREEN_SIGNS[direction]!;
-      assert.equal(Math.sign(Math.round(seen.x * 1e6)), signX, `${layout} ${direction}: lado horizontal`);
-      assert.equal(Math.sign(Math.round(seen.y * 1e6)), signY, `${layout} ${direction}: lado vertical`);
+      assert.equal(Math.sign(Math.round(seen.x * 1e6)), signX, `${layout} ${direction}: horizontal side`);
+      assert.equal(Math.sign(Math.round(seen.y * 1e6)), signY, `${layout} ${direction}: vertical side`);
       if (signX !== 0 && signY !== 0) assert.ok(Math.abs(Math.abs(seen.x) - Math.abs(seen.y)) < 1e-9, `${direction}: 45°`);
     }
   }
@@ -160,12 +160,12 @@ test('Pontos: cada direção move o padrão para o lado que o nome diz, na tela'
     const props = dotGridLoopSchema.parse(JSON.parse(readFileSync(new URL(`../presets/${filename}`, import.meta.url), 'utf8')));
     return [filename, seenStep(props, 10, getCompositionMetadata(props).durationInFrames)];
   }));
-  assert.ok(moves['dots-classic.json']!.x > 0 && moves['dots-classic.json']!.y > 0, 'clássico: para baixo e para a direita');
-  assert.ok(moves['dots-alternating.json']!.x < 0 && Math.abs(moves['dots-alternating.json']!.y) < 1e-9, 'alternados: para a esquerda');
-  assert.ok(moves['dots-alpha.json']!.y < 0 && Math.abs(moves['dots-alpha.json']!.x) < 1e-9, 'alpha: subindo');
+  assert.ok(moves['dots-classic.json']!.x > 0 && moves['dots-classic.json']!.y > 0, 'classic: down and to the right');
+  assert.ok(moves['dots-alternating.json']!.x < 0 && Math.abs(moves['dots-alternating.json']!.y) < 1e-9, 'alternating: to the left');
+  assert.ok(moves['dots-alpha.json']!.y < 0 && Math.abs(moves['dots-alpha.json']!.x) < 1e-9, 'alpha: going up');
 });
 
-test('Pontos: velocidade alta demais para o espaçamento é recusada, nunca exibida ao contrário', () => {
+test('Dot grid: a speed too high for the spacing is refused, never shown running backwards', () => {
   const basis = (layout: string, spacing: number) =>
     layout === 'alternating' ? [[spacing, 0], [spacing / 2, spacing]] : [[spacing, 0], [0, spacing]];
   let refused = 0;
@@ -193,7 +193,7 @@ test('Pontos: velocidade alta demais para o espaçamento é recusada, nunca exib
                 }
               }
               const name = JSON.stringify(input);
-              if (aliased) assert.equal(result.success, false, `${name}: aliasing aceito`);
+              if (aliased) assert.equal(result.success, false, `${name}: aliasing accepted`);
               if (result.success) {
                 accepted++;
                 assert.ok(getFrameShare(props, durationInFrames) <= MAX_FRAME_SHARE, name);
@@ -220,7 +220,7 @@ test('Pontos: velocidade alta demais para o espaçamento é recusada, nunca exib
       }
     }
   }
-  assert.ok(refused > 0 && accepted > refused, `${accepted} aceitas, ${refused} recusadas`);
+  assert.ok(refused > 0 && accepted > refused, `${accepted} accepted, ${refused} refused`);
   // The fastest accepted setting at the tightest grid is still read in its own direction.
   for (const layout of DOT_LAYOUTS) {
     for (const direction of DOT_DIRECTIONS) {
@@ -231,13 +231,13 @@ test('Pontos: velocidade alta demais para o espaçamento é recusada, nunca exib
         const {durationInFrames} = getCompositionMetadata(props);
         const seen = seenStep(props, 7, durationInFrames);
         const meant = frameTravel(props, durationInFrames);
-        assert.ok(Math.hypot(seen.x - meant.x, seen.y - meant.y) < 1e-6, `${layout} ${direction} ${outputFormat} a ${fastest} px/s`);
+        assert.ok(Math.hypot(seen.x - meant.x, seen.y - meant.y) < 1e-6, `${layout} ${direction} ${outputFormat} at ${fastest} px/s`);
       }
     }
   }
 });
 
-test('Pontos: com velocidade zero o padrão fica parado', () => {
+test('Dot grid: at speed zero the pattern stands still', () => {
   for (const direction of DOT_DIRECTIONS) {
     const props = dotGridLoopSchema.parse({direction, speed: 0});
     assert.equal(getDotTravel(props).steps, 0);
@@ -250,7 +250,7 @@ test('Pontos: com velocidade zero o padrão fica parado', () => {
   assert.equal(crawl.speed, 6);
 });
 
-test('Pontos: a grade cobre o quadro inteiro, sem falhas nas bordas, em qualquer frame', () => {
+test('Dot grid: the grid covers the whole frame, with no gaps at the edges, at any frame', () => {
   const extremes = [
     {},
     {dotSize: 1, spacing: 16},
@@ -265,26 +265,26 @@ test('Pontos: a grade cobre o quadro inteiro, sem falhas nas bordas, em qualquer
     const count = getDotGridScene(props, 0, 480).length;
     for (const frame of [0, 1, 97, 173, 240, 331, 479]) {
       const dots = getDotGridScene(props, frame, 480);
-      assert.equal(dots.length, count, 'a quantidade de lugares é fixa');
+      assert.equal(dots.length, count, 'the number of places is fixed');
       const rows = rowsOf(dots);
       // The first and last places lie wholly outside the frame, so no dot is ever missing.
-      assert.ok(rows[0]![0]!.y + radius < 0, `${JSON.stringify(extreme)} frame ${frame}: falta fileira em cima`);
-      assert.ok(rows.at(-1)![0]!.y - radius >= HEIGHT, `${JSON.stringify(extreme)} frame ${frame}: falta fileira embaixo`);
+      assert.ok(rows[0]![0]!.y + radius < 0, `${JSON.stringify(extreme)} frame ${frame}: row missing at the top`);
+      assert.ok(rows.at(-1)![0]!.y - radius >= HEIGHT, `${JSON.stringify(extreme)} frame ${frame}: row missing at the bottom`);
       for (let index = 0; index < rows.length; index++) {
         const row = rows[index]!;
-        assert.ok(row[0]!.x + radius < 0, `fileira ${index}: falta ponto à esquerda`);
-        assert.ok(row.at(-1)!.x - radius >= WIDTH, `fileira ${index}: falta ponto à direita`);
+        assert.ok(row[0]!.x + radius < 0, `row ${index}: dot missing on the left`);
+        assert.ok(row.at(-1)!.x - radius >= WIDTH, `row ${index}: dot missing on the right`);
         for (let column = 1; column < row.length; column++) {
-          assert.ok(Math.abs(row[column]!.x - row[column - 1]!.x - props.spacing) < 1e-9, 'passo irregular na fileira');
+          assert.ok(Math.abs(row[column]!.x - row[column - 1]!.x - props.spacing) < 1e-9, 'uneven step within the row');
         }
         if (index === 0) continue;
         const previous = rows[index - 1]!;
-        assert.ok(Math.abs(row[0]!.y - previous[0]!.y - props.spacing) < 1e-9, 'passo irregular entre fileiras');
+        assert.ok(Math.abs(row[0]!.y - previous[0]!.y - props.spacing) < 1e-9, 'uneven step between rows');
         // Aligned rows stack; alternating rows sit half a step over from their neighbours.
         const offset = (((row[0]!.x - previous[0]!.x) % props.spacing) + props.spacing) % props.spacing;
         const expected = props.layout === 'alternating' ? props.spacing / 2 : 0;
         assert.ok(Math.min(Math.abs(offset - expected), props.spacing - Math.abs(offset - expected)) < 1e-9,
-          `fileira ${index}: deslocamento ${offset}, esperado ${expected}`);
+          `row ${index}: offset ${offset}, expected ${expected}`);
       }
       for (const dot of dots) {
         assert.equal(dot.radius, radius);
@@ -294,7 +294,7 @@ test('Pontos: a grade cobre o quadro inteiro, sem falhas nas bordas, em qualquer
   }
 });
 
-test('Pontos: a seed só posiciona a grade, sem mudar espaçamento, tamanho ou velocidade', () => {
+test('Dot grid: the seed only positions the grid, without changing spacing, size or speed', () => {
   const base = dotGridLoopSchema.parse({seed: 1});
   const other = dotGridLoopSchema.parse({seed: 99});
   assert.notDeepEqual(getDotGridScene(base, 0, 480), getDotGridScene(other, 0, 480));
@@ -304,7 +304,7 @@ test('Pontos: a seed só posiciona a grade, sem mudar espaçamento, tamanho ou v
   assert.equal(first![0]!.length, second![0]!.length);
 });
 
-test('Pontos: calcular frames não altera os parâmetros nem resultados anteriores', () => {
+test('Dot grid: computing frames changes neither the parameters nor earlier results', () => {
   const props = dotGridLoopSchema.parse({seed: -2026, layout: 'alternating', direction: 'up-left'});
   const originalProps = structuredClone(props);
   const firstScene = getDotGridScene(props, 173, 480);
@@ -316,7 +316,7 @@ test('Pontos: calcular frames não altera os parâmetros nem resultados anterior
   assert.deepEqual(getDotGridScene(props, 173, 480), originalScene);
 });
 
-test('Pontos: os presets usam o mesmo schema e trazem direções e arranjos diferentes', () => {
+test('Dot grid: the presets use the same schema and bring different directions and layouts', () => {
   const variations = PRESETS.map((filename) => {
     const raw: unknown = JSON.parse(readFileSync(new URL(`../presets/${filename}`, import.meta.url), 'utf8'));
     return {filename, props: dotGridLoopSchema.strict().parse(raw)};
@@ -325,12 +325,12 @@ test('Pontos: os presets usam o mesmo schema e trazem direções e arranjos dife
   assert.deepEqual(new Set(variations.map(({props}) => props.layout)), new Set(DOT_LAYOUTS));
   for (const {filename, props} of variations) {
     const {durationInFrames} = getCompositionMetadata(props);
-    assert.ok(getDotTravel(props).steps >= 1, `${filename}: o padrão precisa se mover`);
+    assert.ok(getDotTravel(props).steps >= 1, `${filename}: the pattern must move`);
     assertSteadyStep(props, durationInFrames - 1, durationInFrames);
   }
 });
 
-test('Pontos: o export mantém a regra de alpha e a duração compartilhadas com o preview', () => {
+test('Dot grid: the export keeps the alpha rule and the duration it shares with the preview', () => {
   for (const format of ['mp4', 'webm', 'gif'] as const) {
     for (const transparent of [false, true]) {
       const resolved = resolveExport({compositionId: 'DotGridLoop', format, props: {transparent}});
