@@ -54,6 +54,8 @@ export type ShipEffects = {
   archiveRootReady: (root: string) => Promise<boolean>;
   /** Size and sha256 of a file already in the archive, null when there is none. */
   archivedFile: (absolute: string) => Promise<{bytes: number; sha256: string} | null>;
+  /** Whether a file is in the archive, without reading it (the seed lookup must not hash a zip on the drive). */
+  archiveHas: (absolute: string) => Promise<boolean>;
   /** Free bytes on the archive root's volume. */
   archiveFreeBytes: (root: string) => Promise<number>;
   /** Copies a local file into the archive through a temporary name, checks size and sha256 of the copy, then renames it. */
@@ -258,6 +260,44 @@ export const archiveTargetOf = (pack: PackToShip, root: string) => {
 
 export const ARCHIVE_WAY_OUT = 'or run without --delete-local';
 
+/** The seed of a build: the archived zip of the version shipped before, or why there is none. */
+export type SeedChoice = {zip: string} | {zip: null; reason: string};
+
+/**
+ * Where a new version's render:pack copies its unchanged files from: the zip (and the .manifest.json beside it)
+ * that --delete-local archived for the version recorded as shipped, when that version is below the one being
+ * shipped. Never fails: a missing drive or file only means a render without a seed, and the root is never created.
+ */
+export const seedOf = async (pack: PackToShip, shipped: ShippedPack | undefined, root: string, effects: Pick<ShipEffects, 'archiveRootReady' | 'archiveHas'>): Promise<SeedChoice> => {
+  const before = shipped?.version;
+  if (shipped === undefined) return {zip: null, reason: 'no version shipped before'};
+  if (before === undefined) return {zip: null, reason: 'the shipped record predates versions, so no archived version is known'};
+  if (before >= pack.version) return {zip: null, reason: `v${before} is the version being shipped, not an earlier one`};
+  if (pack.archiveFolder === undefined) return {zip: null, reason: `looked for the archived v${before}, but packs/${pack.name}.json has no "archiveFolder"`};
+  const target = archiveTargetOf({...pack, version: before}, root);
+  if (!await effects.archiveRootReady(root)) return {zip: null, reason: `looked for ${target.zip}, but ${root} is not there (the drive is not mounted?)`};
+  const missing: string[] = [];
+  for (const file of [target.zip, target.manifest]) if (!await effects.archiveHas(file)) missing.push(path.basename(file));
+  if (missing.length > 0) return {zip: null, reason: `looked for ${target.zip}, but ${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} not in ${target.directory}`};
+  return {zip: target.zip};
+};
+
+/** The log line of a build's seed, which the run and --dry-run share. */
+export const seedLogText = (seed: SeedChoice) => (seed.zip === null ? `render:pack without a seed: ${seed.reason}` : `render:pack seeded from ${seed.zip}`);
+
+/** The reuse count that `render:pack --dry-run --seed` prints: `2 files reused, 1 to render`, or null. */
+export const seedSummaryOf = (output: string) => /^seed .+: (\d+ files? reused, \d+ to render.*)$/m.exec(output)?.[1] ?? null;
+
+/** What --dry-run says about a build's seed, with the reuse count from `render:pack --dry-run --seed <zip>`. */
+export const seedDryRunText = async (pack: PackToShip, seed: SeedChoice, renderDryRun: (args: string[]) => Promise<{code: number; stdout: string; stderr: string}>) => {
+  if (seed.zip === null) return `would run ${seedLogText(seed)}`;
+  const {code, stdout, stderr} = await renderDryRun([pack.name, '--dry-run', '--seed', seed.zip]);
+  const summary = code === 0 ? seedSummaryOf(stdout) : null;
+  if (summary !== null) return `would run ${seedLogText(seed)}: ${summary}`;
+  const why = (stderr.trim() || stdout.trim()).split('\n').at(-1) ?? '';
+  return `would run ${seedLogText(seed)}, but render:pack --dry-run --seed gave no reuse count (exit ${code}${why === '' ? '' : `: ${why}`})`;
+};
+
 /**
  * Why --delete-local cannot archive these packs, or null. Checked for the whole run before any wait, render or
  * upload, and by --dry-run.
@@ -326,10 +366,14 @@ export const shipPack = async (pack: PackToShip, options: ShipOptions, effects: 
     await step(effects, pack.name, 'validate:pack');
   } else {
     await waitForMachine(effects, pack.name);
+    // The version shipped before, archived by --delete-local, so only what changed renders (#29). Looked up after
+    // the wait for the machine, which can last hours, so a drive unmounted meanwhile is seen here, not by render:pack.
+    const seed = await seedOf(pack, shipped, options.archiveRoot ?? DEFAULT_ARCHIVE_ROOT, effects);
     effects.log(`${pack.name}: render:pack (v${pack.version})`);
+    effects.log(`${pack.name}: ${seedLogText(seed)}`);
     await effects.rendering(pack.name);
     // A chain runs unattended: a dip in free space waits for the disk instead of stopping it (BGC-41).
-    await step(effects, pack.name, 'render:pack', ['--wait-disk']);
+    await step(effects, pack.name, 'render:pack', ['--wait-disk', ...(seed.zip === null ? [] : ['--seed', seed.zip])]);
     effects.log(`${pack.name}: validate:pack`);
     await step(effects, pack.name, 'validate:pack');
     effects.log(`${pack.name}: zip:pack`);
@@ -408,6 +452,14 @@ export const archivedFileOn = async (absolute: string) => {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
+  }
+};
+
+export const archiveHasOn = async (absolute: string) => {
+  try {
+    return (await stat(absolute)).isFile();
+  } catch {
+    return false;
   }
 };
 
