@@ -478,7 +478,7 @@ test('Round: the speed stays continuous at the seam on the large circle too, wit
     const angle = 2 * Math.PI * (t + 0.05 * Math.sin(Math.PI * t));
     return [{x: 200 * Math.cos(angle), y: 200 * Math.sin(angle), opacity: 1}];
   };
-  assert.throws(() => assertSeamVelocity('quebra', kinked), /velocidade/);
+  assert.throws(() => assertSeamVelocity('kink', kinked), /kink seed -?\d+ 0\.[xy]: velocity/);
 });
 
 // ── The round webcam's mask ─────────────────────────────────────────────────────────────────
