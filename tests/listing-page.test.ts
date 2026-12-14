@@ -101,7 +101,7 @@ test('a zip shipped before versioning ships guide.pdf', () => {
 });
 
 test('a pack not shipped, a manifest past the shipped version, or missing media is refused with the way out', () => {
-  assert.match(planProblems({shipped: undefined}), /fake-kit was never shipped.*npm run ship:pack -- fake-kit/);
+  assert.match(planProblems({shipped: undefined}), /fake-kit was never shipped.*npm run ship:pack -- fake-kit \(its zip already on R2 without a record: npm run ship:pack -- fake-kit --record\)/);
   assert.match(planProblems({manifestVersion: 2}), /packs\/fake-kit\.json is at version 2 but v1 is the one shipped/);
   const media = planProblems({thumbFiles: ['sheet.jpg', 'fake-kit-guide-v2.pdf']});
   assert.match(media, /no listing photos \(NN-<template>\.jpg\) in thumbs\/fake-kit/);

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {spawn, spawnSync} from 'node:child_process';
-import {chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {packCounter, parsePackManifest} from '../scripts/pack-plan';
 import {
-  ARCHIVE_MARGIN_BYTES, MACHINE_WAIT_MS, archiveHasOn, archiveRootReadyOn, copyToArchiveOn, decideShip, parseLsjson, parseLsjsonTree, parsePs, publicUrlOf, seedDryRunText, seedSummaryOf, shipPacks, signalReport, signalSuspects, uploadArgs, watchEntryOf,
+  ARCHIVE_MARGIN_BYTES, MACHINE_WAIT_MS, archiveHasOn, archiveRootReadyOn, copyToArchiveOn, decideShip, defaultShipStateFile, gitCommonDirOf, parseLsjson, parseLsjsonTree, parsePs, publicUrlOf, recordShipped, seedDryRunText, seedSummaryOf, shipPacks, shipStateFileOf, signalReport, signalSuspects, uploadArgs, watchEntryOf,
   type LinkAnswer, type RemoteFile, type ShipEffects, type ShippedPack, type ShipState,
 } from '../scripts/ship-plan';
 
@@ -77,7 +77,9 @@ const world = ({npmCodes = {}, uploadBytes, busy = [], state = {}, version = 1, 
     },
     remoteList: async (directory) => [...(w.remote.get(directory) ?? [])],
     remoteTree: async (directory) => [...w.remote].filter(([folder]) => folder.startsWith(`${directory}/`))
-      .flatMap(([folder, files]) => files.map((file) => ({name: `${folder.slice(directory.length + 1)}/${file.name}`, size: file.size}))),
+      .flatMap(([folder, files]) => files.map((file) => ({...file, name: `${folder.slice(directory.length + 1)}/${file.name}`}))),
+    // The fake R2 holds sizes only: every zip hashes to SHA unless a test says otherwise.
+    remoteSha256: async (key) => {w.calls.push(`hash ${key}`); return SHA;},
     upload: async (relative, key) => {
       w.calls.push(`upload ${relative} ${key}`);
       const directory = key.slice(0, key.lastIndexOf('/'));
@@ -105,6 +107,17 @@ const world = ({npmCodes = {}, uploadBytes, busy = [], state = {}, version = 1, 
     rendering: async (pack) => {w.trail.push(`watch ${pack}`);},
   };
   return w;
+};
+
+/**
+ * A fake rclone in `dir`: `lsjson` answers `tree` (rclone's own entries) for any folder, and anything else fails with
+ * exit 9, so a CLI test never reaches R2. Returns its path, for RCLONE.
+ */
+const fakeRclone = (dir: string, tree: object[] = []) => {
+  const file = path.join(dir, 'fake-rclone');
+  writeFileSync(file, `#!/bin/sh\nif [ "$1" = lsjson ]; then cat <<'EOF'\n${JSON.stringify(tree)}\nEOF\nexit 0; fi\necho "fake rclone refuses: $*" >&2\nexit 9\n`);
+  chmodSync(file, 0o755);
+  return file;
 };
 
 const options = {remote: 'cf-r2:etsy', deleteLocal: false, archiveRoot: ARCHIVE_ROOT};
@@ -243,6 +256,8 @@ test('a remote folder that already holds something else is never written to', as
 test('resume: the same bytes already on R2 are not uploaded again', async () => {
   const w = world();
   w.remote.set('cf-r2:etsy/packs/kit/abcdef01', [{name: 'kit-overlay-pack-v1.zip', size: 1000}]);
+  // What a stopped run leaves; with nothing local, the version on R2 would be refused for want of its record.
+  w.local.set('out/packs/kit', {bytes: 0, sha256: ''});
   assert.equal((await shipPacks([KIT], options, w.effects)).code, 0);
   assert(!w.calls.some((call) => call.startsWith('upload')));
   assert.equal(w.state.kit?.key, KEY);
@@ -473,6 +488,8 @@ test('a version below the one shipped is refused before any step', async () => {
 test('the same version already on R2 with other content is refused: the version was not raised', async () => {
   const w = world();
   w.remote.set('cf-r2:etsy/packs/kit/99999999', [{name: 'kit-overlay-pack-v1.zip', size: 800}]);
+  // A changed pack folder, rendered again over the shipped version (with nothing local, the run stops before the render).
+  w.local.set('out/packs/kit', {bytes: 0, sha256: ''});
   assert.equal((await shipPacks([KIT], {...options, deleteLocal: true}, w.effects)).code, 1);
   assert(!w.calls.some((call) => call.startsWith('upload') || call.startsWith('rm ')));
   assert(w.logs.some((line) => /kit-overlay-pack-v1\.zip is already on R2 with other content \(cf-r2:etsy\/packs\/kit\/99999999\/kit-overlay-pack-v1\.zip\).*Raise "version"/.test(line)));
@@ -481,7 +498,7 @@ test('the same version already on R2 with other content is refused: the version 
 
 test('decideShip: skip, resume, zipped and build, the answer the run and --dry-run share', async () => {
   const w = world();
-  const decide = async (state: ShipState, version = 1) => (await decideShip({name: 'kit', version}, state, w.effects)).action;
+  const decide = async (state: ShipState, version = 1) => (await decideShip({name: 'kit', version}, state, w.effects, options.remote)).action;
   assert.equal(await decide({}), 'build');
   assert.equal(await decide({kit: SHIPPED_V1}), 'skip');
   assert.equal(await decide({kit: SHIPPED_V1}, 2), 'build');
@@ -495,11 +512,122 @@ test('decideShip: skip, resume, zipped and build, the answer the run and --dry-r
   assert.deepEqual(w.calls, ['npm zip:pack kit --check', 'npm zip:pack kit --check']);
   const zipped = world({npmCodes: {'zip:pack --check': 0}});
   zipped.local.set(ZIP, {bytes: 1000, sha256: SHA});
-  assert.deepEqual(await decideShip(KIT, {}, zipped.effects), {action: 'zipped'});
-  assert.deepEqual(await decideShip(KIT, {kit: {...SHIPPED_V1, sha256: OTHER_SHA}}, zipped.effects), {action: 'zipped', shipped: {...SHIPPED_V1, sha256: OTHER_SHA}});
+  assert.deepEqual(await decideShip(KIT, {}, zipped.effects, options.remote), {action: 'zipped'});
+  assert.deepEqual(await decideShip(KIT, {kit: {...SHIPPED_V1, sha256: OTHER_SHA}}, zipped.effects, options.remote), {action: 'zipped', shipped: {...SHIPPED_V1, sha256: OTHER_SHA}});
   // A raised version checks its own zip, never the one shipped before.
-  assert.equal((await decideShip({name: 'kit', version: 2}, {kit: SHIPPED_V1}, zipped.effects)).action, 'build');
+  assert.equal((await decideShip({name: 'kit', version: 2}, {kit: SHIPPED_V1}, zipped.effects, options.remote)).action, 'build');
   await assert.rejects(decide({kit: SHIPPED_V1}, 0), /set "version" to 2/);
+});
+
+// Checkered Backgrounds v2: on R2 since 2026-11-10, its record gone with the worktree that shipped it (2026-11-28).
+const ON_R2_FOLDER = 'cf-r2:etsy/packs/kit/abcdef01';
+const ON_R2 = {name: 'kit-overlay-pack-v1.zip', size: 1000, modTime: '2026-11-10T03:28:00.349324798-04:00'};
+
+test('a version on R2 without its record, and nothing local, stops before any render and points at --record', async () => {
+  // No record, or one from before versions, whose key names another zip.
+  for (const state of [{}, {kit: {sha256: OTHER_SHA, key: 'cf-r2:etsy/packs/kit/99999999/kit-overlay-pack.zip', url: 'u', bytes: 5, shippedAt: 'x'}}] as ShipState[]) {
+    const w = world({state});
+    w.remote.set(ON_R2_FOLDER, [ON_R2]);
+    assert.equal((await shipPacks([KIT, NEXT], options, w.effects)).code, 1);
+    // No render, no upload, no record, and the next pack never starts.
+    assert.deepEqual(w.calls, []);
+    assert.deepEqual(w.state, state);
+    const failed = w.logs.find((line) => line.startsWith('FAILED kit: ')) ?? '';
+    assert(failed.includes(`kit: v1 is already on R2 (${KEY}), but state.json has no record of it`), w.logs.join('\n'));
+    assert(failed.endsWith('npm run ship:pack -- kit --record; or raise "version" in packs/kit.json for a new delivery.'), failed);
+    assert(w.logs.includes('not started: next'));
+  }
+  // The record of an earlier version does not stand for this one.
+  const earlier = world({state: {kit: SHIPPED_V1}});
+  earlier.remote.set('cf-r2:etsy/packs/kit/abcdef01', [{name: 'kit-overlay-pack-v2.zip', size: 1000}]);
+  await assert.rejects(decideShip({name: 'kit', version: 2}, earlier.state, earlier.effects, options.remote), /v2 is already on R2 .* --record; or raise "version"/);
+  // Another version on R2, or another pack's zip, is not this version: a first ship builds.
+  const other = world();
+  other.remote.set('cf-r2:etsy/packs/kit/99999999', [{name: 'kit-overlay-pack-v2.zip', size: 5}]);
+  other.remote.set('cf-r2:etsy/packs/kits/abcdef01', [ON_R2]);
+  assert.equal((await decideShip(KIT, {}, other.effects, options.remote)).action, 'build');
+  // With the pack folder still here the build only fills it in, and the upload finds the same bytes: no refusal.
+  const local = world();
+  local.remote.set(ON_R2_FOLDER, [ON_R2]);
+  local.local.set('out/packs/kit', {bytes: 0, sha256: ''});
+  assert.equal((await shipPacks([KIT], options, local.effects)).code, 0);
+  assert(local.logs.includes(`kit: ${KEY} already holds these 1000 B, no upload`), local.logs.join('\n'));
+  assert.equal(local.state.kit?.key, KEY);
+});
+
+test('--record writes the record of a version already on R2: sha256 streamed from R2, link checked, no render and no upload', async () => {
+  const w = world();
+  w.remote.set(ON_R2_FOLDER, [ON_R2]);
+  const record = await recordShipped(KIT, options.remote, w.effects);
+  const expected: ShippedPack = {version: 1, sha256: SHA, key: KEY, url: SHIPPED_V1.url, bytes: 1000, shippedAt: '2026-11-10T07:28:00.349Z'};
+  assert.deepEqual(record, expected);
+  assert.deepEqual(w.state, {kit: expected});
+  assert.deepEqual(w.calls, [`hash ${KEY}`]);
+  assert.deepEqual(w.heads, [SHIPPED_V1.url]);
+  assert(w.logs.some((line) => line.startsWith(`kit: recorded v1, already on R2, with no render and no upload: ${SHIPPED_V1.url} (1000 B, uploaded 2026-11-10T07:28:00.349Z)`)), w.logs.join('\n'));
+  // After it, the run skips the version as shipped, with nothing local left.
+  assert.equal((await decideShip(KIT, w.state, w.effects, options.remote)).action, 'skip');
+  // Recorded already: nothing is read again.
+  const again = world({state: {kit: SHIPPED_V1}});
+  assert.deepEqual(await recordShipped(KIT, options.remote, again.effects), SHIPPED_V1);
+  assert.deepEqual([again.calls, again.heads], [[], []]);
+  // Without ModTime the record takes the time of the run.
+  const untimed = world();
+  untimed.remote.set(ON_R2_FOLDER, [{name: ON_R2.name, size: 1000}]);
+  assert.equal((await recordShipped(KIT, options.remote, untimed.effects)).shippedAt, '2026-10-04T12:00:00.000Z');
+});
+
+test('--record refuses, recording nothing: not on R2, on R2 twice, a hash that is not its folder\'s, a failing link, a newer record', async () => {
+  const refused = async (w: World, pattern: RegExp) => {
+    const before = structuredClone(w.state);
+    await assert.rejects(recordShipped(KIT, options.remote, w.effects), pattern);
+    assert.deepEqual(w.state, before);
+  };
+  await refused(world(), /kit-overlay-pack-v1\.zip is not on R2 under cf-r2:etsy\/packs\/kit\/, so there is nothing to record; ship it/);
+  const twice = world();
+  twice.remote.set(ON_R2_FOLDER, [ON_R2]);
+  twice.remote.set('cf-r2:etsy/packs/kit/99999999', [ON_R2]);
+  await refused(twice, /is on R2 more than once/);
+  const otherHash = world();
+  otherHash.remote.set(ON_R2_FOLDER, [ON_R2]);
+  otherHash.effects.remoteSha256 = async () => OTHER_SHA;
+  await refused(otherHash, /does not start with its folder name abcdef01; nothing was recorded/);
+  const badLink = world({linkAnswer: {redirects: [], status: 404, length: null}});
+  badLink.remote.set(ON_R2_FOLDER, [ON_R2]);
+  await refused(badLink, /does not serve the zip: 404; final status 404/);
+  const shortLink = world({linkAnswer: {redirects: [], status: 200, length: '999'}});
+  shortLink.remote.set(ON_R2_FOLDER, [ON_R2]);
+  await refused(shortLink, /content-length 999, expected 200 with 1000 B/);
+  const newer = world({state: {kit: {...SHIPPED_V1, version: 2}}});
+  newer.remote.set(ON_R2_FOLDER, [ON_R2]);
+  await refused(newer, /v2 is recorded .* a record never goes back/);
+  assert.deepEqual(newer.calls, []);
+});
+
+test('the record lives in the main checkout\'s .cache/ship-pack/, from a worktree too', () => {
+  assert.equal(shipStateFileOf('/w/item185', '/r/background-creator/.git'), '/r/background-creator/.cache/ship-pack/state.json');
+  assert.equal(shipStateFileOf('/r/background-creator', '/r/background-creator/.git'), '/r/background-creator/.cache/ship-pack/state.json');
+  // Outside git, or a layout without .git, the checkout keeps its own.
+  assert.equal(shipStateFileOf('/x/export', null), '/x/export/.cache/ship-pack/state.json');
+  assert.equal(shipStateFileOf('/x/export', '/x/repo.git'), '/x/export/.cache/ship-pack/state.json');
+  // This checkout, worktree or not: the folder named is the one holding the .git folder.
+  if (gitCommonDirOf(root) !== null) {
+    const checkout = path.resolve(path.dirname(defaultShipStateFile(root)), '..', '..');
+    assert(statSync(path.join(checkout, '.git')).isDirectory(), checkout);
+    // ship:pack reads that one, and says so; the fake rclone's zip on R2 stops it before any render (it only reads).
+    const scratch = mkdtempSync(path.join(os.tmpdir(), 'ship-state-'));
+    try {
+      const pack = 'halloween-cobweb';
+      const {version} = JSON.parse(readFileSync(path.join(root, 'packs', `${pack}.json`), 'utf8')) as {version: number};
+      const rclone = fakeRclone(scratch, [{Path: `29665b30/${pack}-overlay-pack-v${version}.zip`, Name: 'z', Size: 10, IsDir: false}]);
+      const env: NodeJS.ProcessEnv = {...process.env, RCLONE: rclone};
+      delete env.SHIP_PACK_LOG_DIR;
+      const dry = spawnSync('npx', ['tsx', 'scripts/ship-pack.ts', pack, '--dry-run'], {cwd: root, encoding: 'utf8', env});
+      assert.equal(dry.stdout.split('\n')[0], `state: ${defaultShipStateFile(root)}`, dry.stdout + dry.stderr);
+    } finally {
+      rmSync(scratch, {recursive: true, force: true});
+    }
+  }
 });
 
 test('a busy machine waits, logging each new reason once', async () => {
@@ -516,16 +644,55 @@ test('rclone: copyto with the bucket check off, and lsjson read without folders'
   assert.deepEqual(parseLsjson(answer), [{name: 'kit.zip', size: 1080722880}]);
   const tree = '[\n{"Path":"5965039d/kit-overlay-pack.zip","Name":"kit-overlay-pack.zip","Size":10,"IsDir":false}\n]';
   assert.deepEqual(parseLsjsonTree(tree), [{name: '5965039d/kit-overlay-pack.zip', size: 10}]);
+  // ModTime, when rclone gives it, is the upload's time that --record keeps.
+  const timed = '[{"Path":"a/k.zip","Name":"k.zip","Size":10,"ModTime":"2026-11-10T03:28:00.349324798-04:00","IsDir":false}]';
+  assert.deepEqual(parseLsjsonTree(timed), [{name: 'a/k.zip', size: 10, modTime: '2026-11-10T03:28:00.349324798-04:00'}]);
 });
 
 test('the command refuses before any step: --help lists the options, files and unknown packs are refused', () => {
   const cli = (...args: string[]) => spawnSync('npx', ['tsx', 'scripts/ship-pack.ts', ...args], {cwd: root, encoding: 'utf8'});
   const help = cli('--help');
   assert.equal(help.status, 0);
-  for (const option of ['--delete-local', '--remote', '--dry-run']) assert.match(help.stdout, new RegExp(`^  ${option}\\b`, 'm'));
+  for (const option of ['--delete-local', '--record', '--remote', '--dry-run']) assert.match(help.stdout, new RegExp(`^  ${option}\\b`, 'm'));
   assert.match(cli('packs/x.json').stderr, /not files/);
   assert.match(cli('no-such-pack').stderr, /Unknown pack: no-such-pack/);
   assert.match(cli().stderr, /Name at least one pack/);
+  // A scratch state and a fake rclone: were the refusal gone, the run would reach neither R2 nor the real record.
+  const scratch = mkdtempSync(path.join(os.tmpdir(), 'ship-record-flags-'));
+  try {
+    const env = {...process.env, SHIP_PACK_LOG_DIR: scratch, RCLONE: fakeRclone(scratch)};
+    for (const flag of ['--dry-run', '--delete-local']) {
+      const run = spawnSync('npx', ['tsx', 'scripts/ship-pack.ts', 'halloween-cobweb', '--record', flag], {cwd: root, encoding: 'utf8', env});
+      assert.equal(run.status, 1);
+      assert.match(run.stderr, /--record only reads R2 .* without --dry-run and --delete-local/);
+    }
+  } finally {
+    rmSync(scratch, {recursive: true, force: true});
+  }
+});
+
+test('ship:pack --dry-run and --record read R2 through rclone: a version there without its record is refused, one missing is not recorded', () => {
+  const scratch = mkdtempSync(path.join(os.tmpdir(), 'ship-unrecorded-'));
+  try {
+    const pack = 'halloween-cobweb';
+    const {version} = JSON.parse(readFileSync(path.join(root, 'packs', `${pack}.json`), 'utf8')) as {version: number};
+    // A local zip or pack folder would change the answer; this test needs neither.
+    if (existsSync(path.join(root, 'out', 'packs', pack)) || existsSync(path.join(root, 'out', 'deliveries', `${pack}-overlay-pack-v${version}.zip`))) return;
+    writeFileSync(path.join(scratch, 'state.json'), '{}');
+    const zip = `29665b30/${pack}-overlay-pack-v${version}.zip`;
+    const cli = (tree: object[], ...args: string[]) => spawnSync('npx', ['tsx', 'scripts/ship-pack.ts', pack, ...args],
+      {cwd: root, encoding: 'utf8', env: {...process.env, SHIP_PACK_LOG_DIR: scratch, RCLONE: fakeRclone(scratch, tree)}});
+    const dry = cli([{Path: zip, Name: path.basename(zip), Size: 10, IsDir: false}], '--dry-run');
+    assert.equal(dry.status, 1, dry.stdout);
+    assert(dry.stderr.includes(`${pack}: v${version} is already on R2 (cf-r2:etsy/packs/${pack}/${zip}), but state.json has no record of it`), dry.stderr);
+    assert(dry.stderr.includes(`npm run ship:pack -- ${pack} --record;`), dry.stderr);
+    const missing = cli([], '--record');
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /is not on R2 under cf-r2:etsy\/packs\/halloween-cobweb\/, so there is nothing to record/);
+    assert.equal(readFileSync(path.join(scratch, 'state.json'), 'utf8'), '{}');
+  } finally {
+    rmSync(scratch, {recursive: true, force: true});
+  }
 });
 
 /** The 2026-11-01 outage: a redirect rule sent every link to a host that answered 404. */
@@ -578,7 +745,7 @@ test('--dry-run says what the run would do: skip a version shipped with nothing 
     const dry = (record: Record<string, unknown>) => {
       writeFileSync(path.join(scratch, 'state.json'), JSON.stringify({[pack]: {sha256: SHA, key: 'k', url: 'u', bytes: 1, shippedAt: 'x', ...record}}));
       // A pack folder or zip in the checkout would change the answer; this test needs neither.
-      return spawnSync('npx', ['tsx', 'scripts/ship-pack.ts', pack, '--dry-run'], {cwd: root, encoding: 'utf8', env: {...process.env, SHIP_PACK_LOG_DIR: scratch}}).stdout;
+      return spawnSync('npx', ['tsx', 'scripts/ship-pack.ts', pack, '--dry-run'], {cwd: root, encoding: 'utf8', env: {...process.env, SHIP_PACK_LOG_DIR: scratch, RCLONE: fakeRclone(scratch)}}).stdout;
     };
     if (!existsSync(path.join(root, 'out', 'packs', pack))) {
       assert.match(dry({version}), new RegExp(`^${pack} v${version}: v${version} shipped before \\(u\\); would skip it`, 'm'));
@@ -610,7 +777,7 @@ test('--dry-run names the archived seed with render:pack\'s reuse count, or the 
     // A zip of the new version in the checkout would change the answer to zip:pack --check's.
     if ([seeded, unseeded].some((pack) => existsSync(path.join(root, 'out', 'deliveries', `${pack}-overlay-pack-v${read(pack!).version}.zip`)))) return;
     const run = spawnSync('npx', ['tsx', 'scripts/ship-pack.ts', seeded!, unseeded!, '--dry-run'],
-      {cwd: root, encoding: 'utf8', env: {...process.env, SHIP_PACK_LOG_DIR: scratch, PACK_ARCHIVE_ROOT: archive}});
+      {cwd: root, encoding: 'utf8', env: {...process.env, SHIP_PACK_LOG_DIR: scratch, PACK_ARCHIVE_ROOT: archive, RCLONE: fakeRclone(scratch)}});
     assert.equal(run.status, 0, run.stderr);
     assert.match(run.stdout, new RegExp(`^${seeded} v${a.version}: .*; would run render:pack seeded from ${delivery(seeded!, a.archiveFolder)}\\.zip: 0 files reused, [1-9]\\d* to render$`, 'm'));
     assert(run.stdout.includes(`; would run render:pack without a seed: looked for ${delivery(unseeded!, b.archiveFolder)}.zip, but ${unseeded}-overlay-pack-v1.zip and ${unseeded}-overlay-pack-v1.manifest.json are not in ${path.dirname(delivery(unseeded!, b.archiveFolder))}`), run.stdout);
@@ -632,7 +799,7 @@ test('--dry-run --delete-local names the archive folder, and refuses a pack with
     const archive = path.join(scratch, 'archive');
     mkdirSync(archive);
     const cli = (packs: string[], archiveRoot: string) => spawnSync('npx', ['tsx', 'scripts/ship-pack.ts', ...packs, '--dry-run', '--delete-local'],
-      {cwd: root, encoding: 'utf8', env: {...process.env, SHIP_PACK_LOG_DIR: scratch, PACK_ARCHIVE_ROOT: archiveRoot}});
+      {cwd: root, encoding: 'utf8', env: {...process.env, SHIP_PACK_LOG_DIR: scratch, PACK_ARCHIVE_ROOT: archiveRoot, RCLONE: fakeRclone(scratch)}});
     const pack = 'halloween-cobweb';
     const manifest = JSON.parse(readFileSync(path.join(root, 'packs', `${pack}.json`), 'utf8')) as {version: number; archiveFolder: string};
     const zip = `${pack}-overlay-pack-v${manifest.version}`;

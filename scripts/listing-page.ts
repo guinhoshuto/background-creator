@@ -6,6 +6,7 @@ import {projectRoot} from './export';
 import {LISTING_TEXT, ListingError, leftoverFiles, listingCopies, listingFilesLines, parseListing, planListing, renderListingPage, type ListingPlan, type PackInputs, type ShippedZip} from './listing-plan';
 import {GENERATOR, generatorCheckouts, newestThumbs} from './listing-thumbs';
 import {existingManifestFile, parsePackManifest} from './pack-plan';
+import {defaultShipStateFile} from './ship-plan';
 
 const HELP_TEXT = `usage: npm run listing:page -- <pack...> [--name <folder>] [--check]
 
@@ -22,7 +23,7 @@ when one is a guide or its preview, which the folder would otherwise offer for u
            ## Description ({{ZIP_SIZE}} becomes the zip's size) and an optional ## Before publishing
   media    the thumbnail generator's out/<pack>/: NN-<template>.jpg, video.mp4, the guide and its .png, from
            the checkout (main or worktree) whose manifest.json has the newest render; the page says which
-  zip      .cache/ship-pack/state.json (ship:pack): link, bytes, version; the guide must be
+  zip      the main checkout's .cache/ship-pack/state.json (ship:pack): link, bytes, version; the guide must be
            <pack>-guide-v<N>.pdf for that version (guide.pdf for a zip shipped before versioning)
   bundle   front matter "bundle: <pack>, <pack>…" (2 to 5 packs already shipped): no zip of its own; its
            digital files are the guides of its packs, each from out/<pack>/, and {{ZIP_SIZE}} is their sum
@@ -34,7 +35,7 @@ Options:
   --out <dir>        the folder that holds it (default: out/listings; from a worktree, the main checkout's)
   --thumbs <dir>     read every pack from <dir>/<pack>/ instead of the newest render's checkout
   --generator <dir>  the generator whose checkouts are searched (default: ~/dev/firulas/etsy-thumb-generator)
-  --state <file>     ship:pack's state (default: .cache/ship-pack/state.json; a worktree points at the main checkout's)
+  --state <file>     ship:pack's state (default: the main checkout's .cache/ship-pack/state.json, from a worktree too)
   --check            runs every check and writes nothing
   -h, --help         shows this help`;
 
@@ -46,7 +47,7 @@ const main = async () => {
       out: {type: 'string', default: path.join(projectRoot, 'out', 'listings')},
       thumbs: {type: 'string'},
       generator: {type: 'string', default: GENERATOR},
-      state: {type: 'string', default: path.join(projectRoot, '.cache/ship-pack/state.json')},
+      state: {type: 'string', default: defaultShipStateFile(projectRoot)},
       check: {type: 'boolean', default: false},
       help: {type: 'boolean', short: 'h'},
     },
