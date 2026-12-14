@@ -1,60 +1,60 @@
 /**
- * Star — a pontuação luminosa do KawaiiLoop v2. SEM ROSTO.
+ * Star — the luminous punctuation of KawaiiLoop v2. NO FACE.
  *
- * Decisão de autor: a estrela é IMPRESSA, irmã da bala de goma do Heart — mesma gráfica,
- * mesmas três chapas, mesmo vetor de luz. Não é um corpo iluminado nem um render 3D:
- *  1. a chapa pastel chapada, com uma rampa de guache curtíssima só para o corpo não
- *     ficar morto aos 110px;
- *  2. a chapa violeta empurrada FORA DE REGISTRO na direção da luz. Onde as duas chapas
- *     não se encontram, a violeta imprime sozinha: um crescente de borda DURA no flanco
- *     de baixo-direita. É a única sombra da peça, e existe mesmo com `gloss` 0;
- *  3. a mesma jogada escorregando menos, em creme, POR CIMA do crescente escuro — a luz
- *     que vazou na beirada oposta. É o que segura a peça sobre vídeo escuro.
- * Por cima, o guache branco: UMA lua no flanco de cima-esquerda do braço de cima, mais um
- * fiapo curto na aresta de cima do braço esquerdo. As duas marcas ficam do MESMO lado —
- * duas marcas claras em lados opostos da metade de cima virariam um par de olhos, e a
- * regra número 1 do briefing é que esta peça não tem rosto. Pelo mesmo motivo não existe
- * nenhuma marca redonda solta no meio do corpo.
+ * Author's decision: the star is PRINTED, a sibling of the Heart's gummy sweet — same print
+ * shop, same three plates, same light vector. It is not a lit body nor a 3D render:
+ *  1. the flat pastel plate, with a very short gouache ramp just so the body does not
+ *     look dead at 110px;
+ *  2. the violet plate pushed OFF REGISTER towards the light. Where the two plates
+ *     do not meet, the violet prints alone: a HARD-edged crescent on the lower-right
+ *     flank. It is the piece's only shadow, and it exists even with `gloss` 0;
+ *  3. the same move slipping less, in cream, ON TOP of the dark crescent — the light
+ *     that leaked at the opposite rim. It is what holds the piece over dark video.
+ * On top, the white gouache: ONE lune on the upper-left flank of the top arm, plus a
+ * short wisp on the top edge of the left arm. Both marks stay on the SAME side —
+ * two light marks on opposite sides of the upper half would become a pair of eyes, and
+ * rule number 1 of the brief is that this piece has no face. For the same reason there is
+ * no loose round mark in the middle of the body.
  *
- * A silhueta é torcida à mão: cinco braços de comprimentos, ângulos e espessuras
- * desiguais, vales de fundo redondo (não talhos) e pontas rombudas com raios diferentes
- * em cada uma. Nenhum eixo de simetria, nada de compasso: a ponta de cima cai uns três
- * graus à direita do eixo e nenhum par de braços divide o mesmo ângulo nem o mesmo raio.
+ * The silhouette is twisted by hand: five arms of unequal lengths, angles and
+ * thicknesses, round-bottomed valleys (not gashes) and blunt tips with a different radius
+ * on each. No axis of symmetry, no compass: the top tip falls some three
+ * degrees right of the axis and no pair of arms shares the same angle or the same radius.
  *
- * `rotation` é a inclinação de mão da peça, não a órbita dela: a luz viaja junto com o
- * corpo, do jeito que uma estampa impressa gira com o papel. Use ângulos pequenos.
+ * `rotation` is the piece's hand tilt, not its orbit: the light travels along with the
+ * body, the way a printed pattern turns with the paper. Use small angles.
  */
 export interface StarProps {
-  x: number; y: number;   // centro
-  size: number;           // meia-altura em px; ~6 a 110
-  rotation: number;       // graus
-  opacity: number;        // 0 a 1, aplicada no <g>
-  variant: number;        // 0 cheia, 1 cintilo, 2 vazada
+  x: number; y: number;   // centre
+  size: number;           // half-height in px; ~6 to 110
+  rotation: number;       // degrees
+  opacity: number;        // 0 to 1, applied on the <g>
+  variant: number;        // 0 filled, 1 twinkle, 2 hollow
   color: string;
-  gloss: number;          // 0 a 1
+  gloss: number;          // 0 to 1
   id: string;
 }
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
-/** Meia-altura em que as silhuetas foram desenhadas; `size` escala o grupo inteiro. */
+/** Half-height the silhouettes were drawn at; `size` scales the whole group. */
 const UNIT = 50;
 
-/** Largura da fita da vazada, em unidades locais. Grossa de propósito: aos 8px ainda imprime. */
+/** Width of the hollow variant's band, in local units. Thick on purpose: at 8px it still prints. */
 const BAND = 9.4;
 
-/** A tinta da segunda chapa. Violeta lê como sombra sobre morango, baunilha e matchá. */
+/** The second plate's ink. Violet reads as shadow on strawberry, vanilla and matcha. */
 const INK = '#5C63A8';
 
-/** A terceira chapa: creme, a luz que vazou. Nunca branco puro. */
+/** The third plate: cream, the light that leaked. Never pure white. */
 const BLEED = '#FFF3E4';
 
-/** Retângulo gigante: é nele que as chapas 2 e 3 são pintadas, recortadas pela máscara. */
+/** Giant rectangle: plates 2 and 3 are painted on it, clipped by the mask. */
 const COVER = 'M-200-200H200V200H-200Z';
 
 /**
- * Variante 0 — o corpo. Polígono de 10 vértices com fillet cúbico por vértice, congelado:
- * assimétrico de um jeito que dá para repetir.
+ * Variant 0 — the body. A 10-vertex polygon with a cubic fillet per vertex, frozen:
+ * asymmetric in a way that can be repeated.
  */
 const BODY = [
   'M-2.2-46C0.6-50.3 4.9-50.4 7.5-45.9',
@@ -70,7 +70,7 @@ const BODY = [
   'L-2.2-46Z',
 ].join('');
 
-/** A lua de guache: entra afinada na ponta, engorda no meio do flanco, sai afinada no vale. */
+/** The gouache lune: enters thin at the tip, thickens mid-flank, leaves thin at the valley. */
 const GLOSS = [
   'M-8.9-36',
   'C-12.2-30.8-16.8-25-22.6-20.7',
@@ -79,10 +79,10 @@ const GLOSS = [
   'C-14-18-10.4-26.4-8.9-36Z',
 ].join('');
 
-/** O fiapo que responde, na aresta de cima do braço esquerdo: mesma mão, mesmo vetor. */
+/** The answering wisp, on the top edge of the left arm: same hand, same vector. */
 const GLINT = 'M-44.6-14.5C-42.2-15.1-39.6-15.7-37.2-16.1C-39.4-14.6-41.6-13.3-43.4-12.8C-44.4-12.5-44.9-13.4-44.6-14.5Z';
 
-/** Variante 2 — a mesma família, mais magra, desenhada para ser PERCORRIDA por um traço. */
+/** Variant 2 — the same family, thinner, drawn to be TRACED by a stroke. */
 const HOLLOW = [
   'M-3.1-43.2C-1.1-46.6 2-46.5 3.9-43.2',
   'L9.9-32.7C15.3-23.3 22.2-18.2 32.8-15.7',
@@ -97,17 +97,17 @@ const HOLLOW = [
   'L-3.1-43.2Z',
 ].join('');
 
-/** Meia-altura que a vazada alcança com a fita, medida no render: o grupo encolhe por ela. */
+/** Half-height the hollow reaches with its band, measured on the render: the group shrinks by it. */
 const HOLLOW_REACH = 50.6;
 
-/** Na vazada a fita é estreita demais para uma lua: o guache vira dois fios na mesma aresta. */
+/** On the hollow the band is too narrow for a lune: the gouache becomes two threads on the same edge. */
 const HOLLOW_GLOSS = 'M-32.8-17.3C-22.4-19.8-15.3-24.8-9.4-34.3';
 const HOLLOW_GLINT = 'M-41.4-13.9C-39.4-14.5-37-15.1-34.8-15.5';
 
 /**
- * Variante 1 — o cintilo. Cada quarto é um cubic cujos controles caem quase em cima do
- * cruzamento: é isso que faz a cintura côncava. Agulha de cima comprida, a de baixo menor,
- * as duas laterais curtas e desiguais.
+ * Variant 1 — the twinkle. Each quarter is a cubic whose controls fall almost on top of the
+ * crossing: that is what makes the concave waist. Long top needle, a smaller bottom one,
+ * the two side ones short and unequal.
  */
 const kira = (up: number, right: number, down: number, left: number, waist: number) =>
   `M0 ${-up}`
@@ -121,7 +121,7 @@ const KIRA_DOWN = 44.4;
 const KIRA = kira(KIRA_UP, 23.9, KIRA_DOWN, 19.4, 0.15);
 const KIRA_CORE = kira(29.4, 12.9, 22.8, 10, 0.16);
 
-/** A agulha de cima é mais comprida que a de baixo: desce o desenho para `y` cair no meio. */
+/** The top needle is longer than the bottom one: moves the drawing down so `y` falls in the middle. */
 const KIRA_DROP = (KIRA_UP - KIRA_DOWN) / 2;
 
 export const Star = ({
@@ -130,8 +130,8 @@ export const Star = ({
   const light = clamp01(gloss);
   const v = ((Math.round(variant) % 3) + 3) % 3;
 
-  // O cintilo: duas passadas e nenhum defs. A passada da paleta carrega a peça sobre o
-  // leite; o núcleo branco, empurrado para cima-esquerda, carrega ela sobre vídeo escuro.
+  // The twinkle: two passes and no defs. The palette pass carries the piece over the
+  // milk; the white core, pushed up-left, carries it over dark video.
   if (v === 1) {
     return (
       <g
@@ -152,12 +152,12 @@ export const Star = ({
   }
 
   const hollow = v === 2;
-  // A fita transborda meia-largura para fora do path: encolhe o grupo para `size`
-  // continuar valendo a mesma meia-altura nas três variantes (medido no render).
+  // The band spills half its width outside the path: shrinks the group so `size`
+  // keeps meaning the same half-height in all three variants (measured on the render).
   const fit = hollow ? UNIT / HOLLOW_REACH : 1;
   const path = hollow ? HOLLOW : BODY;
-  // O deslize de registro. Na vazada ele é menor: a fita tem 9.4 de largura, e uma chapa
-  // escorregando 5.7 como no corpo cheio pintaria metade da fita de violeta.
+  // The register slip. On the hollow it is smaller: the band is 9.4 wide, and a plate
+  // slipping 5.7 as on the filled body would paint half the band violet.
   const inkOff = hollow ? 'translate(-2.1 -2.3)' : 'translate(-3.8 -4.2)';
   const bleedOff = hollow ? 'translate(-0.9 -1)' : 'translate(-1.6 -1.8)';
   const cutId = `${id}-star-cut`;
@@ -165,7 +165,7 @@ export const Star = ({
   const bleedId = `${id}-star-bleed`;
   const shadeId = `${id}-star-shade`;
 
-  /** A mesma silhueta em qualquer tinta: cheia é fill, vazada é a mesma curva como fita. */
+  /** The same silhouette in any ink: filled is a fill, hollow is the same curve as a band. */
   const plate = (paint: string, shift?: string) => (
     <path
       d={path}
@@ -184,13 +184,13 @@ export const Star = ({
       opacity={opacity}
     >
       <defs>
-        {/* O recorte do guache: a tinta pode correr até a beirada como corre no papel. */}
+        {/* The gouache clip: the paint can run up to the rim as it runs on paper. */}
         <mask id={cutId} maskUnits="userSpaceOnUse" x="-200" y="-200" width="400" height="400">
           {plate('#FFFFFF')}
         </mask>
-        {/* A FALTA DE REGISTRO, montada como subtração: a chapa de cima é a peça menos ela
-            mesma empurrada na direção da luz. Sobra um crescente de borda DURA no flanco de
-            baixo-direita — e sobra com a MESMA espessura no corpo cheio e na fita. */}
+        {/* The MISREGISTRATION, built as a subtraction: the top plate is the piece minus itself
+            pushed towards the light. What is left is a HARD-edged crescent on the lower-right
+            flank — and it is left with the SAME thickness on the filled body and on the band. */}
         <mask id={inkId} maskUnits="userSpaceOnUse" x="-200" y="-200" width="400" height="400">
           {plate('#FFFFFF')}
           {plate('#000000', inkOff)}
@@ -199,7 +199,7 @@ export const Star = ({
           {plate('#FFFFFF')}
           {plate('#000000', bleedOff)}
         </mask>
-        {/* Guache, não render: a rampa de luz é curta e o miolo do corpo fica chapado. */}
+        {/* Gouache, not render: the light ramp is short and the middle of the body stays flat. */}
         <linearGradient id={shadeId} x1="0.24" y1="0" x2="0.66" y2="1">
           <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.1" />
           <stop offset="0.3" stopColor="#FFFFFF" stopOpacity="0.02" />
@@ -208,13 +208,13 @@ export const Star = ({
         </linearGradient>
       </defs>
 
-      {/* CHAPA 1 — a pastel. */}
+      {/* PLATE 1 — the pastel. */}
       {plate(color)}
       {!hollow && <path d={BODY} fill={`url(#${shadeId})`} />}
 
-      {/* CHAPA 2 — o peso: crescente de borda dura no flanco de baixo-direita. */}
+      {/* PLATE 2 — the weight: a hard-edged crescent on the lower-right flank. */}
       <path d={COVER} fill={INK} opacity="0.21" mask={`url(#${inkId})`} />
-      {/* CHAPA 3 — a luz que vazou na beirada longe da luz, por cima do crescente. */}
+      {/* PLATE 3 — the light that leaked at the rim away from the light, on top of the crescent. */}
       <path
         d={COVER}
         fill={BLEED}
@@ -222,7 +222,7 @@ export const Star = ({
         mask={`url(#${bleedId})`}
       />
 
-      {/* O guache branco, sempre no mesmo quadrante de cima-esquerda. */}
+      {/* The white gouache, always in the same upper-left quadrant. */}
       <g mask={`url(#${cutId})`}>
         {hollow ? (
           <g stroke="#FFFFFF" fill="none" strokeLinecap="round">

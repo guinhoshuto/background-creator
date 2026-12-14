@@ -107,12 +107,12 @@ export const FOG_SHAPE = {
 /**
  * Legibility cap of 'fog' (text sits on the fill): wherever banks pile up, the body colour
  * (fillColors[1]) covers at most FOG_BODY_CAP and the light core (fillColors[2]) at most
- * FOG_CORE_CAP of the pixel, composited over the base. On the mansão kit (#688789 and #D6DDC7
+ * FOG_CORE_CAP of the pixel, composited over the base. On the mansion kit (#688789 and #D6DDC7
  * over #0E1520) the worst pixel is then no lighter than #39474B over dark footage (or at
  * fillOpacity 1 over any footage): cream text keeps ≥ 6.9:1, white ≥ 9.6:1 and amber
- * #E8AF62 ≥ 4.9:1. Below fillOpacity 1 the footage shows through the base: com fillOpacity 0,9
- * sobre imagem branca o âmbar cai para 4,3:1 (pixel #445055); use fillOpacity ≥ 0,95 para
- * manter o âmbar ≥ 4,7:1 e o creme ≥ 6,5:1. The per-bank peaks below are those caps divided by
+ * #E8AF62 ≥ 4.9:1. Below fillOpacity 1 the footage shows through the base: with fillOpacity 0.9
+ * over white footage amber drops to 4.3:1 (pixel #445055); use fillOpacity ≥ 0.95 to keep
+ * amber ≥ 4.7:1 and cream ≥ 6.5:1. The per-bank peaks below are those caps divided by
  * the worst pile-up of the two rows (measured over positions, phases and swings, with margin:
  * the worst body seen in a scan of 400 seeds, 3 speeds and 6 frames is ≈ 0.275; the core has no
  * pile-up at its own peak, so it stays ≤ 0.095); tests/overlay-engine.test.ts checks the

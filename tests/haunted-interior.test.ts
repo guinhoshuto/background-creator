@@ -705,8 +705,8 @@ test('Interior: the corridor lights stay low or at the sides, and the back fades
   // treads and their nosings.
   const names = CORRIDOR_LIGHTS.map((light) => light.name);
   for (const name of [
-    'chama 1', 'vela na parede', 'vela na abóbada', 'filete da nervura', 'folha enluarada', 'ombreira enluarada', 'figura',
-    'figura no espelho', 'degraus enluarados',
+    'flame 1', 'candle on the wall', 'candle on the vault', 'rib fillet', 'moonlit leaf', 'moonlit jamb', 'figure',
+    'figure in the mirror', 'moonlit steps',
   ]) {
     assert.ok(names.includes(name), `the light "${name}" is missing from the check`);
   }
@@ -728,7 +728,7 @@ test('Interior: the corridor lights stay low or at the sides, and the back fades
     if (offAxis < quarter) assert.ok(faint, `${light.name}: strong cold light in the middle of the title band`);
   }
   // The figure in particular: behind the middle of the band, so she is only ever faint.
-  const figure = CORRIDOR_LIGHTS.find((light) => light.name === 'figura')!;
+  const figure = CORRIDOR_LIGHTS.find((light) => light.name === 'figure')!;
   assert.ok(figure.peak * transmittance(FIGURE.d) <= TITLE_LIGHT_RULE.faint, 'the figure glows too much behind the title');
   assert.ok(FIGURE_LIGHT.face < FIGURE_LIGHT.body && FIGURE_LIGHT.body <= 0.25, 'the face of the figure does not become a bright spot');
   // Gloom grows with depth, from nothing at the arch to most of the light at the end wall.
@@ -778,7 +778,7 @@ test('Interior: the corridor lights follow the intensities and never light the t
   for (const color of ['white', 'hsl(0, 0%, 100%)', '#ffff']) {
     assert.ok(lightScale(0.65, 0.65, color, LIGHT_REFERENCE.moonlightColor) < 0.75, `a ${color} moonlight is held back by the luminance`);
   }
-  assert.equal(lumaOf('não é cor'), undefined);
+  assert.equal(lumaOf('not a colour'), undefined);
   // The composition hands its intensities down: turning the candles off puts the corridor's flames out.
   const palette = {candle: '#CA8A48', moonlight: '#A8BDB0', atmosphere: '#536C68'};
   const corridor = (candleIntensity: number, moonlightIntensity: number) => renderToStaticMarkup(createElement('svg', null,
@@ -1270,7 +1270,7 @@ test('Interior: the rendered frame — no lightning at intensity 0, and each lig
       for (const layer of layers) {
         const clips = clipsOf(layer);
         assert.ok(clips.some((clip) => allowed[transparent ? 'transparent' : 'opaque'].includes(clip)),
-          `frame ${frame}${transparent ? ' (sobre o jogo)' : ''}: <${layer.tag}${layer.attrs.slice(0, 80)}> sob ${clips.join(', ') || 'nenhum recorte'}`);
+          `frame ${frame}${transparent ? ' (over the game)' : ''}: <${layer.tag}${layer.attrs.slice(0, 80)}> under ${clips.join(', ') || 'no clip'}`);
       }
       // Over gameplay the pool has no floor to land on: it is not drawn, not even its halo.
       assert.equal(markup.includes('href="#hi-pool"'), !transparent, 'the pool only shows in the opaque hall');
@@ -2385,7 +2385,7 @@ test('Interior: outside the strike the flash layers stay neutral, and in the fla
         for (const {color} of stops) assert.equal(color, 'rgb(0.00, 0.00, 0.00)', `frame ${frame}, intensity ${lightningIntensity}: ${id} adds light`);
       }
       const painted = paintedLayers(markup).filter((node) => FLASH_ONLY.test(node.attrs));
-      assert.equal(painted.length, 0, `frame ${frame}, intensidade ${lightningIntensity}${transparent ? ' (sobre o jogo)' : ''}: `
+      assert.equal(painted.length, 0, `frame ${frame}, intensity ${lightningIntensity}${transparent ? ' (over the game)' : ''}: `
         + painted.map((node) => `<${node.tag}${node.attrs.slice(0, 60)}>`).join(' '));
     }
   }

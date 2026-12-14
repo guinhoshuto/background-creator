@@ -79,11 +79,11 @@ export const bobecheOf = (shape: FixtureShape) => shape.bobecheRx ?? PART.bobech
 const P = (x: number, y: number): Point => ({x, y});
 const mirror = (segments: readonly Cubic[]): Cubic[] => segments.map((segment) => segment.map((point) => P(-point.x, point.y)) as unknown as Cubic);
 
-const CANDELABRO_3_ARM: Cubic[] = [
+const CANDELABRA_3_ARM: Cubic[] = [
   [P(0.02, -0.4), P(0.08, -0.345), P(0.2, -0.33), P(0.24, -0.385)],
   [P(0.24, -0.385), P(0.255, -0.405), P(0.26, -0.44), P(0.26, -0.47)],
 ];
-const CANDELABRO_2_ARM: Cubic[] = [
+const CANDELABRA_2_ARM: Cubic[] = [
   [P(0, -0.375), P(0.1, -0.375), P(0.17, -0.39), P(0.17, -0.45)],
   [P(0.17, -0.45), P(0.17, -0.47), P(0.17, -0.5), P(0.17, -0.52)],
 ];
@@ -98,7 +98,7 @@ export const FIXTURES: Record<FixtureKind, FixtureShape> = {
     stemTop: -0.575 + PART.cupHeight,
     finial: null,
     knops: [{y: -0.3, rx: 0.065, ry: 0.04}, {y: -0.4, rx: 0.045, ry: 0.025}],
-    arms: [CANDELABRO_3_ARM, mirror(CANDELABRO_3_ARM)],
+    arms: [CANDELABRA_3_ARM, mirror(CANDELABRA_3_ARM)],
     rosette: 0.08,
   },
   'candelabra-2': {
@@ -109,7 +109,7 @@ export const FIXTURES: Record<FixtureKind, FixtureShape> = {
     stemTop: -0.375,
     finial: {from: -0.375, to: -0.46, ball: -0.485, radius: 0.03},
     knops: [{y: -0.24, rx: 0.065, ry: 0.04}],
-    arms: [CANDELABRO_2_ARM, mirror(CANDELABRO_2_ARM)],
+    arms: [CANDELABRA_2_ARM, mirror(CANDELABRA_2_ARM)],
     rosette: 0.08,
   },
   // candelabra-2 on a wall plate (AD round 3): the same cups, arm and knop; no rosette, no finial.
@@ -121,7 +121,7 @@ export const FIXTURES: Record<FixtureKind, FixtureShape> = {
     stemTop: -0.375,
     finial: null,
     knops: [{y: -0.24, rx: 0.065, ry: 0.04}],
-    arms: [CANDELABRO_2_ARM, mirror(CANDELABRO_2_ARM)],
+    arms: [CANDELABRA_2_ARM, mirror(CANDELABRA_2_ARM)],
     rosette: 0.045,
     backplate: {cy: -0.24, rx: 0.1, ry: 0.2, boss: {x: 0, y: -0.24}},
     drop: {y: -0.025, rx: 0.03, ry: 0.025},

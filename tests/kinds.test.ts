@@ -85,7 +85,7 @@ test('Studio: each composition sits in its kind\'s folder, with background metad
       'Remotion appends the extension itself');
     assert.equal(metadata.defaultVideoImageFormat, 'png');
   }
-  assert.equal(findComposition(root, 'Inexistente'), undefined);
+  assert.equal(findComposition(root, 'Nonexistent'), undefined);
 });
 
 test('Studio: MOV and PNG get the official exporter\'s defaults', () => {

@@ -36,7 +36,7 @@ const element = (kind: HauntedMansionElement['kind'], values: Partial<HauntedMan
   kind, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, glow: 1, flap: 1, ...values,
 });
 
-/** Todos os valores animados ficam aqui, incluindo luz, asas e oscilação dos galhos. */
+/** Every animated value lives here, including the light, the wings and the swaying of the branches. */
 export const getHauntedMansionScene = (
   props: HauntedMansionLoopProps,
   frame: number,
@@ -200,7 +200,7 @@ const IronFence = ({x, y, width, mirror = false}: {x: number; y: number; width: 
   </g>
 );
 
-/** Bancos sobrepostos, com bordas difusas e ondulação calculada na cena periódica. */
+/** Overlapping banks, with soft edges and a ripple computed in the periodic scene. */
 const FogBank = ({x, y, scale, rotation, opacity, glow, flap}: HauntedMansionElement) => {
   const wave = (flap - 1) * 160;
   return (
@@ -303,7 +303,7 @@ export const HauntedMansionLoop = (props: HauntedMansionLoopProps) => {
         ))}
         {ofKind('bat').map((bat, index) => <Bat key={index} {...bat} />)}
 
-        {/* Relevo fixo e discreto: a câmera permanece estável atrás do conteúdo. */}
+        {/* Fixed, discreet relief: the camera stays steady behind the content. */}
         <path d="M0 905 Q175 780 374 880 T776 904 Q1035 809 1240 855 Q1580 720 1920 824 V1080 H0Z" fill={atmosphere} opacity="0.065" />
         <path d="M1100 883 Q1400 801 1670 862 T1920 850 V1080 H1040Z" fill="#15232B" />
         <g transform="translate(1200 260) scale(0.98)">

@@ -141,7 +141,7 @@ const planOf = (frame: OrnamentFrame, ornamentSize: number): Plan | null => {
   // Soft lights need glow (a Twitch panel has none): moonlight behind the hero, the ember behind the counterweight.
   const moon = frame.glow > 0 ? lightOn(frame, hero, layer, 'moonlight', heroSlot, COBWEB_MOON.at, COBWEB_MOON.ratio * hero.radius, COBWEB_MOON.min) : null;
   const ember = counter && counterSlot && frame.glow > 0
-    ? fitLight(frame, counter, layer, 'brasa', counterSlot, COBWEB_EMBER.ratio * counter.radius, COBWEB_EMBER.min) : null;
+    ? fitLight(frame, counter, layer, 'ember', counterSlot, COBWEB_EMBER.ratio * counter.radius, COBWEB_EMBER.min) : null;
   // A border frames a camera or the game as the background frames the screen: all four corners.
   const quiet = frame.kind === 'border'
     ? free.filter((corner) => corner.slot !== heroSlot && corner.slot !== counterSlot).flatMap((corner) => {

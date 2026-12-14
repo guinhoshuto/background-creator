@@ -3,7 +3,7 @@ import {cornerSlots, floorHalf, fitMotif, maxExtentAt, scanAround, slotsOffAccen
 import type {OrnamentCornerId, OrnamentFrame, OrnamentLayerName, OrnamentPlacement} from '../types';
 
 /**
- * Where the 'midnight' set (HalloweenLoop: "Noite de lua") puts its motifs. Pure function of the
+ * Where the 'midnight' set (HalloweenLoop: "Autumn night") puts its motifs. Pure function of the
  * frame and ornamentSize: no seed, no frame index.
  *
  * `ornamentSize` is the MOON's diameter in px (the hero). The other motifs keep fixed ratios to it

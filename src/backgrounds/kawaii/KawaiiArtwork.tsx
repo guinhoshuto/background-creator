@@ -1,7 +1,7 @@
 /**
- * Artwork do KawaiiLoop. Peças puras, sem personagens: nenhuma depende de frame, estado ou
- * aleatoriedade — a cena entrega números prontos e estas funções apenas desenham.
- * Cada peça mora no próprio arquivo porque as três compartilham nomes internos de tinta e de path.
+ * KawaiiLoop artwork. Pure pieces, no characters: none depends on frame, state or
+ * randomness — the scene hands over ready-made numbers and these functions only draw.
+ * Each piece lives in its own file because the three share internal paint and path names.
  */
 export {Cloud, type CloudProps} from './Cloud';
 export {Heart, type HeartProps} from './Heart';

@@ -47,11 +47,12 @@ const element = (kind: KawaiiElement['kind'], values: Partial<KawaiiElement>): K
 });
 
 // ---------------------------------------------------------------------------
-// O arranjo
+// The arrangement
 //
-// A versão anterior sorteava ângulo e distância de cada peça. Isso é distribuição, não
-// composição: lê como gerador. Aqui o arranjo é AUTORAL — uma tabela escrita à mão — e a
-// seed não move nada de lugar. Trocar a seed muda o baile, nunca o arranjo.
+// The previous version drew each piece's angle and distance at random. That is distribution, not
+// composition: it reads as a generator. Here the arrangement is AUTHORED — a hand-written table —
+// and the seed moves nothing from its place. Changing the seed changes the dance, never the
+// arrangement.
 // ---------------------------------------------------------------------------
 
 type Member = {
@@ -66,18 +67,18 @@ type Member = {
 };
 
 /**
- * Três acordes, não um carimbo repetido: um grupo nunca é a cópia do vizinho.
- * A escada de tamanhos é áurea — 1 : 0,618 : 0,382 : 0,236 — e as distâncias e os ângulos
- * internos são todos diferentes, para o grupo ler como um objeto só e não como pontos soltos.
+ * Three chords, not one repeated stamp: a group is never a copy of its neighbour.
+ * The size ladder is golden — 1 : 0.618 : 0.382 : 0.236 — and the internal distances and angles
+ * all differ, so the group reads as a single object and not as loose dots.
  */
-const CHORDS: Record<'denso' | 'aberto' | 'duo', Member[]> = {
-  denso: [
+const CHORDS: Record<'dense' | 'open' | 'duo', Member[]> = {
+  dense: [
     {piece: 'cloud', along: 0, across: 0, size: 1, variant: 0, voice: 0},
     {piece: 'heart', along: 2.08, across: -0.5, size: 0.5, variant: 0, voice: 1},
     {piece: 'star', along: 2.86, across: 0.42, size: 0.34, variant: 0, voice: 1},
     {piece: 'star', along: -1.82, across: 0.66, size: 0.22, variant: 1, voice: 0},
   ],
-  aberto: [
+  open: [
     {piece: 'cloud', along: 0, across: 0, size: 1, variant: 1, voice: 0},
     {piece: 'star', along: 2.16, across: 0.58, size: 0.46, variant: 0, voice: 1},
     {piece: 'heart', along: -1.88, across: -0.54, size: 0.3, variant: 1, voice: 1},
@@ -89,9 +90,9 @@ const CHORDS: Record<'denso' | 'aberto' | 'duo', Member[]> = {
 };
 
 /**
- * Cada grupo pertence a um plano de distância. As bandas não se tocam: o fundo é maior,
- * mais pálido e quase parado; a frente é menor, nítida e deriva bem mais. É a paralaxe
- * que dá profundidade sem precisar de blur.
+ * Each group belongs to a distance plane. The bands do not touch: the back is larger,
+ * paler and almost still; the front is smaller, sharp and drifts much more. It is the parallax
+ * that gives depth without needing blur.
  */
 const PLANES = [
   {scale: 1.28, opacity: 0.52, parallax: 0.5, gloss: 0.34},
@@ -100,29 +101,29 @@ const PLANES = [
 ] as const;
 
 /**
- * As âncoras, escritas à mão. `angle` é o rumo a partir do centro da tela (0° à direita,
- * 90° embaixo) e `depth` a profundidade na faixa livre entre o miolo reservado e a borda.
- * O flanco esquerdo fica com a maior lacuna angular de propósito: é a pausa da composição.
+ * The anchors, written by hand. `angle` is the heading from the centre of the screen (0° to the
+ * right, 90° below) and `depth` the depth in the free band between the reserved centre and the edge.
+ * The left flank gets the largest angular gap on purpose: it is the composition's pause.
  *
- * O equilíbrio é de alavanca: o grupo mais pesado tem braço curto, perto do miolo, e os
- * leves têm braço longo, quase na borda.
+ * The balance is a lever's: the heaviest group has a short arm, near the centre, and the
+ * light ones have a long arm, almost at the edge.
  */
 const FAMILIES = [
-  {chord: 'denso', angle: 186, depth: 0.24, tilt: 0, mirror: -1, plane: 1},
-  {chord: 'aberto', angle: 16, depth: 0.34, tilt: 12, mirror: 1, plane: 1},
-  {chord: 'denso', angle: 300, depth: 0.5, tilt: 8, mirror: 1, plane: 0},
-  {chord: 'aberto', angle: 110, depth: 0.5, tilt: -8, mirror: -1, plane: 0},
+  {chord: 'dense', angle: 186, depth: 0.24, tilt: 0, mirror: -1, plane: 1},
+  {chord: 'open', angle: 16, depth: 0.34, tilt: 12, mirror: 1, plane: 1},
+  {chord: 'dense', angle: 300, depth: 0.5, tilt: 8, mirror: 1, plane: 0},
+  {chord: 'open', angle: 110, depth: 0.5, tilt: -8, mirror: -1, plane: 0},
   {chord: 'duo', angle: 240, depth: 0.62, tilt: 14, mirror: -1, plane: 2},
   {chord: 'duo', angle: 60, depth: 0.6, tilt: -14, mirror: 1, plane: 2},
 ] as const;
 
-/** Raio nominal do grupo mais pesado, em pixels. Todo o resto é fração deste número. */
+/** Nominal radius of the heaviest group, in pixels. Everything else is a fraction of this number. */
 const FAMILY_RADIUS = 150;
 
 /**
- * O vão que antecede o grupo decide o peso dele: silêncio grande anuncia nota grande.
- * É a regra que transforma espaço negativo em hierarquia em vez de sobra — e ela roda
- * antes de qualquer conta de tempo, então não toca na emenda do loop.
+ * The gap before a group decides its weight: a big silence announces a big note.
+ * It is the rule that turns negative space into hierarchy instead of leftover — and it runs
+ * before any time computation, so it does not touch the loop seam.
  */
 export const getFamilyWeights = (familyCount: number): number[] => {
   const byAngle = FAMILIES.map((family, index) => ({index, angle: family.angle}))
@@ -149,9 +150,9 @@ export const getContentBox = (centerClearance: number) => ({
 });
 
 /**
- * Meia-extensão desenhada de cada peça, por unidade de tamanho, medida do artwork.
- * Anisotrópica de propósito: uma nuvem de 1,42 por 0,78 não é um círculo, e tratá-la como
- * um raio só desperdiçaria meia tela de folga.
+ * Drawn half-extent of each piece, per unit of size, measured from the artwork.
+ * Anisotropic on purpose: a cloud of 1.42 by 0.78 is not a circle, and treating it as
+ * a single radius would waste half a screen of clearance.
  */
 export const DRAWN = {
   cloud: {x: 1.42, y: 0.78},
@@ -159,19 +160,19 @@ export const DRAWN = {
   star: {x: 1.14, y: 1.14},
 } as const;
 
-/** Respiração máxima de cada peça, já embutida no orçamento de folga. */
+/** Maximum breathing of each piece, already built into the clearance budget. */
 const BREATH = 1.05;
 /**
- * Deriva máxima em pixels: plano mais adiantado (1,7) vezes a maior amplitude escrita
- * abaixo (15 em x, 10 em y) vezes `drift` no teto. Entra no alcance, então o miolo fica
- * livre sem precisar de nenhum clamp que dependa da fase.
+ * Maximum drift in pixels: the frontmost plane (1.7) times the largest amplitude written
+ * below (15 in x, 10 in y) times `drift` at its ceiling. It goes into the reach, so the centre
+ * stays clear without needing any clamp that depends on the phase.
  */
 const MAX_DRIFT = {x: 15 * 1.7, y: 10 * 1.7};
 
 /**
- * O maior raio de grupo que ainda cabe no corredor entre o miolo reservado e a borda.
- * É o que faz `centerClearance` trocar tamanho por espaço em vez de empurrar peça para fora
- * do quadro: pedir um miolo maior encolhe a composição, e a promessa continua de pé.
+ * The largest group radius that still fits in the corridor between the reserved centre and the edge.
+ * It is what makes `centerClearance` trade size for space instead of pushing pieces out of
+ * the frame: asking for a larger centre shrinks the composition, and the promise still holds.
  */
 export const maxFamilyRadius = (centerClearance: number) => {
   const box = getContentBox(centerClearance);
@@ -186,9 +187,9 @@ export const reachOf = (kind: KawaiiElement['kind'], radius: number) => ({
 });
 
 /**
- * Projeta um rumo na faixa livre entre o miolo reservado e a borda do quadro, descontando
- * o alcance da própria peça nos dois eixos. Retangular porque conteúdo é retangular: um
- * vazio elíptico deixaria as quinas de um bloco de texto descobertas.
+ * Projects a heading onto the free band between the reserved centre and the frame edge, minus
+ * the piece's own reach on both axes. Rectangular because content is rectangular: an
+ * elliptical void would leave the corners of a text block uncovered.
  */
 const ringPoint = (
   angleDegrees: number,
@@ -207,10 +208,10 @@ const ringPoint = (
 };
 
 /**
- * Empurra a CASA de uma peça para fora do miolo reservado, ao longo do próprio rumo.
- * Roda só sobre coordenadas de arranjo, nunca sobre a posição já animada: a fase não entra
- * aqui, então não existe nenhum clamp dependente do tempo para quebrar a emenda do loop.
- * A órbita cabe no alcance, logo a peça animada também nunca entra na caixa.
+ * Pushes a piece's HOME out of the reserved centre, along its own heading.
+ * It runs only on arrangement coordinates, never on the animated position: the phase does not
+ * enter here, so there is no time-dependent clamp to break the loop seam.
+ * The orbit fits in the reach, so the animated piece never enters the box either.
  */
 const clearCentre = (
   home: {x: number; y: number},
@@ -226,16 +227,16 @@ const clearCentre = (
   return {x: 960 + (home.x - 960) * push, y: 540 + (home.y - 540) * push};
 };
 
-/** Puxa a casa de volta para dentro do quadro, com o alcance desenhado já descontado. */
+/** Pulls the home back inside the frame, with the drawn reach already subtracted. */
 const keepInFrame = (home: {x: number; y: number}, reach: {x: number; y: number}) => ({
   x: Math.min(1920 - reach.x, Math.max(reach.x, home.x)),
   y: Math.min(1080 - reach.y, Math.max(reach.y, home.y)),
 });
 
 /**
- * A onda que atravessa a composição: a defasagem de um ponto vem de ONDE ele está, não de
- * um sorteio. Assim a respiração viaja pelo quadro em vez de cada peça piscar por conta
- * própria — a animação concorda com o arranjo em vez de desmenti-lo.
+ * The wave that crosses the composition: a point's phase offset comes from WHERE it is, not
+ * from a draw. That way the breathing travels across the frame instead of each piece blinking
+ * on its own — the animation agrees with the arrangement instead of contradicting it.
  */
 const travel = (x: number, y: number) => (x / 1920 * 0.72 + y / 1080 * 0.28) * TAU;
 
@@ -246,7 +247,7 @@ export const getKawaiiScene = (
   durationInFrames: number,
 ): KawaiiElement[] => {
   const phase = loopPhase(frame, durationInFrames);
-  // A seed só desloca o baile. Nenhuma peça muda de lugar por causa dela.
+  // The seed only shifts the dance. No piece changes place because of it.
   const danceRandom = createSeededRandom(props.seed + 419);
   const weights = getFamilyWeights(props.familyCount);
   const scene: KawaiiElement[] = [];
@@ -255,7 +256,7 @@ export const getKawaiiScene = (
     const family = FAMILIES[index]!;
     const plane = PLANES[family.plane]!;
     const dance = danceRandom() * TAU;
-    // Cada grupo cintila no próprio harmônico inteiro: a cadência também é composta.
+    // Each group twinkles on its own whole harmonic: the cadence is composed too.
     const harmonic = 2 + index;
     const radius = Math.min(
       FAMILY_RADIUS * weights[index]! * plane.scale * props.familyScale,
@@ -278,7 +279,8 @@ export const getKawaiiScene = (
         x: anchor.x + (part.along * alongX - part.across * alongY) * radius,
         y: anchor.y + (part.along * alongY + part.across * alongX) * radius,
       }, reach), reach, props.centerClearance);
-      // A fase vem da casa da peça, então o grupo respira junto e a onda caminha pelo quadro.
+      // The phase comes from the piece's home, so the group breathes together and the wave
+      // walks across the frame.
       const offset = travel(home.x, home.y) + dance + member * 0.42;
       const breath = Math.sin(2 * phase + offset) * 0.045;
 
@@ -298,7 +300,7 @@ export const getKawaiiScene = (
       }));
     }
 
-    // O rastro: cintilos acompanhando o eixo do grupo, em cadência de razão áurea.
+    // The trail: twinkles following the group's axis, at a golden-ratio cadence.
     for (let trail = 0; trail < props.sparkleTrail; trail++) {
       const step = -1.5 - trail * 0.82;
       const sway = 0.62 + trail * 0.36;
@@ -315,7 +317,7 @@ export const getKawaiiScene = (
         y: home.y + Math.sin(phase + offset) * 8 * swing,
         size: sparkleRadius,
         rotation: Math.sin(phase + offset) * 14,
-        // Harmônico próprio por grupo: os rastros piscam fora de sincronia entre si.
+        // Own harmonic per group: the trails blink out of sync with each other.
         opacity: plane.opacity * (0.56 + Math.sin(harmonic * phase + offset) * 0.3),
         gloss: plane.gloss,
         variant: 1,
@@ -336,8 +338,8 @@ export const KawaiiLoop = (props: KawaiiLoopProps) => {
   const butter = props.colors[1] ?? strawberry;
   const matcha = props.colors[2] ?? butter;
   const transparent = hasTransparentBackground(props);
-  // Cada grupo é um acorde de duas vozes, e o acorde gira uma casa por grupo: o motivo
-  // volta sem repetir, e a regra vale para qualquer paleta de 2 a 6 cores.
+  // Each group is a two-voice chord, and the chord turns one step per group: the motif
+  // comes back without repeating, and the rule holds for any palette of 2 to 6 colours.
   const colorFor = (item: KawaiiElement) =>
     props.colors[(item.group + item.voice) % props.colors.length]!;
 
@@ -345,7 +347,7 @@ export const KawaiiLoop = (props: KawaiiLoopProps) => {
     <Canvas {...props}>
       <svg width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
         <defs>
-          {/* Alpha baixo em toda a rampa, para um backgroundColor escuro ainda aparecer. */}
+          {/* Low alpha along the whole ramp, so a dark backgroundColor still shows through. */}
           <linearGradient id="kawaii-sky" x2="0" y2="1">
             <stop stopColor={butter} stopOpacity="0.24" />
             <stop offset="0.46" stopColor={matcha} stopOpacity="0.09" />

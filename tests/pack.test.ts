@@ -50,7 +50,7 @@ const fakePresets: Record<string, unknown> = {
   'chat-test': {glow: 20, width: 999, transparent: true},
   'block-test': {halo: 10},
   'border-test': {fit: 'screen'},
-  'quebrado': [1, 2],
+  'broken': [1, 2],
 };
 
 const fakeDeps: PackDeps = {
@@ -77,7 +77,7 @@ test('pack: the manifest is strict and refuses unknown fields with a message in 
   assert.throws(() => parsePackManifest({...valid, items: [{composition: 'ChatLoop', formats: ['webm'], tamanhos: ['x']}]}), /Invalid pack manifest/);
   assert.throws(() => parsePackManifest({...valid, items: [{composition: 'ChatLoop', formats: []}]}), /Invalid pack manifest/);
   assert.throws(() => parsePackManifest({...valid, items: [{composition: 'ChatLoop', formats: ['avi']}]}), /formats/);
-  assert.throws(() => parsePackManifest({...valid, name: 'Néon Pack'}), /lowercase letters/);
+  assert.throws(() => parsePackManifest({...valid, name: 'Neon Pack'}), /lowercase letters/);
   assert.throws(() => parsePackManifest({...valid, items: [{composition: 'ChatLoop', preset: 'presets/x.json', formats: ['png']}]}), /without folder or extension/);
   assert.throws(() => parsePackManifest({...valid, items: []}), /Invalid pack manifest/);
 });
@@ -208,15 +208,15 @@ test('pack: sizes on backgrounds and sizes of another kind are refused in Englis
     /Item 2 \(ChatLoop\): Size webcam-16x9 is for borders, not chat backgrounds/,
   );
   assert.throws(
-    () => planPack(manifest([{composition: 'ChatLoop', sizes: ['gigante'], formats: ['webm']}]), fakeDeps),
-    /Unknown size: gigante/,
+    () => planPack(manifest([{composition: 'ChatLoop', sizes: ['giant'], formats: ['webm']}]), fakeDeps),
+    /Unknown size: giant/,
   );
 });
 
 test('pack: an invalid composition, preset or props stop the plan before any render', () => {
   assert.throws(() => planPack(manifest([{composition: 'NoSuchLoop', formats: ['webm']}]), fakeDeps), /Item 1 \(NoSuchLoop\): Unknown composition/);
-  assert.throws(() => planPack(manifest([{composition: 'ChatLoop', preset: 'sumiu', formats: ['webm']}]), fakeDeps), /Preset not found/);
-  assert.throws(() => planPack(manifest([{composition: 'ChatLoop', preset: 'quebrado', formats: ['webm']}]), fakeDeps), /JSON object/);
+  assert.throws(() => planPack(manifest([{composition: 'ChatLoop', preset: 'gone', formats: ['webm']}]), fakeDeps), /Preset not found/);
+  assert.throws(() => planPack(manifest([{composition: 'ChatLoop', preset: 'broken', formats: ['webm']}]), fakeDeps), /JSON object/);
   assert.throws(() => planPack(manifest([{composition: 'ChatLoop', props: {typo: 1}, formats: ['webm']}]), fakeDeps), /typo/);
   assert.throws(() => planPack(manifest([{composition: 'ChatLoop', props: {guides: true}, formats: ['png']}]), fakeDeps), /turn guides off/);
 });
@@ -637,14 +637,14 @@ test('pack: a finished file without a recorded props hash is skipped with a warn
 
 test('pack: the scratch folders of an interrupted export are removed before anything else, including those in the sold folder', async () => {
   const leftover = 'out/packs/test/borders/.asset-render-abc123/render.webm';
-  const run = fakeRun({[leftover]: 'bytes parciais'});
+  const run = fakeRun({[leftover]: 'partial bytes'});
   await runPack({manifest: manifest([]), plan: samplePlan(), fullPlan: samplePlan(), overwrite: false, deps: fakeDeps, effects: run.effects, diskLabel: 'out'});
   assert.equal(run.disk.has(leftover), false);
   // Swept first, so the space it held counts in the free-space check and nothing renders over it.
   assert.deepEqual(run.logs.slice(0, 2), ['sweep', '1 scratch folder of interrupted exports removed.']);
   assert.equal(scratchText(3, 'will-be-removed'), '3 scratch folders of interrupted exports will be removed when the pack is built.');
   // Low disk still refuses, but only after the sweep had its chance to free space.
-  const low = fakeRun({[leftover]: 'bytes parciais'}, 512 * 1024 ** 2);
+  const low = fakeRun({[leftover]: 'partial bytes'}, 512 * 1024 ** 2);
   await assert.rejects(runPack({manifest: manifest([]), plan: samplePlan(), fullPlan: samplePlan(), overwrite: false, deps: fakeDeps, effects: low.effects, diskLabel: 'out'}));
   assert.equal(low.disk.has(leftover), false);
 });

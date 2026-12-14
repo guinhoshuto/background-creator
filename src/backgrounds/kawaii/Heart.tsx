@@ -1,60 +1,60 @@
 /**
- * Heart — o acento afetivo do KawaiiLoop v2. SEM ROSTO.
+ * Heart — the affectionate accent of KawaiiLoop v2. NO FACE.
  *
- * Decisão de autor: isto é um DOCE DE GOMA, não o ícone de "curtir". A silhueta foi
- * torcida à mão: o lóbulo esquerdo é mais gordo e sobe mais alto que o direito, o vale
- * entre os dois é largo e de fundo redondo — não um talho — e o biquinho é um NÓDULO
- * macio que cai uns cinco pontos à direita do centro de massa. Nenhum eixo de simetria,
- * nada de compasso: a peça inteira tomba um tico para a direita.
+ * Author's decision: this is a GUMMY SWEET, not the "like" icon. The silhouette was
+ * twisted by hand: the left lobe is fatter and rises higher than the right one, the valley
+ * between them is wide and round-bottomed — not a gash — and the tip is a soft
+ * NODULE that falls some five points right of the centre of mass. No axis of symmetry,
+ * no compass: the whole piece leans a touch to the right.
  *
- * A peça é IMPRESSA, não renderizada — as arestas são de pincel, não de airbrush:
- *  1. a chapa pastel chapada, com uma rampa de guache curtíssima só para o corpo não
- *     ficar morto nos tamanhos grandes;
- *  2. a chapa violeta empurrada FORA DE REGISTRO na direção da luz. Onde as duas chapas
- *     não se encontram, a violeta imprime sozinha: um crescente de borda DURA no flanco
- *     de baixo-direita. Essa é a única sombra da peça, e ela existe mesmo com `gloss` 0;
- *  3. a mesma jogada escorregando menos, em creme, POR CIMA do crescente escuro: é a luz
- *     que atravessou a goma e vazou na beirada oposta. É o fio que separa bala de goma
- *     de papel recortado, e é o que segura a peça sobre vídeo escuro.
- * Por cima, UM gesto branco de guache no ombro de cima-esquerda — nunca a forma inteira
- * em branco. Nenhuma marca redonda solta no meio do corpo: um pontinho claro perdido ali
- * leria como olho, e a regra número 1 do briefing é que esta peça não tem rosto.
+ * The piece is PRINTED, not rendered — the edges are brush, not airbrush:
+ *  1. the flat pastel plate, with a very short gouache ramp just so the body does not
+ *     look dead at large sizes;
+ *  2. the violet plate pushed OFF REGISTER towards the light. Where the two plates
+ *     do not meet, the violet prints alone: a HARD-edged crescent on the lower-right
+ *     flank. That is the piece's only shadow, and it exists even with `gloss` 0;
+ *  3. the same move slipping less, in cream, ON TOP of the dark crescent: it is the light
+ *     that went through the gummy and leaked at the opposite rim. It is the thread that
+ *     separates a gummy sweet from cut paper, and it is what holds the piece over dark video.
+ * On top, ONE white gouache gesture on the upper-left shoulder — never the whole shape
+ * in white. No loose round mark in the middle of the body: a stray light dot there
+ * would read as an eye, and rule number 1 of the brief is that this piece has no face.
  *
- * `rotation` é a inclinação de mão da peça, não a órbita dela: a luz viaja junto com o
- * corpo, do jeito que uma estampa impressa gira com o papel.
+ * `rotation` is the piece's hand tilt, not its orbit: the light travels along with the
+ * body, the way a printed pattern turns with the paper.
  */
 export interface HeartProps {
-  x: number; y: number;   // centro
-  size: number;           // meia-altura em px; ~8 a 120
-  rotation: number;       // graus
-  opacity: number;        // 0 a 1, aplicada no <g>
-  variant: number;        // 0 cheio, 1 vazado
+  x: number; y: number;   // centre
+  size: number;           // half-height in px; ~8 to 120
+  rotation: number;       // degrees
+  opacity: number;        // 0 to 1, applied on the <g>
+  variant: number;        // 0 filled, 1 hollow
   color: string;
-  gloss: number;          // 0 a 1
+  gloss: number;          // 0 to 1
   id: string;
 }
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
-/** Meia-altura em que a silhueta foi desenhada; `size` escala o grupo inteiro. */
+/** Half-height the silhouette was drawn at; `size` scales the whole group. */
 const UNIT = 50;
 
-/** Largura da fita do vazado, em unidades locais. Grossa de propósito: aos 8px ainda imprime. */
+/** Width of the hollow variant's band, in local units. Thick on purpose: at 8px it still prints. */
 const BAND = 14;
 
-/** A tinta da segunda chapa. Violeta lê como sombra sobre morango, baunilha e matchá. */
+/** The second plate's ink. Violet reads as shadow on strawberry, vanilla and matcha. */
 const INK = '#5C63A8';
 
-/** A terceira chapa: creme, a luz que atravessou a goma. Nunca branco puro. */
+/** The third plate: cream, the light that went through the gummy. Never pure white. */
 const BLEED = '#FFF3E4';
 
-/** Retângulo gigante: com `evenodd` contra o corpo deslocado sobra "tudo menos o corpo". */
+/** Giant rectangle: with `evenodd` against the shifted body, "everything but the body" is left. */
 const COVER = 'M-200-200H200V200H-200Z';
 
 /**
- * Começa no lábio esquerdo do vale, sobe o domo gordo, desce o flanco comprido até o
- * biquinho e volta pelo lado direito — mais baixo, mais curto e mais reto — caindo no
- * vale por uma rampa longa. Os dois lábios do vale ficam em alturas diferentes.
+ * Starts at the valley's left lip, climbs the fat dome, goes down the long flank to the
+ * tip and comes back along the right side — lower, shorter and straighter — dropping into the
+ * valley along a long ramp. The valley's two lips sit at different heights.
  */
 const BODY = [
   'M-7.5-33',
@@ -71,7 +71,7 @@ const BODY = [
   'C-4-28.8-6-30.5-7.5-33Z',
 ].join('');
 
-/** O gesto de guache: entra afinado, engorda no meio do flanco, sai afinado. */
+/** The gouache gesture: enters thin, thickens mid-flank, leaves thin. */
 const GLOSS = 'M-30-47.5C-43.5-43.5-55-32.5-56.5-16C-52-20-49-28-44-35C-40-40.5-34.5-44.8-30-47.5Z';
 
 export const Heart = ({
@@ -79,8 +79,8 @@ export const Heart = ({
 }: HeartProps) => {
   const hollow = variant === 1;
   const light = clamp01(gloss);
-  // A fita do vazado transborda meia-largura para fora do path: encolhe o grupo para
-  // `size` continuar valendo a mesma meia-altura nas duas variantes.
+  // The hollow's band spills half its width outside the path: shrinks the group so
+  // `size` keeps meaning the same half-height in both variants.
   const fit = hollow ? UNIT / (UNIT + BAND / 2) : 1;
   const cutId = `${id}-heart-cut`;
   const shadeId = `${id}-heart-shade`;
@@ -91,8 +91,8 @@ export const Heart = ({
       opacity={opacity}
     >
       <defs>
-        {/* O recorte das chapas de cima: no cheio é a silhueta, no vazado é a PRÓPRIA
-            fita. Assim a tinta pode correr para fora da forma como corre no papel. */}
+        {/* The clip of the top plates: on the filled heart it is the silhouette, on the hollow
+            one the band ITSELF. That way the paint can run outside the shape as it runs on paper. */}
         <mask id={cutId} maskUnits="userSpaceOnUse" x="-200" y="-200" width="400" height="400">
           <path
             d={BODY}
@@ -103,7 +103,7 @@ export const Heart = ({
             strokeLinecap="round"
           />
         </mask>
-        {/* Guache, não render: a rampa de luz é curta e o miolo do corpo fica chapado. */}
+        {/* Gouache, not render: the light ramp is short and the middle of the body stays flat. */}
         <linearGradient id={shadeId} x1="0.2" y1="0" x2="0.62" y2="1">
           <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.1" />
           <stop offset="0.3" stopColor="#FFFFFF" stopOpacity="0.02" />
@@ -112,7 +112,7 @@ export const Heart = ({
         </linearGradient>
       </defs>
 
-      {/* CHAPA 1 — a pastel. Cheia é fill; vazada é o mesmo path como fita grossa e redonda. */}
+      {/* PLATE 1 — the pastel. Filled is a fill; hollow is the same path as a thick, round band. */}
       <path
         d={BODY}
         fill={hollow ? 'none' : color}
@@ -125,7 +125,7 @@ export const Heart = ({
       <g mask={`url(#${cutId})`}>
         {!hollow && <path d={BODY} fill={`url(#${shadeId})`} />}
 
-        {/* CHAPA 2 — o peso da bala: crescente de borda dura no flanco de baixo-direita. */}
+        {/* PLATE 2 — the sweet's weight: a hard-edged crescent on the lower-right flank. */}
         <path
           d={`${COVER} ${BODY}`}
           fillRule="evenodd"
@@ -133,7 +133,7 @@ export const Heart = ({
           opacity="0.2"
           transform={hollow ? 'translate(-3 -3.3)' : 'translate(-4.1 -4.5)'}
         />
-        {/* CHAPA 3 — a luz que atravessou a goma e vazou na beirada longe da luz. */}
+        {/* PLATE 3 — the light that went through the gummy and leaked at the rim away from the light. */}
         <path
           d={`${COVER} ${BODY}`}
           fillRule="evenodd"
@@ -142,9 +142,9 @@ export const Heart = ({
           transform={hollow ? 'translate(-1.5 -1.6)' : 'translate(-1.7 -1.9)'}
         />
 
-        {/* O gesto branco. No cheio é a lua no ombro; no vazado a fita é estreita demais
-            para segurar uma lua, então viram duas pinceladas fora de registro sobre a
-            aresta que pega luz — mesma mão, mesmo vetor. */}
+        {/* The white gesture. On the filled heart it is the lune on the shoulder; on the hollow
+            one the band is too narrow to hold a lune, so it becomes two off-register brushstrokes
+            on the edge that catches light — same hand, same vector. */}
         {hollow ? (
           <g stroke="#FFFFFF" fill="none" strokeLinecap="round">
             <path
