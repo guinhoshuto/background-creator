@@ -157,7 +157,7 @@ export const planListing = (listing: Listing, inputs: ListingInputs): ListingPla
     }
     const {shipped} = source;
     if (!shipped) {
-      problems.push(`${id} was never shipped, so there is no zip link or size: npm run ship:pack -- ${id}`);
+      problems.push(`${id} was never shipped, so there is no zip link or size: npm run ship:pack -- ${id} (its zip already on R2 without a record: npm run ship:pack -- ${id} --record)`);
       continue;
     }
     if (shipped.version !== undefined && shipped.version !== source.manifestVersion) {

@@ -10,7 +10,7 @@ import {projectRoot} from './export';
 import {machineVerdict} from './machine-check';
 import {deliveryVersion, existingManifestFile, parsePackManifest} from './pack-plan';
 import {
-  DEFAULT_ARCHIVE_ROOT, DEFAULT_REMOTE, archiveFreeBytesOn, archiveHasOn, archiveRefusal, archiveRootReadyOn, archiveTargetOf, archivedFileOn, copyToArchiveOn, decideShip, headLink, seedDryRunText, seedOf, parseLsjson, parseLsjsonTree, parsePs, shipPacks, signalReport, uploadArgs, watchEntryOf, zipPathOf, type ShipEffects, type ShipState,
+  DEFAULT_ARCHIVE_ROOT, DEFAULT_REMOTE, archiveFreeBytesOn, archiveHasOn, archiveRefusal, archiveRootReadyOn, archiveTargetOf, archivedFileOn, copyToArchiveOn, decideShip, defaultShipStateFile, headLink, recordShipped, seedDryRunText, seedOf, parseLsjson, parseLsjsonTree, parsePs, shipPacks, signalReport, uploadArgs, watchEntryOf, zipPathOf, type ShipEffects, type ShipState,
 } from './ship-plan';
 
 const SHIP_HELP_TEXT = `usage: npm run ship:pack -- <name> [<name>...] [options]
@@ -26,14 +26,16 @@ nothing is left to render: the machine wait, render:pack and zip:pack are skippe
 runs before the upload, so a disk below the render's floor never holds it back.
 
 N is "version" in packs/<name>.json. A version already shipped, with nothing local left, is skipped; to
-ship a changed pack, raise the version. The same version on R2 with other content is refused.
+ship a changed pack, raise the version. The same version on R2 with other content is refused. A version
+already on R2 with no record of it and nothing local is refused before any step, pointing at --record.
 A raised version's render:pack is seeded (--seed) with the zip and .manifest.json that --delete-local
 archived for the version shipped before, so only what changed renders; with the drive or a file missing it
 renders everything, logging which seed it looked for and why it was not used. --dry-run names the seed and
 render:pack's count of reused files.
 
-Writes .cache/ship-pack/progress.log (one line per step and per wait), one log per step and the
-shipped links in .cache/ship-pack/state.json; adds the run to ~/.claude/watch.json and, at the end,
+Writes .cache/ship-pack/progress.log (one line per step and per wait) and one log per step in the checkout
+it runs in, and the shipped links in the main checkout's .cache/ship-pack/state.json, from a worktree too,
+so a record outlives the worktree that shipped; adds the run to ~/.claude/watch.json and, at the end,
 calls the vault's fim_job.py when it is on this machine. A SIGTERM, SIGINT or SIGHUP from outside is
 logged with the time, the parent and any kill, pkill or killall running then, with a ps snapshot beside
 the log; the running step gets the same signal, and the run ends with 128 + the signal number.
@@ -47,14 +49,17 @@ Options:
                      <root> is ${DEFAULT_ARCHIVE_ROOT}, or PACK_ARCHIVE_ROOT, and is never created.
                      Without either, the run is refused before any step; a failed archive keeps every
                      local file, and a re-run resumes.
+  --record           records the version already on R2, with no render and no upload: for a record lost
+                     with a removed worktree. Reads the R2 folder, streams the zip to hash it (its sha256
+                     must start with its folder name) and checks the public link; writes only state.json.
   --remote <remote>  rclone remote and bucket (default ${DEFAULT_REMOTE})
-  --dry-run          says what each pack would do, running nothing
+  --dry-run          says which state.json it reads and what each pack would do, running nothing
   -h, --help         shows this help`;
 
 // SHIP_PACK_LOG_DIR: the tests' own folder, so a test run never writes the real log and state.
 const LOG_DIRECTORY = process.env.SHIP_PACK_LOG_DIR || path.join(projectRoot, '.cache', 'ship-pack');
 const PROGRESS_LOG = path.join(LOG_DIRECTORY, 'progress.log');
-const STATE_FILE = path.join(LOG_DIRECTORY, 'state.json');
+const STATE_FILE = process.env.SHIP_PACK_LOG_DIR ? path.join(LOG_DIRECTORY, 'state.json') : defaultShipStateFile(projectRoot);
 const rclone = () => process.env.RCLONE || 'rclone';
 const fromRoot = (relative: string) => path.join(projectRoot, relative);
 
@@ -176,6 +181,13 @@ const effects: ShipEffects = {
     if (code !== 0) throw new Error(`rclone lsjson -R ${directory}/ failed (exit ${code}): ${stderr.trim()}`);
     return parseLsjsonTree(stdout);
   },
+  remoteSha256: async (key) => {
+    // R2 keeps no sha256: --download streams the object through the hash, writing nothing to disk.
+    const {code, stdout, stderr} = await capture(rclone(), ['hashsum', 'sha256', '--download', key]);
+    const hash = /^([0-9a-f]{64})\s/.exec(stdout)?.[1];
+    if (code !== 0 || hash === undefined) throw new Error(`rclone hashsum sha256 --download ${key} failed (exit ${code}): ${(stderr.trim() || stdout.trim()) || 'no hash in its answer'}`);
+    return hash;
+  },
   upload: async (relative, key) => {
     const code = await run(rclone(), uploadArgs(fromRoot(relative), key), path.join(LOG_DIRECTORY, 'rclone.log'));
     if (code !== 0) throw new Error(`rclone copyto failed (exit ${code}); see .cache/ship-pack/rclone.log.`);
@@ -189,8 +201,12 @@ const effects: ShipEffects = {
   copyToArchive: (relative, absolute, expected, root) => copyToArchiveOn(fromRoot(relative), absolute, expected, root),
   readState: async () => (existsSync(STATE_FILE) ? JSON.parse(await readFile(STATE_FILE, 'utf8')) as ShipState : {}),
   writeState: async (state) => {
-    await writeFile(`${STATE_FILE}.tmp`, `${JSON.stringify(state, null, 2)}\n`);
-    await rename(`${STATE_FILE}.tmp`, STATE_FILE);
+    // The main checkout's folder, which a run from a worktree may be the first to need; a temporary name of this
+    // process, since runs from several checkouts share the file.
+    await mkdir(path.dirname(STATE_FILE), {recursive: true});
+    const temporary = `${STATE_FILE}.${process.pid}.tmp`;
+    await writeFile(temporary, `${JSON.stringify(state, null, 2)}\n`);
+    await rename(temporary, STATE_FILE);
   },
   now: () => new Date(),
   log,
@@ -204,6 +220,7 @@ const main = async () => {
       'delete-local': {type: 'boolean', default: false},
       remote: {type: 'string', default: DEFAULT_REMOTE},
       'dry-run': {type: 'boolean', default: false},
+      record: {type: 'boolean', default: false},
       help: {type: 'boolean', short: 'h'},
     },
   });
@@ -211,11 +228,21 @@ const main = async () => {
   if (positionals.length === 0) throw new Error('Name at least one pack: npm run ship:pack -- <name> [<name>...]. Use --help.');
   if (new Set(positionals).size !== positionals.length) throw new Error('A pack is named twice.');
   if (positionals.some((name) => name.endsWith('.json'))) throw new Error('ship:pack takes pack names from packs/, not files: the name is part of the R2 key.');
+  if (values.record && (values['dry-run'] || values['delete-local'])) {
+    throw new Error('--record only reads R2 and writes the record of a version already there: run it without --dry-run and --delete-local.');
+  }
   // Every name is checked before the first render: a typo in the third pack never waits for the first two.
   const toShip = await Promise.all(positionals.map(async (name) => {
     const manifest = parsePackManifest(JSON.parse(await readFile(existingManifestFile(name), 'utf8')));
     return {name: manifest.name, version: deliveryVersion(manifest), ...(manifest.archiveFolder === undefined ? {} : {archiveFolder: manifest.archiveFolder})};
   }));
+  if (values.record) {
+    await mkdir(LOG_DIRECTORY, {recursive: true});
+    // In order, the first failure stopping the rest, like a ship; each line also lands in progress.log.
+    for (const pack of toShip) await recordShipped(pack, values.remote, effects);
+    console.log(`state: ${STATE_FILE}`);
+    return;
+  }
   const archiveRoot = process.env.PACK_ARCHIVE_ROOT || DEFAULT_ARCHIVE_ROOT;
   // Before any wait, render or upload, and in the dry run too.
   const refusal = values['delete-local'] ? await archiveRefusal(toShip, archiveRoot, effects) : null;
@@ -224,9 +251,11 @@ const main = async () => {
   await mkdir(LOG_DIRECTORY, {recursive: true});
   const state = await effects.readState();
   if (values['dry-run']) {
+    // Which record it reads: from a worktree, the main checkout's.
+    console.log(`state: ${STATE_FILE}`);
     // The run's own decision, so the dry run never promises a render the run would skip.
     for (const pack of toShip) {
-      const {action, shipped} = await decideShip(pack, state, effects);
+      const {action, shipped} = await decideShip(pack, state, effects, values.remote);
       const before = shipped ? `v${shipped.version ?? '?'} shipped before (${shipped.url})` : 'not shipped yet';
       const target = archiveTargetOf(pack, archiveRoot);
       // The seed the run would pass, and render:pack's own count of what it reuses (its --dry-run takes no slot).

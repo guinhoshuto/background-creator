@@ -3,6 +3,7 @@
 // size, the request of the public link, and the local cleanup only when asked. Every step is idempotent,
 // so a stopped run resumes.
 // The manifest's version names the zip (<pack>-overlay-pack-v<N>.zip) and says when a pack ships again.
+import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {copyFile, mkdir, rename, rm, stat, statfs} from 'node:fs/promises';
@@ -17,11 +18,31 @@ export const PUBLIC_ORIGIN = 'https://cacare.co';
 /** How long a busy machine waits between checks. */
 export const MACHINE_WAIT_MS = 60_000;
 
-export type RemoteFile = {name: string; size: number};
+/** A file on R2; `modTime` is rclone's ModTime, when the listing gives one. */
+export type RemoteFile = {name: string; size: number; modTime?: string};
 
 /** What one pack left on R2, kept in the state file so a later run knows it was shipped. */
 export type ShippedPack = {version?: number; sha256: string; key: string; url: string; bytes: number; shippedAt: string};
 export type ShipState = Record<string, ShippedPack>;
+
+/** `git rev-parse --git-common-dir` of a checkout, absolute, or null outside git. */
+export const gitCommonDirOf = (checkout: string): string | null => {
+  const answer = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {cwd: checkout, encoding: 'utf8'});
+  return answer.status === 0 && answer.stdout.trim() !== '' ? answer.stdout.trim() : null;
+};
+
+/**
+ * ship:pack's record of shipped packs: the main checkout's .cache/ship-pack/state.json, from a worktree too, since a
+ * worktree's .cache goes away with it. Checkered Backgrounds v1 and v2 were shipped from worktrees on 2026-11-09 and
+ * 2026-11-10, and on 2026-11-28 neither record was left, both zips on R2 and the v2 link in a sold guide.
+ * `gitCommonDir` is the checkout's `git rev-parse --git-common-dir`: a main checkout's `.git` names its folder; anything
+ * else (null outside git, a bare layout) keeps the checkout's own.
+ */
+export const shipStateFileOf = (checkout: string, gitCommonDir: string | null) =>
+  path.join(gitCommonDir !== null && path.basename(gitCommonDir) === '.git' ? path.dirname(gitCommonDir) : checkout, '.cache', 'ship-pack', 'state.json');
+
+/** The state file ship:pack and listing:page use by default from a checkout: its main checkout's. */
+export const defaultShipStateFile = (checkout: string) => shipStateFileOf(checkout, gitCommonDirOf(checkout));
 
 /** A pack to ship: its name, the version its manifest asks for and its product folder on the archive drive. */
 export type PackToShip = {name: string; version: number; archiveFolder?: string};
@@ -46,6 +67,8 @@ export type ShipEffects = {
   remoteList: (directory: string) => Promise<RemoteFile[]>;
   /** Every file under a remote folder, at any depth, `name` being its path inside it (none when it does not exist). */
   remoteTree: (directory: string) => Promise<RemoteFile[]>;
+  /** The sha256 of a file on R2, read by streaming it (R2 keeps none); nothing is written. */
+  remoteSha256: (key: string) => Promise<string>;
   upload: (relative: string, key: string) => Promise<void>;
   /** HEAD of the public link, following redirects: what a buyer reaches, which the R2 read-back cannot see. */
   publicHead: (url: string) => Promise<LinkAnswer>;
@@ -89,22 +112,36 @@ export const publicUrlOf = ({name, version}: PackToShip, sha256: string) =>
  *   plan, so render:pack and zip:pack would only skip: validate:pack, then the upload, with no wait for the machine;
  * - build: anything else, including a version above the one shipped (or a record from before versions).
  * A version below the one shipped is refused: the manifest went back, and its zip name would repeat an old one.
+ * A version already on R2 with no record of it and nothing local is refused too, pointing at --record: building it
+ * again would render the whole pack, for hours, only for the upload to find its zip there.
  */
 export type ShipDecision = {action: 'skip' | 'resume' | 'zipped' | 'build'; shipped?: ShippedPack};
 
 /** The log of the `zip:pack --check` that tells zipped from build, apart from the zip step's own log. */
 export const zipCheckLogName = (pack: string) => `${pack}-zip-pack-check.log`;
 
-export const decideShip = async (pack: PackToShip, state: ShipState, effects: Pick<ShipEffects, 'localSize' | 'sha256' | 'npm'>): Promise<ShipDecision> => {
+/** This version's zip on R2: one `<sha8>/<pack>-overlay-pack-v<N>.zip` per upload under `<remote>/packs/<pack>/`. */
+const versionOnR2 = async (pack: PackToShip, remote: string, effects: Pick<ShipEffects, 'remoteTree'>) => {
+  const name = zipFileName(pack.name, pack.version);
+  return (await effects.remoteTree(`${remote}/packs/${pack.name}`)).filter((file) => file.name.split('/').length === 2 && file.name.endsWith(`/${name}`));
+};
+
+export const decideShip = async (pack: PackToShip, state: ShipState, effects: Pick<ShipEffects, 'localSize' | 'sha256' | 'npm' | 'remoteTree'>, remote: string): Promise<ShipDecision> => {
   const shipped = state[pack.name];
   if (shipped?.version !== undefined && pack.version < shipped.version) {
     throw new ShipError(`${pack.name}: v${shipped.version} was shipped (${shipped.url}) and packs/${pack.name}.json says v${pack.version}; set "version" to ${shipped.version + 1} for a new delivery.`);
   }
   const zip = zipPathOf(pack);
   const zipBytes = await effects.localSize(zip);
+  const nothingLocal = async () => zipBytes === null && await effects.localSize(packFolderOf(pack.name)) === null;
   if (shipped !== undefined && shipped.version === pack.version) {
-    if (zipBytes === null && await effects.localSize(packFolderOf(pack.name)) === null) return {action: 'skip', shipped};
+    if (await nothingLocal()) return {action: 'skip', shipped};
     if (zipBytes !== null && await effects.sha256(zip) === shipped.sha256) return {action: 'resume', shipped};
+  } else if (await nothingLocal()) {
+    const onR2 = await versionOnR2(pack, remote, effects);
+    if (onR2.length > 0) {
+      throw new ShipError(`${pack.name}: v${pack.version} is already on R2 (${onR2.map((file) => `${remote}/packs/${pack.name}/${file.name}`).join(', ')}), but state.json has no record of it and nothing of it is left here (shipped from a worktree whose .cache went away?); building it again would render the whole pack only to find it there. Record it, with no render and no upload: npm run ship:pack -- ${pack.name} --record; or raise "version" in packs/${pack.name}.json for a new delivery.`);
+    }
   }
   const record = shipped ? {shipped} : {};
   // Exit 0 only when every planned file is there with the plan's props hash and the zip holds exactly them. The
@@ -120,9 +157,10 @@ export const decideShip = async (pack: PackToShip, state: ShipState, effects: Pi
 export const parseLsjson = (text: string): RemoteFile[] =>
   (JSON.parse(text) as {Name: string; Size: number; IsDir: boolean}[]).filter((entry) => !entry.IsDir).map((entry) => ({name: entry.Name, size: entry.Size}));
 
-/** The files of an `rclone lsjson -R --files-only` answer, each named by its path inside the listed folder. */
+/** The files of an `rclone lsjson -R --files-only` answer, each named by its path inside the listed folder, with its ModTime. */
 export const parseLsjsonTree = (text: string): RemoteFile[] =>
-  (JSON.parse(text) as {Path: string; Size: number; IsDir: boolean}[]).filter((entry) => !entry.IsDir).map((entry) => ({name: entry.Path, size: entry.Size}));
+  (JSON.parse(text) as {Path: string; Size: number; ModTime?: string; IsDir: boolean}[]).filter((entry) => !entry.IsDir)
+    .map((entry) => ({name: entry.Path, size: entry.Size, ...(typeof entry.ModTime === 'string' ? {modTime: entry.ModTime} : {})}));
 
 /** The upload: copyto names the key exactly, and the bucket check needs a permission the token lacks. */
 export const uploadArgs = (file: string, key: string) => ['copyto', '--s3-no-check-bucket', file, key];
@@ -352,7 +390,7 @@ const ARCHIVE_RESUME = 'the upload is recorded and the local zip and pack folder
 export const shipPack = async (pack: PackToShip, options: ShipOptions, effects: ShipEffects) => {
   const zip = zipPathOf(pack);
   const folder = packFolderOf(pack.name);
-  const {action, shipped} = await decideShip(pack, await effects.readState(), effects);
+  const {action, shipped} = await decideShip(pack, await effects.readState(), effects, options.remote);
   if (action === 'skip') {
     effects.log(`${pack.name}: v${pack.version} already shipped (${shipped!.url}) and nothing local is left; skipped`);
     return shipped!;
@@ -428,6 +466,50 @@ export const shipPacks = async (packs: readonly PackToShip[], options: ShipOptio
   }
   effects.log(`done: ${shipped.map((record) => record.url).join(' ')}`);
   return {code: 0, shipped};
+};
+
+/** An R2 ModTime as the record's ISO time, or null when there is none or it does not parse. */
+const uploadTimeOf = (file: RemoteFile) => (file.modTime !== undefined && !Number.isNaN(Date.parse(file.modTime)) ? new Date(file.modTime).toISOString() : null);
+
+/**
+ * `--record`: writes the record of a version already on R2, with no render and no upload, for a record that went
+ * away with a removed worktree's .cache (Checkered Backgrounds v2, see shipStateFileOf). Reads only the R2 tree, the
+ * zip's sha256 streamed from R2 and the public link; writes the record only when the sha256 starts with the zip's
+ * folder name and the link serves its exact size. `shippedAt` is the upload's time on R2.
+ */
+export const recordShipped = async (pack: PackToShip, remote: string, effects: Pick<ShipEffects, 'readState' | 'writeState' | 'remoteTree' | 'remoteSha256' | 'publicHead' | 'now' | 'log'>): Promise<ShippedPack> => {
+  const recorded = (await effects.readState())[pack.name];
+  if (recorded?.version === pack.version) {
+    effects.log(`${pack.name}: v${pack.version} is already recorded (${recorded.url}); nothing to do`);
+    return recorded;
+  }
+  if (recorded?.version !== undefined && recorded.version > pack.version) {
+    throw new ShipError(`${pack.name}: v${recorded.version} is recorded (${recorded.url}) and packs/${pack.name}.json says v${pack.version}; a record never goes back to an older version.`);
+  }
+  const name = zipFileName(pack.name, pack.version);
+  const found = await versionOnR2(pack, remote, effects);
+  const keyOf = (file: RemoteFile) => `${remote}/packs/${pack.name}/${file.name}`;
+  if (found.length === 0) {
+    throw new ShipError(`${pack.name}: ${name} is not on R2 under ${remote}/packs/${pack.name}/, so there is nothing to record; ship it: npm run ship:pack -- ${pack.name}.`);
+  }
+  if (found.length > 1) {
+    throw new ShipError(`${pack.name}: ${name} is on R2 more than once (${found.map(keyOf).join(', ')}); nothing was recorded. Look at them before recording one.`);
+  }
+  const file = found[0]!;
+  const key = keyOf(file);
+  const folder = file.name.slice(0, file.name.indexOf('/'));
+  const sha256 = await effects.remoteSha256(key);
+  if (sha256.slice(0, 8) !== folder) {
+    throw new ShipError(`${pack.name}: ${key} has sha256 ${sha256}, which does not start with its folder name ${folder}; nothing was recorded.`);
+  }
+  const url = publicUrlOf(pack, sha256);
+  const answer = await effects.publicHead(url);
+  const problem = linkProblem(url, answer, file.size);
+  if (problem !== null) throw new ShipError(problem);
+  const record: ShippedPack = {version: pack.version, sha256, key, url, bytes: file.size, shippedAt: uploadTimeOf(file) ?? effects.now().toISOString()};
+  await effects.writeState({...await effects.readState(), [pack.name]: record});
+  effects.log(`${pack.name}: recorded v${pack.version}, already on R2, with no render and no upload: ${url} (${file.size} B, uploaded ${record.shippedAt}); public link answers ${linkChain(answer)}`);
+  return record;
 };
 
 // The real archive effects, apart from ship-pack.ts so a test runs them on a temporary folder.
