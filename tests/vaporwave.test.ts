@@ -135,7 +135,7 @@ test('Vaporwave: the controls reject invalid values and accept their extremes', 
     {palmCount: -1}, {palmCount: 4}, {palmCount: 1.5},
     {shapeCount: -1}, {shapeCount: 5}, {shapeCount: 2.5},
     {centerShade: -0.01}, {centerShade: 1.01}, {centerShade: Number.NaN},
-    {colors: ['#FF71CE']}, {colors: ['#FF71CE', 'não é cor']}, {backgroundColor: 'red'},
+    {colors: ['#FF71CE']}, {colors: ['#FF71CE', 'not a colour']}, {backgroundColor: 'red'},
   ]) {
     assert.equal(vaporwaveLoopSchema.safeParse(input).success, false, JSON.stringify(input));
   }

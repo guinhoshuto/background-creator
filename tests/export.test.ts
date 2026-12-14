@@ -184,7 +184,7 @@ test('export: temporary folders left by an interrupted export are found at any d
       path.join(pack, 'borders', `BorderLoop-gameplay.mov${SEED_PARTIAL_SUFFIX}`),
     ].sort();
     assert.deepEqual((await findScratchDirectories(pack)).sort(), expected);
-    assert.deepEqual((await removeScratchDirectories([pack, path.join(root, 'nada')])).sort(), expected);
+    assert.deepEqual((await removeScratchDirectories([pack, path.join(root, 'nothing')])).sort(), expected);
     assert.deepEqual(await findScratchDirectories(pack), []);
     assert.ok(existsSync(path.join(pack, 'borders', 'BorderLoop-gameplay.webm')));
     assert.ok(existsSync(path.join(pack, `${SCRATCH_PREFIX}arquivo`)));
@@ -200,7 +200,7 @@ test('export: Ctrl+C mid-render removes the temporary folder even without going 
   try {
     const scratch = path.join(root, `${SCRATCH_PREFIX}xyz`);
     mkdirSync(scratch);
-    writeFileSync(path.join(scratch, 'render.mov'), 'parcial');
+    writeFileSync(path.join(scratch, 'render.mov'), 'partial');
     // Stand-in process: exit() emits 'exit' synchronously, as process.exit does.
     const exits: number[] = [];
     const target = Object.assign(new EventEmitter(), {exit: (code: number) => {exits.push(code); target.emit('exit', code);}});
@@ -250,7 +250,7 @@ test('CLI: --size expands the catalog size and refuses sizes of another kind', (
   assert.equal(sizeTag('border', overPreset), 'webcam-16x9');
   assert.throws(() => expandSize('chat', 'webcam-16x9'), /Size webcam-16x9 is for borders, not chat backgrounds\. Options: chat-compact/);
   assert.throws(() => expandSize('block', 'chat-standard'), /not text boxes/);
-  assert.throws(() => expandSize('border', 'enorme'), /Unknown size: enorme/);
+  assert.throws(() => expandSize('border', 'huge'), /Unknown size: huge/);
   assert.throws(() => expandSize('background', 'card'), /Backgrounds have a fixed size \(1920×1080\)/);
   for (const flags of [['--size', 'card'], ['--width', '800'], ['--height', '600'], ['--bleed', '0']]) {
     assert.throws(() => buildExportOptions(cli('GradientLoop', ...flags)), /fixed size/, flags.join(' '));

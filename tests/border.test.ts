@@ -105,7 +105,7 @@ test('Border: refusals with the way out in English', () => {
   assert.match(message({width: 3840, height: 2160}), /above the \d+×\d+ limit/);
   assert.match(message({strokeWidth: 12, thickness: 10}), /use strokeWidth ≤ 10 or increase thickness/);
   assert.match(message({lines: 3}), /.+/);
-  assert.match(message({corners: 'estrelas'}), /.+/);
+  assert.match(message({corners: 'stars'}), /.+/);
 
   // The band and its glow: the shared message, naming the even bleed that is accepted.
   for (const corners of CORNER_STYLES) {

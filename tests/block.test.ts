@@ -85,9 +85,9 @@ test('Block: presets fit every size (Twitch panel without outer glow)', () => {
 test('Block: refuses invalid values and accepts the documented limits', () => {
   for (const input of [
     {width: 641}, {height: 15}, {bleed: 3}, {width: 3842}, {radius: -1}, {paddingX: -1}, {paddingY: 513},
-    {accent: 'direita'}, {accentSize: 1}, {accentSize: 65}, {accentSheen: 5}, {accentSheen: 1.5}, {accentColor: 12},
+    {accent: 'right'}, {accentSize: 1}, {accentSize: 65}, {accentSheen: 5}, {accentSheen: 1.5}, {accentColor: 12},
     {trackOpacity: 1.01}, {trackOpacity: -0.1}, {strokeWidth: -1}, {glow: 129}, {halo: -1},
-    {fill: 'xadrez'}, {strokeMotion: 'girando'}, {fillColors: []}, {strokeColors: ['#FFF', '#FFF', '#FFF', '#FFF', '#FFF']},
+    {fill: 'checkerboard'}, {strokeMotion: 'spinning'}, {fillColors: []}, {strokeColors: ['#FFF', '#FFF', '#FFF', '#FFF', '#FFF']},
   ]) {
     assert.equal(blockLoopSchema.strict().safeParse(input).success, false, JSON.stringify(input));
   }

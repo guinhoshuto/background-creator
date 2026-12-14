@@ -831,28 +831,28 @@ const MOON_LIGHT = {room: 0.09, jamb: 0.11, beam: 0.025, rim: 0.12, pool: 0.3, t
 
 export const CORRIDOR_LIGHTS: readonly CorridorLight[] = [
   ...CANDELABRUM_WICKS.map(([x, h, d], i) => ({
-    name: `chama ${i + 1}`, kind: 'warm' as const, depth: d, peak: 1,
+    name: `flame ${i + 1}`, kind: 'warm' as const, depth: d, peak: 1,
     points: [at(x, h, d), at(x, h + FLAME.halo, d), at(x - 9, h, d), at(x + 9, h, d)],
   })),
-  {name: 'vela na parede', kind: 'warm', depth: CANDELABRUM.d, peak: stacked(...CANDLE_WALL.map(() => CANDLE_WALL_OPACITY)), points: pointsOf(CANDLE_WALL[0]!)},
-  {name: 'filete da nervura', kind: 'warm', depth: RIBS.depths[0], peak: RIB_FILLET.opacity, points: pointsOf(RIB_PARTS[0]!.haunch, RIB_PARTS[0]!.leftCorbel)},
+  {name: 'candle on the wall', kind: 'warm', depth: CANDELABRUM.d, peak: stacked(...CANDLE_WALL.map(() => CANDLE_WALL_OPACITY)), points: pointsOf(CANDLE_WALL[0]!)},
+  {name: 'rib fillet', kind: 'warm', depth: RIBS.depths[0], peak: RIB_FILLET.opacity, points: pointsOf(RIB_PARTS[0]!.haunch, RIB_PARTS[0]!.leftCorbel)},
   {
-    name: 'vela na abóbada', kind: 'warm', depth: VAULT_GLOW.depth, peak: VAULT_GLOW.opacity,
+    name: 'candle on the vault', kind: 'warm', depth: VAULT_GLOW.depth, peak: VAULT_GLOW.opacity,
     // The ellipse grown by three standard deviations of its blur: where any of its light still lands.
     points: ellipsePoints(VAULT_GLOW.center[0], VAULT_GLOW.center[1], VAULT_GLOW.rx + 3 * VAULT_GLOW.blur, VAULT_GLOW.ry + 3 * VAULT_GLOW.blur, 48),
   },
-  {name: 'janela do capitel do relógio', kind: 'warm', depth: CLOCK.d0, peak: 0.16, points: pointsOf(CLOCK_PARTS.hoodWindow)},
-  {name: 'folha enluarada', kind: 'cold', depth: LEAF.depth, peak: stacked(LEAF_LIGHT.near, LEAF_LIGHT.panels), points: pointsOf(LEAF.face)},
-  {name: 'ombreira enluarada', kind: 'cold', depth: OPEN.d1, peak: MOON_LIGHT.jamb, points: pointsOf(DOOR_PARTS[DOORS.indexOf(OPEN)]!.jamb)},
-  {name: 'quarto enluarado', kind: 'cold', depth: OPEN.d0, peak: MOON_LIGHT.room, points: pointsOf(SPILL.room)},
-  {name: 'luar no piso', kind: 'cold', depth: OPEN.d0, peak: SPILL_LIGHT[0], points: pointsOf(SPILL.pool)},
-  {name: 'figura', kind: 'cold', depth: FIGURE.d, peak: stacked(FIGURE_LIGHT.body, FIGURE_LIGHT.aura, FIGURE_LIGHT.face), points: pointsOf(FIGURE_PARTS.body)},
-  {name: 'luar além da porta', kind: 'cold', depth: MOON_FLOOR.d0, peak: MOON_LIGHT.pool, points: pointsOf(STAIR_HALL.pool)},
+  {name: 'clock hood window', kind: 'warm', depth: CLOCK.d0, peak: 0.16, points: pointsOf(CLOCK_PARTS.hoodWindow)},
+  {name: 'moonlit leaf', kind: 'cold', depth: LEAF.depth, peak: stacked(LEAF_LIGHT.near, LEAF_LIGHT.panels), points: pointsOf(LEAF.face)},
+  {name: 'moonlit jamb', kind: 'cold', depth: OPEN.d1, peak: MOON_LIGHT.jamb, points: pointsOf(DOOR_PARTS[DOORS.indexOf(OPEN)]!.jamb)},
+  {name: 'moonlit room', kind: 'cold', depth: OPEN.d0, peak: MOON_LIGHT.room, points: pointsOf(SPILL.room)},
+  {name: 'moonlight on the floor', kind: 'cold', depth: OPEN.d0, peak: SPILL_LIGHT[0], points: pointsOf(SPILL.pool)},
+  {name: 'figure', kind: 'cold', depth: FIGURE.d, peak: stacked(FIGURE_LIGHT.body, FIGURE_LIGHT.aura, FIGURE_LIGHT.face), points: pointsOf(FIGURE_PARTS.body)},
+  {name: 'moonlight beyond the door', kind: 'cold', depth: MOON_FLOOR.d0, peak: MOON_LIGHT.pool, points: pointsOf(STAIR_HALL.pool)},
   {
-    name: 'degraus enluarados', kind: 'cold', depth: STAIR.foot, peak: stacked(MOON_LIGHT.treads, MOON_LIGHT.nosing),
+    name: 'moonlit steps', kind: 'cold', depth: STAIR.foot, peak: stacked(MOON_LIGHT.treads, MOON_LIGHT.nosing),
     points: pointsOf(...STAIR_HALL.steps.flatMap((step) => [step.lit, step.nosing]).filter(Boolean)),
   },
-  {name: 'figura no espelho', kind: 'cold', depth: FIGURE.d, peak: stacked(FIGURE_LIGHT.body, FIGURE_LIGHT.face), points: pointsOf(MIRROR_PARTS.glass)},
+  {name: 'figure in the mirror', kind: 'cold', depth: FIGURE.d, peak: stacked(FIGURE_LIGHT.body, FIGURE_LIGHT.face), points: pointsOf(MIRROR_PARTS.glass)},
 ];
 
 /* ---------------------------------------------------------------------------- the runner */

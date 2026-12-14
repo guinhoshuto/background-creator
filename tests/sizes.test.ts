@@ -99,7 +99,7 @@ test('sizes: only the full-screen frames use fit screen, always with no bleed', 
 });
 
 test('sizes: getSize lists the options in English; sizesForKind splits by kind', () => {
-  assert.throws(() => getSize('gigante'), /Unknown size: gigante\. Options: chat-compact, .*fullscreen-vertical, live-frame, sticker\./);
+  assert.throws(() => getSize('giant'), /Unknown size: giant\. Options: chat-compact, .*fullscreen-vertical, live-frame, sticker\./);
   assert.throws(() => getSize('__proto__'), /Unknown size/);
   for (const kind of ASSET_KINDS) {
     for (const size of sizesForKind(kind)) assert.equal(size.kind, kind);
