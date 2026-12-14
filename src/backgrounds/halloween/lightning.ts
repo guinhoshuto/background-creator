@@ -1,42 +1,43 @@
 import {createSeededRandom, loopPhase, randomBetween, TAU} from '../../loop';
 
 /**
- * Os relâmpagos do salão assombrado (HauntedInteriorLoop), num arquivo próprio para que os
- * overlays do kit (FlashLayer) pisquem junto com o fundo, com a mesma seed e a mesma duração.
- * Movido sem mudanças de HauntedInteriorLoop.tsx, que reexporta todos os nomes.
+ * The haunted hall's lightning (HauntedInteriorLoop), in a file of its own so that the kit's
+ * overlays (FlashLayer) flash together with the background, with the same seed and duration.
+ * Moved unchanged from HauntedInteriorLoop.tsx, which re-exports every name.
  */
 
-/** O que os relâmpagos leem das props: a seed e a duração do ciclo. */
+/** What the lightning reads from the props: the seed and the cycle's duration. */
 export type LightningProps = {seed: number; durationSeconds: number};
 
-/* ------------------------------------------------------------------------------ relâmpagos */
+/* ------------------------------------------------------------------------------ lightning */
 
 /**
- * Relâmpagos: dois por ciclo, um em cada metade, em momentos escolhidos pela seed e longe da emenda
- * (`margin` segundos, ou `share` do ciclo, o que for maior). Cada um é um clarão rápido, um segundo
- * clarão 150–250 ms depois e uma cauda que se apaga, tudo em `length` segundos. Entre o início de
- * dois relâmpagos passam ao menos 1,5 s, então nenhum intervalo de 1 s tem mais de dois clarões (o
- * limite de fotossensibilidade é três). Ciclos curtos demais para isso ficam com um relâmpago (a
- * partir de `oneFrom` segundos) ou nenhum.
+ * Lightning: two strikes per cycle, one in each half, at moments the seed picks and away from the seam
+ * (`margin` seconds, or `share` of the cycle, whichever is greater). Each is a quick flash, a second
+ * flash 150–250 ms later and a tail that fades out, all within `length` seconds. At least 1.5 s pass
+ * between the starts of two strikes, so no 1 s interval has more than two flashes (the
+ * photosensitivity limit is three). Cycles too short for that get one strike (from `oneFrom`
+ * seconds) or none.
  */
 export const LIGHTNING = {length: 0.8, margin: 0.35, share: 0.08, twoFrom: 3, oneFrom: 1.5} as const;
 
-/** A cor fria do relâmpago: o brilho do raio no fundo e o clarão dos overlays do kit. */
+/** The lightning's cold colour: the bolt's glow in the background and the flash of the kit's overlays. */
 export const LIGHTNING_COLOR = '#DCE6FF';
 
 export type LightningStrike = {
-  /** Início, em segundos desde o começo do ciclo. */
+  /** Start, in seconds from the beginning of the cycle. */
   start: number;
-  /** Atraso do segundo clarão, em segundos, e a força dele diante do primeiro. */
+  /** Delay of the second flash, in seconds, and its strength relative to the first. */
   delay: number;
   echo: number;
   /**
-   * A janela voltada para o raio (0: esquerda, 1: direita), que o vê e deixa entrar a luz dele; na
-   * outra, o vidro só clareia, com força `far`, e pouco dessa luz entra (FAR_WASH, FAR_LIGHT).
+   * The window facing the bolt (0: left, 1: right), which sees it and lets its light in; in the
+   * other, the glass only brightens, with strength `far`, and little of that light comes in
+   * (FAR_WASH, FAR_LIGHT).
    */
   side: 0 | 1;
   far: number;
-  /** Seed do desenho do raio. */
+  /** Seed of the bolt's shape. */
   shape: number;
 };
 
@@ -61,15 +62,16 @@ export const getLightningStrikes = (props: LightningProps): LightningStrike[] =>
 };
 
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
-/** Um clarão, `t` segundos após começar: sobe em `rise`, fica no máximo por `hold` e se apaga com constante `fall`. */
+/** One flash, `t` seconds after it starts: rises over `rise`, holds at full for `hold` and fades with time constant `fall`. */
 const pulse = (t: number, rise: number, hold: number, fall: number) =>
   t <= 0 ? 0 : t < rise ? smooth(t / rise) : t < rise + hold ? 1 : Math.exp(-(t - rise - hold) / fall);
 
 /**
- * Força do clarão (0–1) e visibilidade do raio `t` segundos após o início de um relâmpago. Fora do
- * relâmpago as duas são exatamente zero, e entram e saem sem salto. O raio acende quase de uma vez
- * e o céu, que ele ilumina, cresce em 40 ms: no primeiro frame o risco branco aparece sobre nuvens
- * ainda escuras, e é esse contraste que o faz ser lido como raio, e não só como um vidro que clareia.
+ * Flash strength (0–1) and bolt visibility `t` seconds after a strike starts. Outside the strike
+ * both are exactly zero, and they come in and go out without a jump. The bolt lights almost at once
+ * and the sky, which it lights, grows over 40 ms: on the first frame the white streak appears over
+ * clouds that are still dark, and that contrast is what makes it read as a bolt, not just as glass
+ * brightening.
  */
 export const getStrikeEnvelope = (strike: LightningStrike, t: number) => {
   if (t <= 0 || t >= LIGHTNING.length) return {flash: 0, bolt: 0};
@@ -84,20 +86,20 @@ export const getStrikeEnvelope = (strike: LightningStrike, t: number) => {
   };
 };
 
-/** Segundos desde o começo do ciclo, na mesma escala em que os relâmpagos são marcados. */
+/** Seconds since the start of the cycle, on the same scale the strikes are timed on. */
 export const cycleSeconds = (props: Pick<LightningProps, 'durationSeconds'>, frame: number, durationInFrames: number) =>
   (loopPhase(frame, durationInFrames) / TAU) * props.durationSeconds;
 
-/** O relâmpago em curso no frame, se houver. */
+/** The strike under way at the frame, if any. */
 export const getActiveStrike = (props: LightningProps, frame: number, durationInFrames: number) => {
   const seconds = cycleSeconds(props, frame, durationInFrames);
   return getLightningStrikes(props).find((strike) => seconds > strike.start && seconds < strike.start + LIGHTNING.length);
 };
 
 /**
- * A força do clarão em cada janela (0: esquerda, 1: direita), de 0 a 1, antes de multiplicar por
- * lightningIntensity: as duas veem o mesmo céu, a voltada para o raio com força 1, a outra com
- * `far`. Exatamente 0 longe dos relâmpagos (e perto da emenda), sem saltos.
+ * The flash strength at each window (0: left, 1: right), from 0 to 1, before multiplying by
+ * lightningIntensity: both see the same sky, the one facing the bolt with strength 1, the other with
+ * `far`. Exactly 0 away from the strikes (and near the seam), with no jumps.
  */
 export const getWindowFlash = (props: LightningProps, frame: number, durationInFrames: number): [number, number] => {
   const seconds = cycleSeconds(props, frame, durationInFrames);
