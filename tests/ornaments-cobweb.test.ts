@@ -82,7 +82,7 @@ test('cobweb: which motifs each size keeps', () => {
       continue;
     }
     assert.ok(kept.has('cobweb-counterweight'), `${id}: counterweight`);
-    assert.ok(kept.has('moonlight') && kept.has('brasa'), `${id}: moonlight and ember`);
+    assert.ok(kept.has('moonlight') && kept.has('ember'), `${id}: moonlight and ember`);
     // The spider hangs beside a panel, or sits in a border's (or a screen's) corner pocket.
     // (A screen's corner pocket holds it only with a larger radius, as the kit's pack gives it.)
     assert.ok(kept.has('spider') || frame.fit === 'screen', `${id}: the spider`);

@@ -14,7 +14,7 @@ import {
 } from './midnight-place';
 
 /**
- * The 'midnight' ornaments (HalloweenLoop, "Noite de lua"): bats flying by the TR corner, jack-o'-lanterns sitting on the lower corners and, along long
+ * The 'midnight' ornaments (HalloweenLoop, "Autumn night"): bats flying by the TR corner, jack-o'-lanterns sitting on the lower corners and, along long
  * edges, the background's 4-point stars twinkling (plus a second flock on long top edges and the
  * background's embers orbiting in place along long bottom edges), in the
  * background's own palette (ornamentColors: [0] mist lavender, [1] moonlight cream, [2] pumpkin

@@ -71,14 +71,14 @@ type Member = {
  * The size ladder is golden — 1 : 0.618 : 0.382 : 0.236 — and the internal distances and angles
  * all differ, so the group reads as a single object and not as loose dots.
  */
-const CHORDS: Record<'denso' | 'aberto' | 'duo', Member[]> = {
-  denso: [
+const CHORDS: Record<'dense' | 'open' | 'duo', Member[]> = {
+  dense: [
     {piece: 'cloud', along: 0, across: 0, size: 1, variant: 0, voice: 0},
     {piece: 'heart', along: 2.08, across: -0.5, size: 0.5, variant: 0, voice: 1},
     {piece: 'star', along: 2.86, across: 0.42, size: 0.34, variant: 0, voice: 1},
     {piece: 'star', along: -1.82, across: 0.66, size: 0.22, variant: 1, voice: 0},
   ],
-  aberto: [
+  open: [
     {piece: 'cloud', along: 0, across: 0, size: 1, variant: 1, voice: 0},
     {piece: 'star', along: 2.16, across: 0.58, size: 0.46, variant: 0, voice: 1},
     {piece: 'heart', along: -1.88, across: -0.54, size: 0.3, variant: 1, voice: 1},
@@ -109,10 +109,10 @@ const PLANES = [
  * light ones have a long arm, almost at the edge.
  */
 const FAMILIES = [
-  {chord: 'denso', angle: 186, depth: 0.24, tilt: 0, mirror: -1, plane: 1},
-  {chord: 'aberto', angle: 16, depth: 0.34, tilt: 12, mirror: 1, plane: 1},
-  {chord: 'denso', angle: 300, depth: 0.5, tilt: 8, mirror: 1, plane: 0},
-  {chord: 'aberto', angle: 110, depth: 0.5, tilt: -8, mirror: -1, plane: 0},
+  {chord: 'dense', angle: 186, depth: 0.24, tilt: 0, mirror: -1, plane: 1},
+  {chord: 'open', angle: 16, depth: 0.34, tilt: 12, mirror: 1, plane: 1},
+  {chord: 'dense', angle: 300, depth: 0.5, tilt: 8, mirror: 1, plane: 0},
+  {chord: 'open', angle: 110, depth: 0.5, tilt: -8, mirror: -1, plane: 0},
   {chord: 'duo', angle: 240, depth: 0.62, tilt: 14, mirror: -1, plane: 2},
   {chord: 'duo', angle: 60, depth: 0.6, tilt: -14, mirror: 1, plane: 2},
 ] as const;
