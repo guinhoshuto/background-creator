@@ -29,9 +29,3 @@ Frame your holiday stream with pine boughs, a burgundy bow and champagne-gold ri
 - Use the PNG for a static starting, break or offline screen
 
 Digital download only. You receive the background files described above.
-
-## Before publishing
-
-- US$ 5.00 is a draft price for owner review.
-- Upload the validated v1 ZIP, verify the public download and generate its matching guide PDF before publishing.
-- Use the approved full-frame artwork and the listing photos and short video prepared from the delivered files.
