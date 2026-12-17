@@ -323,8 +323,8 @@ export const ChristmasPicture = ({props, scene}: ChristmasPictureProps) => {
     <Bauble key={`bauble-${spec.id}`} x={item.x} y={item.y} rotation={item.rotation} radius={item.radius} style={item.variant}
       tone={item.tone} twist={item.twist} glow={item.glow} cap={spec.cap} tones={tones} metal={metal} accent={accent} />
   );
-  // The garland baubles hang in front of its greenery, their short ribbons tucked into it; the
-  // bough baubles hang behind the garland and the pine, tied on with a small bow over the needles.
+  // The garland baubles and their short ribbons lie over the front greenery. The bough baubles
+  // sit behind the pine, with their hanging ribbons and ties on its face.
   const onGarland = baubles.filter(({spec}) => spec.cluster === null);
   const onBoughs = baubles.filter(({spec}) => spec.cluster !== null);
   const bauble = (tone: string) => [
@@ -440,14 +440,9 @@ export const ChristmasPicture = ({props, scene}: ChristmasPictureProps) => {
       {/* The drop shadows are offset in canvas space and drawn in both modes, so the greenery reads over bright footage. */}
       <path d={GARLAND.back} transform="translate(3 5)" fill="#000" opacity={0.35} />
       <GarlandBack gold={gold} />
-      {onGarland.map(drawRibbon)}
-      {onBoughs.map((hung) => (
-        <g key={hung.spec.id}>
-          {drawRibbon(hung)}
-          {drawBauble(hung)}
-        </g>
-      ))}
+      {onBoughs.map(drawBauble)}
       <GarlandFront evergreen={evergreen} gold={gold} />
+      {onGarland.map(drawRibbon)}
       {onGarland.map(drawBauble)}
       {garlandLights.map(drawLight)}
       {ofKind('bow').map((item) => <Bow key="bow" x={item.x} y={item.y} rotation={item.rotation} burgundy={burgundy} />)}
@@ -468,6 +463,7 @@ export const ChristmasPicture = ({props, scene}: ChristmasPictureProps) => {
           </g>
         );
       })}
+      {onBoughs.map(drawRibbon)}
       {onBoughs.map(({item, spec}) => <RibbonTie key={`tie-${spec.id}`} x={item.pivotX} y={item.pivotY} color={ribbonColor(item)} />)}
 
       {cornerLights.map(drawLight)}

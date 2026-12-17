@@ -65,13 +65,10 @@ const DEG = Math.PI / 180;
 export const GARLAND_CENTRE = SWAGS.A.p1[0];
 
 /**
- * The pine sprigs the garland is bundled from: one every 18–22 px along each swag, alternately
- * above and below the centreline, leaning 10–30° off it and pointing away from the bow, as a real
- * garland is wired from the middle out. Each is a short bough (buildPine, without twigs) with
- * needles 18 px at the root and 11 px at the tip, so the band is about 80 px thick. Their stems
- * would hide under the back needles, so the garland leaves them out.
+ * The visible branchlets overlap an inner row along each swag. Alternate stems point out to the
+ * edge and away from the bow, with enough bend and stagger to break up the comb-like outline.
  */
-export const SPRIG = {gap: [18, 22], length: [52, 74], angle: [10, 30], lift: 4, droop: 3, needles: [18, 11]} as const;
+export const SPRIG = {gap: [18, 22], length: [33, 54], angle: [22, 46], lift: 11, bend: [4, 10], widths: [12, 16]} as const;
 
 /**
  * The ribbon spiral: amplitude and pitch along the garland, in px. Within `taper` px of the centre
@@ -91,6 +88,7 @@ const buildGarland = () => {
   const between = ([min, max]: readonly [number, number]) => min + random() * (max - min);
 
   const sprigs: Spine[] = [];
+  const inner: Spine[] = [];
   for (const id of SWAG_ORDER) {
     const walker = swagWalker(id);
     let side = 1;
@@ -106,17 +104,26 @@ const buildGarland = () => {
       const dx = outward * tx * Math.cos(angle) + nx * Math.sin(angle);
       const dy = outward * ty * Math.cos(angle) + ny * Math.sin(angle);
       const root: Point = [x + nx * lift, y + ny * lift];
-      // The tip droops a few px under its own weight.
-      const at = (share: number, droop: number): Point => [root[0] + dx * length * share, root[1] + dy * length * share + droop];
+      const bend = between(SPRIG.bend) * side;
+      const at = (share: number): Point => [
+        root[0] + dx * length * share - dy * bend * share ** 2,
+        root[1] + dy * length * share + dx * bend * share ** 2,
+      ];
+      const width = between(SPRIG.widths);
       sprigs.push({
-        points: [root, at(1 / 3, 0), at(2 / 3, SPRIG.droop * 0.6), at(1, SPRIG.droop)],
-        base: SPRIG.needles[0],
-        tip: SPRIG.needles[1],
+        points: [root, at(1 / 3), at(2 / 3), at(1)],
+        base: width,
+        tip: width * 0.65,
       });
+      // Short, low-angle branchlets fill the centre between the two outer rows.
+      const lengthInside = between([25, 39]);
+      const inside = (u: number): Point => [x + outward * tx * lengthInside * u - nx * 7 * u ** 2,
+        y + outward * ty * lengthInside * u - ny * 7 * u ** 2];
+      inner.push({points: [[x, y], inside(1 / 3), inside(2 / 3), inside(1)], base: width, tip: width * 0.72});
       side = -side;
     }
   }
-  const pine = buildPine(sprigs, random, {twigs: false});
+  const pine = buildPine([...inner, ...sprigs], random);
 
   // The ribbon: all four swags sampled every 2 px with a running arc length S, offset along the
   // normal by a sine; where its cosine is positive the ribbon passes in front of the greenery.

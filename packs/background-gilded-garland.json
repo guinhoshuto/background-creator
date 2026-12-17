@@ -1,0 +1,13 @@
+{
+  "name": "background-gilded-garland",
+  "version": 1,
+  "archiveFolder": "Gilded Garland",
+  "profile": "delivery",
+  "items": [
+    {
+      "composition": "ChristmasLoop",
+      "preset": "gilded-garland",
+      "formats": ["mp4", "webm", "png"]
+    }
+  ]
+}

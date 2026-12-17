@@ -22,8 +22,7 @@ export const BULB_HOT = '#FFFBEF';
 export const AMBER = '#FF9E4A';
 /** The bauble caps and rings with only two colors: plain metal, so no third hue appears. */
 export const SILVER = '#C3C8CE';
-export const NEEDLE_BACK = '#051209';
-export const STEM = '#241A12';
+export const NEEDLE_BACK = '#122F24';
 /** A pine cone's body, lit from the top left: light, mid and shadow browns. */
 export const CONE_LIGHT = '#80572F';
 export const CONE = '#5C3B20';
@@ -172,8 +171,8 @@ const KNOT_CREASES = 'M-4.5 -7.5 Q-3 1 -4.5 8.5M4.5 -7.5 Q3 1 4.5 8.5';
 const KNOT_SHEEN = 'M-7 -8.6 Q0 -5.6 7 -8.6';
 
 /**
- * The garland's back needles and the ribbon's back runs. The bough baubles, and the garland
- * baubles' short ribbons, hang between this half and the front one.
+ * The garland's back foliage and the gold ribbon's back runs. The bough baubles hang behind the
+ * front foliage.
  */
 export const GarlandBack = memo(({gold}: {gold: string}) => (
   <g>
@@ -186,8 +185,8 @@ export const GarlandBack = memo(({gold}: {gold: string}) => (
 /** The garland's two lit needle depths, the same tones as the corner boughs, and the ribbon's front runs. */
 export const GarlandFront = memo(({evergreen, gold}: {evergreen: string; gold: string}) => (
   <g>
-    <path d={GARLAND.mid} fill={mix(evergreen, '#000', 0.35)} />
-    <path d={GARLAND.front} fill={mix(evergreen, '#E6F2EA', 0.18)} />
+    <path d={GARLAND.mid} fill={mix(evergreen, '#081D14', 0.17)} />
+    <path d={GARLAND.front} fill={mix(evergreen, '#ADC998', 0.27)} />
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
       <path d={GARLAND.ribbonFront} stroke={mix(gold, '#000', 0.25)} strokeWidth={5} />
       <path d={GARLAND.ribbonFront} stroke={gold} strokeWidth={3.6} />
@@ -245,19 +244,17 @@ export const Holly = ({x, y, evergreen, mirror}: PineHolly & {evergreen: string;
 );
 
 /**
- * One corner bough in art coordinates: stems, three needle depths, then cones, holly and frost over
- * the needles. `mirror` is the cluster's own, so the cones and berries stay lit from the top left
+ * One corner bough in art coordinates: three foliage depths, then cones and holly over the needles.
+ * `mirror` is the cluster's own, so the cones and berries stay lit from the top left
  * like the baubles.
  */
 export const PineCluster = memo(({art, evergreen, gold, mirror}: {art: PineArt; evergreen: string; gold: string; mirror: Mirror}) => (
   <g>
-    <path d={art.stems} fill={STEM} />
     <path d={art.back} fill={NEEDLE_BACK} />
-    <path d={art.mid} fill={mix(evergreen, '#000', 0.35)} />
-    <path d={art.front} fill={mix(evergreen, '#E6F2EA', 0.18)} />
+    <path d={art.mid} fill={mix(evergreen, '#081D14', 0.17)} />
+    <path d={art.front} fill={mix(evergreen, '#ADC998', 0.27)} />
     {art.cones.map((cone) => <PineCone key={`${cone.x} ${cone.y}`} {...cone} gold={gold} mirror={mirror} />)}
     {art.holly.map((sprig) => <Holly key={`${sprig.x} ${sprig.y}`} {...sprig} evergreen={evergreen} mirror={mirror} />)}
-    <path d={art.frost} fill={SNOW} opacity={0.5} />
   </g>
 ));
 

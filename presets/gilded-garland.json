@@ -1,0 +1,16 @@
+{
+  "durationSeconds": 20,
+  "seed": 1225,
+  "transparent": false,
+  "backgroundColor": "#0B1915",
+  "colors": ["#24644F", "#A52C40", "#D9BC7C"],
+  "outputFormat": "webm",
+  "baubleCount": 10,
+  "snowCount": 72,
+  "bokehCount": 6,
+  "sparkleCount": 12,
+  "sway": 0.46,
+  "lightGlow": 0.68,
+  "twinkle": 0.34,
+  "centerCalm": 0.86
+}
