@@ -5,11 +5,11 @@ import {parseArgs} from 'node:util';
 import {projectRoot} from './export';
 import {PackContentsError, checkPackContents} from './pack-contents';
 import {existingManifestFile, parsePackManifest, planPack, realPackDeps} from './pack-plan';
-import {byteTotals, mediaIssues, probeMedia} from './pack-validate';
+import {byteTotals, validatePackFile} from './pack-validate';
 import {assertFullFfmpeg} from './process';
 import {DEFAULT_VALIDATION_OUT} from './validate-args';
 
-const HELP_TEXT = `usage: npm run validate:pack -- <name|file.json>
+const HELP_TEXT = `usage: npm run validate:pack -- <name|file.json> [--seams]
 
 Reads back every file of the finished pack in out/packs/<name>/ and compares it with the plan:
 first the zip checks (every planned file there, its format's bytes, the manifest and props hashes),
@@ -21,12 +21,13 @@ Writes ${DEFAULT_VALIDATION_OUT}/<name>-pack.json (every file, its bytes and its
 Exit 0: the pack is what the plan says; 1: something differs (all listed at once).
 
 Options:
+  --seams      save MP4/WebM boundary and internal frame pairs (PNGs) and report their differences for review
   -h, --help   shows this help`;
 
 const mib = (bytes: number) => `${(bytes / 1024 ** 2).toFixed(1)} MiB`;
 
 const main = async () => {
-  const {values, positionals} = parseArgs({args: process.argv.slice(2), allowPositionals: true, options: {help: {type: 'boolean', short: 'h'}}});
+  const {values, positionals} = parseArgs({args: process.argv.slice(2), allowPositionals: true, options: {seams: {type: 'boolean'}, help: {type: 'boolean', short: 'h'}}});
   if (values.help) {console.log(HELP_TEXT); return;}
   if (positionals.length !== 1) throw new Error('Name one pack: npm run validate:pack -- <name|file.json>. Use --help.');
   // Tools first: a missing decoder fails before reading 100 files.
@@ -45,21 +46,20 @@ const main = async () => {
     problems.push(...error.message.split('\n'));
   }
 
-  const rows = [];
+  const destination = path.join(projectRoot, DEFAULT_VALIDATION_OUT);
+  const rows: ({file: string} & Awaited<ReturnType<typeof validatePackFile>>)[] = [];
   for (const [index, file] of plan.entries()) {
     const relative = path.posix.relative(packLabel, file.output);
     const target = path.join(projectRoot, file.output);
     if (!existsSync(target)) continue; // checkPackContents already listed it as missing.
-    const probe = await probeMedia(target, file.format);
-    const issues = mediaIssues(file, probe);
-    rows.push({file: relative, format: file.format, bytes: probe.bytes, probe, issues});
-    for (const issue of issues) problems.push(`${relative}: ${issue}`);
+    const result = await validatePackFile(target, file, values.seams ? destination : undefined);
+    rows.push({file: relative, ...result});
+    for (const issue of result.issues) problems.push(`${relative}: ${issue}`);
     process.stdout.write(`\r  read ${index + 1}/${plan.length}`);
   }
   if (plan.length > 0) process.stdout.write('\n');
 
   const totals = byteTotals(rows);
-  const destination = path.join(projectRoot, DEFAULT_VALIDATION_OUT);
   await mkdir(destination, {recursive: true});
   const reportPath = path.join(destination, `${manifest.name}-pack.json`);
   const report = {pack: manifest.name, checkedAt: new Date().toISOString(), planned: plan.length, read: rows.length, ok: problems.length === 0, problems, totals, files: rows};

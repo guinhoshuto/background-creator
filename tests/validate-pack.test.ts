@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 import {PNG} from 'pngjs';
 import type {PlannedFile} from '../scripts/pack-plan';
-import {TWITCH_PANEL_MAX_BYTES, mediaIssues, probeMedia, type MediaProbe} from '../scripts/pack-validate';
+import {TWITCH_PANEL_MAX_BYTES, mediaIssues, probeMedia, validatePackFile, type MediaProbe} from '../scripts/pack-validate';
 import {assertFullFfmpeg, ffmpegPath, missingCodecs, runProcess} from '../scripts/process';
 
 // The pure check against literal probes, then tiny real files made by ffmpeg (no render).
@@ -86,6 +86,9 @@ test('real files read back: VP9 alpha, opaque VP9, a looping GIF and a PNG', asy
     const alphaProbe = await probeMedia(alpha, 'webm');
     assert.deepEqual(mediaIssues(planned(), alphaProbe), []);
     assert.equal(alphaProbe.frames, 3);
+    const short = await validatePackFile(alpha, planned(), directory);
+    assert.ok('seams' in short && short.seams);
+    assert.deepEqual(short.seams.internal.map(({to}) => [to.index, to.keyframe]), [[1, false], [2, false]]);
 
     const opaque = path.join(directory, 'opaque.webm');
     await ffmpeg([...SOURCE, '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p', opaque]);
@@ -119,4 +122,42 @@ test('the validators refuse an FFmpeg that cannot read every shipped format back
   assert.deepEqual(missingCodecs(encoders.replace('prores_ks', 'prores_aw'), decoders), ['encoder prores_ks']);
   // The FFmpeg this machine runs the validators with has them all.
   await assertFullFfmpeg();
+});
+
+test('encoded seams compare a continuous MP4 and a broken WebM with their own internal steps only on request', async () => {
+  await withDirectory(async (directory) => {
+    for (const format of ['mp4', 'webm'] as const) {
+      const target = path.join(directory, `loop.${format}`);
+      // Eight gray frames. The triangle returns by one step, the ramp jumps back by seven.
+      const level = format === 'mp4' ? 'min(N,8-N)' : 'N';
+      const source = `nullsrc=s=16x16:r=8:d=1,format=yuva420p,geq=lum='32+24*${level}':cb=128:cr=128:a=128`;
+      const encoder = format === 'mp4'
+        ? ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-sc_threshold', '0']
+        : ['-c:v', 'libvpx-vp9', '-lossless', '1', '-auto-alt-ref', '0'];
+      await ffmpeg(['-f', 'lavfi', '-i', source, ...encoder, '-g', '4', target]);
+      const file = planned({format, fps: 8, frames: 8, exportProps: {transparent: format === 'webm'}});
+      const basic = await validatePackFile(target, file);
+      assert.deepEqual(basic.issues, []);
+      assert.equal('seams' in basic, false);
+      const result = await validatePackFile(target, file, directory);
+      assert.deepEqual(result.issues, []);
+      assert.ok('seams' in result && result.seams);
+      const {boundary, internal} = result.seams;
+      assert.deepEqual([boundary.from.index, boundary.to.index], [7, 0]);
+      assert.deepEqual(internal.map(({from, to}) => [from.index, to.index, to.keyframe]), [[0, 1, false], [6, 7, false], [3, 4, true]]);
+      for (const pair of [boundary, ...internal]) {
+        for (const frame of [pair.from, pair.to]) {
+          const image = PNG.sync.read(await readFile(path.join(directory, frame.png)));
+          assert.equal(image.data[3], format === 'webm' ? 128 : 255);
+          const step = format === 'mp4' ? Math.min(frame.index, 8 - frame.index) : frame.index;
+          assert.ok(Math.abs(image.data[0] - (16 + 24 * step) * 255 / 219) < 4);
+        }
+        assert.ok(pair.diff.sameSize);
+        const broken = pair === boundary && format === 'webm';
+        assert.ok(Math.abs(pair.diff.mean - (broken ? 147 : 21)) < 3);
+        assert.ok(Math.abs(pair.diff.max - (broken ? 196 : 28)) < 4);
+        assert.equal(pair.diff.changedShare, 0.75);
+      }
+    }
+  });
 });
