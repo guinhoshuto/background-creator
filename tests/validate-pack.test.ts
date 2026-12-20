@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {spawnSync} from 'node:child_process';
+import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
+import {fileURLToPath} from 'node:url';
 import {PNG} from 'pngjs';
-import type {PlannedFile} from '../scripts/pack-plan';
+import {packPropsHash, parsePackManifest, planPack, realPackDeps, type PlannedFile} from '../scripts/pack-plan';
 import {TWITCH_PANEL_MAX_BYTES, mediaIssues, probeMedia, validatePackFile, type MediaProbe} from '../scripts/pack-validate';
 import {assertFullFfmpeg, ffmpegPath, missingCodecs, runProcess} from '../scripts/process';
 
@@ -160,4 +162,50 @@ test('encoded seams compare a continuous MP4 and a broken WebM with their own in
       }
     }
   });
+});
+
+// The real command on a finished pack of one short video made by ffmpeg: only the script has the flag and its line.
+test('validate:pack saves the seams and says so only with --seams', async (t) => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const name = 'bgc-validate-seams';
+  const packFolder = path.join(root, 'out', 'packs', name);
+  const validation = path.join(root, 'out', '.scratch', 'validation');
+  const reportFile = path.join(validation, `${name}-pack.json`);
+  const scratch = await mkdtemp(path.join(tmpdir(), 'validate-pack-cli-'));
+  const seamFolders: string[] = [];
+  t.after(async () => {
+    for (const target of [scratch, packFolder, reportFile, ...seamFolders]) await rm(target, {recursive: true, force: true});
+  });
+  const manifest = {name, items: [{composition: 'ParticleLoop', formats: ['mp4'], props: {durationSeconds: 0.2}}]};
+  const manifestFile = path.join(scratch, `${name}.json`);
+  await writeFile(manifestFile, JSON.stringify(manifest));
+  const [file, ...others] = planPack(parsePackManifest(manifest), realPackDeps);
+  assert.ok(file);
+  assert.equal(others.length, 0);
+  const relative = path.posix.relative(`out/packs/${name}`, file.output);
+  const {width, height} = file.canvas;
+  await mkdir(path.dirname(path.join(root, file.output)), {recursive: true});
+  await ffmpeg(['-f', 'lavfi', '-i', `color=gray:s=${width}x${height}:r=${file.fps}`, '-frames:v', String(file.frames),
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(root, file.output)]);
+  await writeFile(path.join(packFolder, 'manifest.json'), JSON.stringify({
+    name, files: [{file: relative, composition: file.composition, kind: file.kind, size: file.size ?? null, format: file.format, propsHash: packPropsHash(file)}],
+  }));
+
+  const validate = async (...args: string[]) => {
+    const run = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/validate-pack.ts', manifestFile, ...args], {cwd: root, encoding: 'utf8'});
+    assert.equal(run.status, 0, run.stderr);
+    const report = JSON.parse(await readFile(reportFile, 'utf8')) as {files: {file: string; seams?: {boundary: {from: {index: number; png: string}}}}[]};
+    assert.deepEqual(report.files.map((row) => row.file), [relative]);
+    return {stdout: run.stdout, seams: report.files[0]!.seams};
+  };
+  const basic = await validate();
+  assert.equal(basic.seams, undefined);
+  assert.doesNotMatch(basic.stdout, /Loop seams/);
+
+  const {stdout, seams} = await validate('--seams');
+  assert.ok(seams);
+  seamFolders.push(path.join(validation, path.dirname(seams.boundary.from.png)));
+  assert.equal(seams.boundary.from.index, file.frames - 1);
+  assert.equal(PNG.sync.read(await readFile(path.join(validation, seams.boundary.from.png))).width, width);
+  assert.match(stdout, /^Loop seams: 1 video\(s\) with frame pairs to review; compare boundary with internal in files\[\]\.seams of the report\.$/m);
 });

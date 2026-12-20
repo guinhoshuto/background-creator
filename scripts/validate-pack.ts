@@ -67,6 +67,10 @@ const main = async () => {
   await writeFile(`${reportPath}.tmp`, `${JSON.stringify(report, null, 2)}\n`);
   await rename(`${reportPath}.tmp`, reportPath);
 
+  if (values.seams) {
+    const inspected = rows.filter((row) => 'seams' in row).length;
+    console.log(`Loop seams: ${inspected} video(s) with frame pairs to review; compare boundary with internal in files[].seams of the report.`);
+  }
   const perFormat = Object.entries(totals.perFormat).map(([format, bytes]) => `${format} ${mib(bytes)}`).join(', ');
   const reportLabel = path.relative(process.cwd(), reportPath);
   if (problems.length > 0) {
