@@ -44,9 +44,11 @@ const NAMED_SIZE_TABLE = [
   {id: 'chat-tall', kind: 'chat', label: 'Tall chat', use: 'tall side panel next to the game', width: 400, height: 800, bleed: 32},
   {id: 'chat-column', kind: 'chat', label: 'Column chat', use: 'full-height column; the file is exactly as tall as the screen', width: 448, height: 1016, bleed: 32},
   {id: 'chat-vertical', kind: 'chat', label: 'Vertical chat', use: 'vertical streams (1080×1920 screen), bottom half', width: 960, height: 640, bleed: 32},
-  // Layout grid (src/stream-grid.ts): the right column's chat, under the cam or alone.
+  // Layout grid (src/stream-grid.ts): the right column's chat, under the cam or alone. New kits ship the 16:9 cam
+  // and its chat (layout-cam-16x9, layout-chat-lg); layout-cam and layout-chat stay for the packs sold with a 4:3 cam.
   {id: 'layout-chat', kind: 'chat', label: 'Layout chat', use: 'chat under the camera in the right column of the stream layout grid', ...pick('layout-chat'), bleed: 32, props: {ornamentOpenSides: LAYOUT_OPEN_SIDES['layout-chat']}},
   {id: 'layout-chat-tall', kind: 'chat', label: 'Layout tall chat', use: 'chat alone in the right column of the stream layout grid, margin to margin', ...pick('layout-chat-tall'), bleed: 32, props: {ornamentOpenSides: LAYOUT_OPEN_SIDES['layout-chat-tall']}},
+  {id: 'layout-chat-lg', kind: 'chat', label: 'Layout large chat', use: 'chat under the 16:9 camera in the right column of the stream layout grid', ...pick('layout-chat-lg'), bleed: 32, props: {ornamentOpenSides: LAYOUT_OPEN_SIDES['layout-chat-lg']}},
   // block: the box is the text panel. `shape` is spelled out so a size id alone fixes the product.
   {id: 'label-sm', kind: 'block', label: 'Small label', use: 'short badge: "LIVE", @user', width: 320, height: 64, bleed: 24, props: {shape: 'rectangle'}},
   {id: 'label', kind: 'block', label: 'Label', use: 'labels: latest follower, goal, socials', width: 480, height: 96, bleed: 24, props: {shape: 'rectangle'}},
@@ -76,6 +78,7 @@ const NAMED_SIZE_TABLE = [
   {id: 'gameplay', kind: 'border', label: 'Game', use: 'game capture in layouts with a side column', width: 1440, height: 810, bleed: 48, props: {fit: 'window', shape: 'rectangle'}},
   {id: 'layout-game', kind: 'border', label: 'Layout game', use: 'game capture in the stream layout grid (camera and chat column on the right, alert bars below)', ...pick('layout-game'), bleed: 48, props: {fit: 'window', shape: 'rectangle', ornamentOpenSides: LAYOUT_OPEN_SIDES['layout-game']}},
   {id: 'layout-cam', kind: 'border', label: 'Layout cam', use: '4:3 camera at the top of the right column of the stream layout grid', ...pick('layout-cam'), bleed: 48, props: {fit: 'window', shape: 'rectangle', ornamentOpenSides: LAYOUT_OPEN_SIDES['layout-cam']}},
+  {id: 'layout-cam-16x9', kind: 'border', label: 'Layout cam 16:9', use: '16:9 camera at the top of the right column of the stream layout grid', ...pick('layout-cam-16x9'), bleed: 48, props: {fit: 'window', shape: 'rectangle', ornamentOpenSides: LAYOUT_OPEN_SIDES['layout-cam-16x9']}},
   // Full-screen frames: the box is the whole file, so the frame is drawn inward.
   {id: 'fullscreen', kind: 'border', label: 'Full screen', use: 'border for the whole screen', width: 1920, height: 1080, bleed: 0, props: {fit: 'screen', shape: 'rectangle'}},
   {id: 'fullscreen-vertical', kind: 'border', label: 'Vertical screen', use: 'border for the whole vertical screen', width: 1080, height: 1920, bleed: 0, props: {fit: 'screen', shape: 'rectangle'}},

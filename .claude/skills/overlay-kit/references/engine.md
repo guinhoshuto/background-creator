@@ -103,7 +103,7 @@ A new set adds an enum value, not a field: the `Root.tsx` literals and `ROOT_DEF
 - Room clamps it per slot; it never follows the box.
 - `ornamentScale` grows sizes, caps, strokes and spacing together and measures room at that scale: s = 2 needs about twice the bleed for the same motifs. At 1 the layout has no `scale` key and no transform (`tests/ornaments-scale.test.ts`).
 - The kit packs fix the two scaled items exactly: `webcam-16x9-lg` `{bleed: 72, ornamentScale: 1.5}`, `gameplay` `{bleed: 96, ornamentScale: 2}` (`tests/pack.test.ts`, "the manifests follow the schema…").
-- The stream layout grid's pieces (`layout-game`, `layout-cam`, `layout-chat`, `layout-chat-tall`, `layout-bar`) ship with ornaments as one item per kind and style with `{ornamentReach: 12}`, half the gutter (`LAYOUT_ORNAMENT_REACH`): `tests/stream-grid.test.ts` places every one at its slot and fails when a motif enters a neighbour's frame.
+- The stream layout grid's pieces (`layout-game`, `layout-cam-16x9`, `layout-chat-lg`, `layout-chat-tall`, `layout-bar`; the 4:3 `layout-cam` and `layout-chat` only in the packs sold with them) ship with ornaments as one item per kind and style with `{ornamentReach: 12}`, half the gutter (`LAYOUT_ORNAMENT_REACH`): `tests/stream-grid.test.ts` places every one at its slot and fails when a motif enters a neighbour's frame.
 
 ## 8. Build and render: what a new set gets wrong first
 

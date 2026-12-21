@@ -5,8 +5,9 @@ import {reachOrnamentFrame} from '../src/overlays/shared/ornaments/frame';
 import type {OrnamentFrame} from '../src/overlays/shared/ornaments/types';
 import {getSize, sizeProps} from '../src/sizes';
 import {
-  GRID_REACH, GRID_SCENES, LAYOUT_OPEN_SIDES, LAYOUT_ORNAMENT_REACH, LAYOUT_SIZES, STREAM_GRID, STREAM_LAYOUT, streamGrid,
-  type GridRect, type GridSlot,
+  CAM_16X9, CAM_4X3, GRID_REACH, GRID_SCENES, GRID_SCENES_16X9, LAYOUT_OPEN_SIDES, LAYOUT_ORNAMENT_REACH, LAYOUT_SIZES, STREAM_GRID,
+  STREAM_LAYOUT, STREAM_LAYOUT_16X9, streamGrid,
+  type GridRect, type GridSlot, type StreamGrid,
 } from '../src/stream-grid';
 import {ORNAMENT_KINDS, type OrnamentKindName} from './helpers/ornament-kinds';
 
@@ -14,8 +15,10 @@ const right = (rect: GridRect) => rect.x + rect.width;
 const bottom = (rect: GridRect) => rect.y + rect.height;
 const {margin, gutter} = STREAM_GRID;
 
-// Dies with (.cache/twitch-layout/mutations.json): G-1 margin 40 → 48, G-2 the chat's top without the gutter.
-test('stream grid: the sizes the owner approved on 2026-11-25 (they reach buyers: change them only in a planned round)', () => {
+// Dies with (.cache/twitch-layout/mutations.json): G-1 margin 40 → 48, G-2 the chat's top without the gutter;
+// (.cache/stream-grid-16x9/mutations.json): S-1 the sold layout on the 16:9 cam, S-2 the new layout on the 4:3 cam,
+// S-3 the cam's height rounded down, S-4 and S-5 a new size taking the sold one's box, S-6 the new cam's size without its open sides.
+test('stream grid: the sizes the owner approved on 2026-11-25, and the 16:9 cam pair of 2026-11-26 after them (they reach buyers: change them only in a planned round)', () => {
   assert.deepEqual(
     Object.entries(LAYOUT_SIZES).map(([id, size]) => [id, size.kind, size.width, size.height]),
     [
@@ -24,6 +27,8 @@ test('stream grid: the sizes the owner approved on 2026-11-25 (they reach buyers
       ['layout-chat', 'chat', 364, 646],
       ['layout-chat-tall', 'chat', 364, 990],
       ['layout-bar', 'block', 456, 112],
+      ['layout-cam-16x9', 'border', 340, 192],
+      ['layout-chat-lg', 'chat', 364, 710],
     ],
   );
   // The named sizes are the grid's boxes.
@@ -36,6 +41,7 @@ test('stream grid: the sizes the owner approved on 2026-11-25 (they reach buyers
   assert.deepEqual(LAYOUT_OPEN_SIDES, {
     'layout-game': ['left', 'top'], 'layout-cam': ['top', 'right'], 'layout-chat': ['right', 'bottom'],
     'layout-chat-tall': ['top', 'right', 'bottom'], 'layout-bar': ['bottom'],
+    'layout-cam-16x9': ['top', 'right'], 'layout-chat-lg': ['right', 'bottom'],
   });
   for (const [id, sides] of Object.entries(LAYOUT_OPEN_SIDES)) assert.deepEqual(getSize(id).props?.ornamentOpenSides, sides, id);
 });
@@ -74,24 +80,48 @@ test('stream grid: thin even margin and gutters between the drawn frames, the ga
     width: game.box.width + reach.left + reach.right, height: game.box.height + reach.top + reach.bottom});
 });
 
+// Dies with (.cache/stream-grid-16x9/mutations.json): S-2 the new layout on the 4:3 cam, S-3 the cam's height rounded down,
+// S-7 the chat's top without the gutter.
+test('stream grid: the 16:9 cam of the new kits keeps the 40 px margin and the 24 px gutter, and moves nothing but the cam and its chat', () => {
+  const {column, cam, chat, ...rest} = STREAM_LAYOUT_16X9;
+  const {column: soldColumn, cam: soldCam, chat: soldChat, ...soldRest} = STREAM_LAYOUT;
+  assert.deepEqual([rest, column], [soldRest, soldColumn]);
+  assert.deepEqual([soldCam.box, soldChat.box], [{x: 1518, y: 82, width: 340, height: 256}, {x: 1506, y: 384, width: 364, height: 646}]);
+  assert.deepEqual([cam.box, chat.box], [{x: 1518, y: 82, width: 340, height: 192}, {x: 1506, y: 320, width: 364, height: 710}]);
+  // Margin and gutters, in literal px between the drawn frames.
+  assert.deepEqual([cam.frame.y, 1920 - right(cam.frame), 1920 - right(chat.frame), 1080 - bottom(chat.frame)], [40, 40, 40, 40]);
+  assert.deepEqual([chat.frame.y - bottom(cam.frame), cam.frame.x - right(rest.game.frame), chat.frame.x - right(rest.game.frame)], [24, 24, 24]);
+  // 16:9 within one percent (the height rounds up to even), never 4:3.
+  assert.ok(Math.abs(cam.box.width / cam.box.height / (16 / 9) - 1) < 0.01);
+  assert.deepEqual([CAM_4X3, CAM_16X9], [{width: 4, height: 3}, {width: 16, height: 9}]);
+});
+
 test('stream grid: the tokens drive the layout (a wider gutter moves every piece, the margin still holds)', () => {
-  const wide = streamGrid({...STREAM_GRID, gutter: 40});
+  const wide = streamGrid(CAM_4X3, {...STREAM_GRID, gutter: 40});
   assert.equal(wide.column.x - right(wide.game.frame), 40);
   assert.equal(wide.chat.frame.y - bottom(wide.cam.frame), 40);
   assert.equal(right(wide.chat.frame), STREAM_GRID.width - margin);
   assert.ok(wide.game.box.width < STREAM_LAYOUT.game.box.width);
 });
 
-// Dies with: G-6 a scene's layer off its slot.
+// Dies with: G-6 a scene's layer off its slot; (.cache/stream-grid-16x9/mutations.json): S-8 the new scenes on the sold
+// layout, S-9 and S-10 the new scenes with the sold cam or its chat.
 test('stream grid: the qa:kit scenes put each piece on its slot, one ornamented piece per scene', () => {
-  const slotOf = (size: string, x: number, y: number) =>
-    [STREAM_LAYOUT.game, STREAM_LAYOUT.cam, STREAM_LAYOUT.chat, STREAM_LAYOUT.chatTall, ...STREAM_LAYOUT.bars]
+  const slotOf = ({game, cam, chat, chatTall, bars}: StreamGrid, size: string, x: number, y: number) =>
+    [game, cam, chat, chatTall, ...bars]
       .find((slot) => slot.box.x === x && slot.box.y === y && slot.box.width === getSize(size).width && slot.box.height === getSize(size).height);
-  assert.deepEqual(GRID_SCENES.map((scene) => scene.out), ['mock-chatting', 'mock-gameplay']);
-  for (const scene of GRID_SCENES) {
-    for (const layer of scene.layers) assert.ok(slotOf(layer.size, layer.x, layer.y), `${scene.out}: ${layer.size} at ${layer.x},${layer.y}`);
-    assert.equal(scene.layers.filter((layer) => layer.variant === undefined).length, 1, scene.out);
-    assert.equal(scene.layers.filter((layer) => layer.size === 'layout-bar').length, STREAM_GRID.barCount);
+  for (const [layout, scenes, cam, chat] of [
+    [STREAM_LAYOUT, GRID_SCENES, 'layout-cam', 'layout-chat'],
+    [STREAM_LAYOUT_16X9, GRID_SCENES_16X9, 'layout-cam-16x9', 'layout-chat-lg'],
+  ] as const) {
+    assert.deepEqual(scenes.map((scene) => scene.out), ['mock-chatting', 'mock-gameplay']);
+    for (const scene of scenes) {
+      for (const layer of scene.layers) assert.ok(slotOf(layout, layer.size, layer.x, layer.y), `${scene.out}: ${layer.size} at ${layer.x},${layer.y}`);
+      assert.equal(scene.layers.filter((layer) => layer.variant === undefined).length, 1, scene.out);
+      assert.equal(scene.layers.filter((layer) => layer.size === 'layout-bar').length, STREAM_GRID.barCount);
+    }
+    assert.deepEqual(scenes[0]!.layers.slice(0, 2).map((layer) => layer.size), ['layout-game', 'layout-chat-tall']);
+    assert.deepEqual(scenes[1]!.layers.slice(0, 3).map((layer) => layer.size), ['layout-game', cam, chat]);
   }
 });
 
@@ -122,15 +152,18 @@ const pack = JSON.parse(readFileSync(new URL('../packs/sticker-pop.json', import
 const slotsBySize: Record<keyof typeof LAYOUT_SIZES, GridSlot[]> = {
   'layout-game': [STREAM_LAYOUT.game], 'layout-cam': [STREAM_LAYOUT.cam], 'layout-chat': [STREAM_LAYOUT.chat],
   'layout-chat-tall': [STREAM_LAYOUT.chatTall], 'layout-bar': STREAM_LAYOUT.bars,
+  'layout-cam-16x9': [STREAM_LAYOUT_16X9.cam], 'layout-chat-lg': [STREAM_LAYOUT_16X9.chat],
 };
+/** The pack was sold with the 4:3 cam: its boxes on the new kits' two sizes come from the items of the sizes they replace. */
+const ITEM_SIZE: Readonly<Record<string, string>> = {'layout-cam-16x9': 'layout-cam', 'layout-chat-lg': 'layout-chat'};
 
 // Dies with: G-7 the registry ignoring ornamentReach, G-8 the pack's reach 12 → 24, G-13 the registry ignoring
 // ornamentOpenSides (the game's star shrinks), G-16 the left band starting further in (the cam's star grows).
-test('sticker-pop: every ornamented layout piece keeps its stickers within half the gutter on the sides that face a neighbour, full size on the margin, so no neighbour is ever touched', () => {
+test('sticker-pop, and its boxes on the 16:9 cam pair: every ornamented layout piece keeps its stickers within half the gutter on the sides that face a neighbour, full size on the margin, so no neighbour is ever touched', () => {
   const others = (slot: GridSlot, all: GridSlot[]) => all.filter((other) => other !== slot);
   for (const style of STYLES) {
     for (const [id, slots] of Object.entries(slotsBySize)) {
-      const item = pack.items.find((entry) => entry.variant === style && entry.sizes?.includes(id) && entry.props?.ornaments !== 'none');
+      const item = pack.items.find((entry) => entry.variant === style && entry.sizes?.includes(ITEM_SIZE[id] ?? id) && entry.props?.ornaments !== 'none');
       assert.ok(item, `${style ?? 'base'} ${id}: ornamented item`);
       assert.equal(item.props?.ornamentReach, LAYOUT_ORNAMENT_REACH, `${style ?? 'base'} ${id}`);
       const size = getSize(id);
@@ -149,9 +182,8 @@ test('sticker-pop: every ornamented layout piece keeps its stickers within half 
         const fileX = slot.box.x - props.bleed;
         const fileY = slot.box.y - props.bleed;
         // The tall chat replaces the cam and the chat: its neighbours are the game and the bars.
-        const scene = slot === STREAM_LAYOUT.chatTall
-          ? [STREAM_LAYOUT.game, ...STREAM_LAYOUT.bars]
-          : [STREAM_LAYOUT.game, STREAM_LAYOUT.cam, STREAM_LAYOUT.chat, ...STREAM_LAYOUT.bars];
+        const grid = id in ITEM_SIZE ? STREAM_LAYOUT_16X9 : STREAM_LAYOUT;
+        const scene = slot === grid.chatTall ? [grid.game, ...grid.bars] : [grid.game, grid.cam, grid.chat, ...grid.bars];
         const neighbours = others(slot, scene);
         for (const placement of layout.placements) {
           const cx = fileX + placement.x * scale;

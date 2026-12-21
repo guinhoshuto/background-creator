@@ -59,8 +59,8 @@ const neutralLayout = (size: NamedSize, extra: Record<string, unknown> = {}) => 
 const motifs = (placements: readonly OrnamentPlacement[]) => placements.map((placement) => `${placement.motif}@${placement.slot}`);
 const HEROES = ['candelabra-3', 'candelabra-2', 'candelabra-3-foot', 'candle-tall'];
 
-test('ornaments haunted-interior: the hero is at all 32 sizes, with the kit, without it and at the ornamentSize extremes', () => {
-  assert.equal(ORNAMENT_SIZES.length, 32);
+test('ornaments haunted-interior: the hero is at all 34 sizes, with the kit, without it and at the ornamentSize extremes', () => {
+  assert.equal(ORNAMENT_SIZES.length, 34);
   for (const size of ORNAMENT_SIZES) {
     for (const layout of [kitLayout(size), kitLayout(size, {ornamentSize: 12}), kitLayout(size, {ornamentSize: 256}), neutralLayout(size), neutralLayout(size, {ornamentSize: 12})]) {
       const hero = layout.placements[0];
