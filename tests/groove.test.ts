@@ -126,6 +126,13 @@ test('Groove: frame 0 of the approved seed is the approved still, and the flow r
   assert.ok(phases(other.uFlowerLook!).every((phase, index) => phase !== approved[index]));
 });
 
+test('Groove: each colour reaches the shader followed by its own shade, and the ink is the background', () => {
+  const tones = uniformsAt({}, 0).uTones!.map((value) => Math.round(value * 255));
+  assert.deepEqual(tones.slice(0, 12), [0xE2, 0x61, 0x1F, 0xB8, 0x43, 0x0F, 0xFB, 0xE6, 0xBE, 0xEF, 0xC2, 0x7A]);
+  assert.deepEqual(tones.slice(24, 30), [0xA9, 0x3A, 0x12, 0x7C, 0x25, 0x09]);
+  assert.ok(uniformsAt({backgroundColor: '#000000'}, 0).uBackground!.every((value) => value === 0));
+});
+
 test('Groove: speed 0 holds the picture still', () => {
   assert.deepEqual(uniformsAt({speed: 0}, 239), uniformsAt({speed: 0}, 0));
 });
@@ -194,5 +201,5 @@ test('Groove: the drawing is the one the owner saw; a change to it needs a new l
   // No GPU runs here, so nothing else notices a flipped lean, shadow or halftone. After an intended change, look at
   // both prints (npm run stills -- tests/determinism-groove.json writes them) and only then update the digest.
   assert.equal(digest(JSON.stringify([GROOVE_BANDS, GROOVE_SLOT, GROOVE_WELLS, GROOVE_MERGE, GROOVE_SCHEMES, GROOVE_FLOWERS, GROOVE_BACK_FLOWERS])), 'fb65fb99f8a5db87');
-  assert.equal(digest(GROOVE_GLSL.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ')), '504fb0dc65979761');
+  assert.equal(digest(GROOVE_GLSL.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ')), '7f734ccd759e223b');
 });

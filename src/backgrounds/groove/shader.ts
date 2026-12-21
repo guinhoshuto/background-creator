@@ -90,7 +90,9 @@ vec4 backAt(vec2 px) {
     float radius = uFlowers[k].z;
     if (petal.x < radius * 0.2 || petal.w < 3.0 || abs(petal.z - radius * 0.6) < 2.5) return INK;
     vec3 deep = toneOf(4.0, true);
-    return vec4(inDot(px, 9.0, 3.4 * uFinish.x) ? deep : mix(linearToSrgb(uBackground), deep, 0.55), 1.0);
+    // A light deep colour (the pink set) is held back, so this layer never competes with the front one.
+    float weight = min(1.0, 0.5 / max(deep.r, max(deep.g, deep.b)));
+    return vec4(mix(linearToSrgb(uBackground), deep, weight * (inDot(px, 9.0, 3.4 * uFinish.x) ? 1.0 : 0.55)), 1.0);
   }
   return vec4(0.0);
 }
