@@ -5,6 +5,7 @@ import {lstat, readFile} from 'node:fs/promises';
 import {PNG} from 'pngjs';
 import {hasAlpha, type OutputFormat} from '../src/settings';
 import type {PlannedFile} from './pack-plan';
+import {measurePackSeams} from './pack-seams';
 import {ffmpegPath, ffprobePath, runProcess} from './process';
 
 /**
@@ -133,6 +134,22 @@ export const probeMedia = async (file: string, format: OutputFormat): Promise<Me
     minAlpha,
     loopsForever: format === 'gif' ? loopsForever(await readFile(file)) : null,
   };
+};
+
+/** Only an explicit report directory opts in to decoding the whole video. */
+export const validatePackFile = async (target: string, file: PlannedFile, seamReportDir?: string) => {
+  const probe = await probeMedia(target, file.format);
+  const issues = mediaIssues(file, probe);
+  const result = {format: file.format, bytes: probe.bytes, probe, issues};
+  if (seamReportDir && (file.format === 'mp4' || file.format === 'webm')) {
+    try {
+      const seams = await measurePackSeams(target, file.format, probe.frames, seamReportDir);
+      return {...result, seams};
+    } catch (error) {
+      issues.push(`Could not inspect loop seam: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+  return result;
 };
 
 /** Bytes per format and in all, for the report and the last line. */
