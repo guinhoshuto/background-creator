@@ -175,7 +175,8 @@ test('Groove: no single colour of the bands spreads over a wide patch, at any mo
       widest = Math.max(widest, side[index]! * step);
     }
   }
-  assert.ok(widest <= 190, `${widest} px square of one colour`);
+  // 170 today; 180 without the three small centres, 190 and more with a looser merge.
+  assert.ok(widest <= 170, `${widest} px square of one colour`);
 });
 
 test('Groove: the drawing data is what the owner approved', () => {
