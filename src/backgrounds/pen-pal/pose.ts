@@ -16,10 +16,10 @@ export type Pose = {
   backPetals: number; head: number;
   /** Mountain: px of the pennant's belly and tip, and the smoke's place in the cycle (null: no smoke). */
   flagBow: number; flagTip: number; smoke: number | null;
-  /** Comet: the phase of the tail's wave (null: straight), and the scale of each spark. */
-  tail: number | null; sparks: readonly [number, number, number];
-  /** Radio: px of the dial's needle, and the speaker's scale. */
-  dial: number; speaker: number;
+  /** Comet: the phase of the tail's wave (null: straight), degrees of the star, and the scale of each spark. */
+  tail: number | null; star: number; sparks: readonly [number, number, number];
+  /** Radio: px of the dial's needle, the speaker's scale, and degrees the whole set rocks on its feet. */
+  dial: number; speaker: number; rock: number;
 };
 
 export const REST: Pose = {
@@ -29,8 +29,8 @@ export const REST: Pose = {
   sun: 1, petals: 1,
   backPetals: 0, head: 0,
   flagBow: 0, flagTip: 0, smoke: null,
-  tail: null, sparks: [1, 1, 1],
-  dial: 0, speaker: 1,
+  tail: null, star: 0, sparks: [1, 1, 1],
+  dial: 0, speaker: 1, rock: 0,
 };
 
 /** The period of both waves, in the stamp's units: a shift by it draws the same sea. */
@@ -57,7 +57,7 @@ export const poseAt = (name: StampName, t: number): Pose => {
       return {...REST, beamRight: 0.55 + 0.45 * Math.cos(2 * t), beamLeft: 0.55 + 0.45 * Math.cos(2 * t - 0.7),
         seaBack: drift(2, cycle), seaFront: drift(-3, cycle), crest: wave(2, 6)};
     case 'fruit':
-      return {...REST, dropNear: wave(3, 7), dropFar: wave(3, 6, 2.2), leafLeft: wave(2, 3), leafRight: wave(2, 3, 1.9)};
+      return {...REST, dropNear: wave(3, 13), dropFar: wave(3, 11, 2.2), leafLeft: wave(2, 9), leafRight: wave(2, 9, 1.9)};
     case 'yarn':
       return {...REST, needleLeft: wave(4, 3), needleRight: wave(4, 3, Math.PI), roll: wave(2, 18)};
     case 'cactus':
@@ -67,8 +67,9 @@ export const poseAt = (name: StampName, t: number): Pose => {
     case 'peak':
       return {...REST, flagBow: wave(6, 4), flagTip: wave(6, 3, 1.3), smoke: cycle};
     case 'comet':
-      return {...REST, tail: 4 * t, sparks: [spark(0, cycle), spark(1, cycle), spark(2, cycle)]};
+      return {...REST, tail: 4 * t, star: wave(2, 10), sparks: [spark(0, cycle), spark(1, cycle), spark(2, cycle)]};
     case 'radio':
-      return {...REST, dial: wave(1, 20) + wave(3, 4), speaker: 1.02 - 0.02 * Math.cos(6 * t)};
+      // Two beats of the speaker to each rock, so the set keeps its own time.
+      return {...REST, dial: wave(1, 22) + wave(3, 4), speaker: 1.07 - 0.07 * Math.cos(6 * t), rock: wave(3, 2.5)};
   }
 };

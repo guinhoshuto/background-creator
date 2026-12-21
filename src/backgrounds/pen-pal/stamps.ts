@@ -152,14 +152,14 @@ const peak = (P: Part, pose: Pose) => P('M0 0H468V308H0z', 'sky', {g: 'gv', w: 0
 
 const radio = (P: Part, pose: Pose) => P('M0 0H468V308H0z', 'coral', {g: 'gv', w: 0})
   + P('M-20 250C90 236 370 236 490 250V330H-20z', 'mint', {g: 'gv'})
-  + line('M322 92L374 40', 17) + line('M322 92L374 40', 5, C.paper!) + P(ell(377, 37, 10), 'gold', {g: 0})
+  + turn(pose.rock, 234, 268, line('M322 92L374 40', 17) + line('M322 92L374 40', 5, C.paper!) + P(ell(377, 37, 10), 'gold', {g: 0})
   + line('M150 92V72C150 56 160 50 174 50H262C276 50 286 56 286 72V92', 21) + line('M150 92V72C150 56 160 50 174 50H262C276 50 286 56 286 72V92', 8, C.paper!)
   + P('M122 250h34v18h-34zM312 250h34v18h-34z', 'ink', {g: 0})
   + P('M122 86H346A28 28 0 0 1 374 114V228A28 28 0 0 1 346 256H122A28 28 0 0 1 94 228V114A28 28 0 0 1 122 86z', 'sky')
   + P(ell(178, 171, 60), 'paper') + grow(pose.speaker, 178, 171, P(ell(178, 171, 42), 'gold') + P(ell(178, 171, 15), 'coral', {g: 0}) + line('M178 137v8M178 197v8M144 171h8M204 171h8M154 147l6 6M196 189l6 6M202 147l-6 6M160 189l-6 6', 6))
   + P('M260 112H346V152H260z', 'paper', {g: 0}) + line('M274 124v8M288 124v14M302 124v8M316 124v14M330 124v8', 5) + shift(pose.dial, line('M308 114V150', 6, C.coral!))
   + P(ell(282, 198, 21), 'gold') + P(ell(334, 198, 21), 'gold') + line('M282 198V184M334 198L344 188', 6)
-  + line('M118 112h16', 8, C.paper!);
+  + line('M118 112h16', 8, C.paper!));
 
 const bloom = (P: Part, pose: Pose) => { const cx = 154, cy = 172;
   return P('M0 0H308V448H0z', 'sky', {g: 'gv', w: 0})
@@ -174,12 +174,12 @@ const bloom = (P: Part, pose: Pose) => { const cx = 154, cy = 172;
 
 const comet = (P: Part, pose: Pose) => {
   // The wave runs from the star to the tip of the tail, still at the star.
-  const tail = (d: string) => (pose.tail === null ? d : warp(d, (x, y) => [x, y + 8 * Math.max(0, (352 - x) / 294) * Math.sin(pose.tail! + x / 60)]));
+  const tail = (d: string) => (pose.tail === null ? d : warp(d, (x, y) => [x, y + 16 * Math.max(0, (352 - x) / 294) * Math.sin(pose.tail! + x / 60)]));
   const star = (cx: number, cy: number, a: number, b: number, rot: number) => { let d = ''; for (let i = 0; i < 10; i++) { const q = i % 2 ? b : a, t = rot + i * Math.PI / 5; d += (i ? 'L' : 'M') + (cx + Math.cos(t) * q).toFixed(1) + ' ' + (cy + Math.sin(t) * q).toFixed(1); } return d + 'z'; };
   const spark = (x: number, y: number, s: number, i: 0 | 1 | 2) => at(x, y, 0, num(s * pose.sparks[i]), path('M0 -12Q2 -2 12 0Q2 2 0 12Q-2 2 -12 0Q-2 -2 0 -12z', C.paper!));
   return P('M0 0H468V308H0z', 'night', {g: 'gv', w: 0})
     + P(tail('M352 70C290 20 170 14 58 58C110 56 128 62 146 74C120 78 104 86 88 102C180 84 270 92 340 118z'), 'sky', {g: 0}) + P(tail('M352 82C300 52 230 44 164 52C190 58 204 66 214 76C250 80 300 90 342 106z'), 'paper', {g: 0, w: 5})
-    + P(star(366, 92, 48, 23, -1.2), 'gold') + spark(60, 146, 1, 0) + spark(420, 176, 1.1, 1) + spark(300, 168, .8, 2) + [[30, 196], [96, 178], [340, 214], [448, 128], [262, 140]].map(([x, y]) => path(ell(x!, y!, 4), C.paper!)).join('')
+    + turn(pose.star, 366, 92, P(star(366, 92, 48, 23, -1.2), 'gold')) + spark(60, 146, 1, 0) + spark(420, 176, 1.1, 1) + spark(300, 168, .8, 2) + [[30, 196], [96, 178], [340, 214], [448, 128], [262, 140]].map(([x, y]) => path(ell(x!, y!, 4), C.paper!)).join('')
     + P('M-20 262C60 214 330 208 490 262V330H-20z', 'leaf', {g: 'gv'})
     + line('M196 176L262 118', 38) + line('M196 176L262 118', 24, C.gold!) + line('M247 106L275 138', 9)
     + P('M122 196H254V262H122z', 'paper', {g: 'gh'}) + P('M112 200C112 116 264 116 264 200z', 'coral', {g: 'gh'}) + line('M168 142C158 160 156 178 156 198', 5)

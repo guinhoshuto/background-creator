@@ -76,10 +76,11 @@ test('gestures stay inside their limits', () => {
     const t = i / N * TAU, between = (value: number, low: number, high: number) => assert.ok(value >= low - 1e-9 && value <= high + 1e-9, `${value} not in ${low}..${high}`);
     const [light, fruit, yarn, cactus, bloom, radio, comet] = (['light', 'fruit', 'yarn', 'cactus', 'bloom', 'radio', 'comet'] as const).map((name) => poseAt(name, t)) as [Pose, Pose, Pose, Pose, Pose, Pose, Pose];
     between(light.beamRight, 0.1, 1); between(light.beamLeft, 0.1, 1);
-    between(fruit.leafLeft, -3, 3); between(fruit.leafRight, -3, 3);
+    between(fruit.leafLeft, -9, 9); between(fruit.leafRight, -9, 9); between(fruit.dropNear, -13, 13); between(fruit.dropFar, -11, 11);
     between(yarn.needleLeft, -3, 3); assert.ok(Math.abs(yarn.needleLeft + yarn.needleRight) < 1e-9, 'the needles knit in turns');
     between(cactus.sun, 0.96, 1.04); between(bloom.head, -4, 4); between(bloom.backPetals, 0, 45);
-    between(radio.speaker, 1, 1.04); between(radio.dial, -24, 24);
+    between(radio.speaker, 1, 1.14); between(radio.dial, -26, 26); between(radio.rock, -2.5, 2.5);
+    between(comet.star, -10, 10);
     assert.ok(comet.sparks.filter((scale) => scale < 1).length <= 1, 'one spark at a time');
   }
 });
