@@ -11,6 +11,7 @@ import {DotGridLoop, dotGridLoopSchema} from './backgrounds/DotGridLoop';
 import {CheckerboardLoop, checkerboardLoopSchema} from './backgrounds/CheckerboardLoop';
 import {TerminalGridLoop, terminalGridLoopSchema} from './backgrounds/TerminalGridLoop';
 import {SunburstLoop, sunburstLoopSchema} from './backgrounds/SunburstLoop';
+import {PenPalCrowdLoop, penPalCrowdLoopSchema} from './backgrounds/PenPalCrowdLoop';
 import {StickerStageLoop, stickerStageLoopSchema} from './backgrounds/StickerStageLoop';
 import {VaporwaveLoop, vaporwaveLoopSchema} from './backgrounds/VaporwaveLoop';
 import {WebGLLoop, webglLoopSchema} from './backgrounds/WebGLLoop';
@@ -96,6 +97,13 @@ export const backgroundCatalog = {
     component: StickerStageLoop,
     schema: stickerStageLoopSchema,
     defaultProps: stickerStageLoopSchema.parse({}),
+  },
+  PenPalCrowdLoop: {
+    id: 'PenPalCrowdLoop',
+    kind: 'background',
+    component: PenPalCrowdLoop,
+    schema: penPalCrowdLoopSchema,
+    defaultProps: penPalCrowdLoopSchema.parse({}),
   },
   VaporwaveLoop: {
     id: 'VaporwaveLoop',
