@@ -28,6 +28,7 @@ const wildfire = backgroundCatalog.WildfireSmokeLoop;
 const wutheringWaves = backgroundCatalog.WutheringWavesLoop;
 const watercolor = backgroundCatalog.WatercolorLoop;
 const galaxy = backgroundCatalog.GalaxyLoop;
+const groove = backgroundCatalog.GrooveLoop;
 const chat = overlayCatalog.ChatLoop;
 const block = overlayCatalog.BlockLoop;
 const border = overlayCatalog.BorderLoop;
@@ -120,6 +121,19 @@ export const RemotionRoot = () => (
         }}
         {...getCompositionMetadata(galaxy.defaultProps)}
         calculateMetadata={({props}: {props: typeof galaxy.defaultProps}) => metadataFor(galaxy.id, galaxy.schema.parse(props))}
+      />
+      <Composition
+        id="GrooveLoop"
+        component={groove.component}
+        schema={groove.schema}
+        defaultProps={{
+          durationSeconds: 12, seed: 1, transparent: false, backgroundColor: '#33170C',
+          colors: ['#E2611F', '#FBE6BE', '#1E8C86', '#F1AE2B', '#A93A12'], outputFormat: 'webm',
+          shades: ['#B8430F', '#EFC27A', '#13625F', '#D98514', '#7C2509'],
+          pattern: 'bands', speed: 1, halftone: 1, grain: 0.5,
+        }}
+        {...getCompositionMetadata(groove.defaultProps)}
+        calculateMetadata={({props}: {props: typeof groove.defaultProps}) => metadataFor(groove.id, groove.schema.parse(props))}
       />
       <Composition
         id="KawaiiLoop"

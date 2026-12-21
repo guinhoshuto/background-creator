@@ -1,6 +1,7 @@
 import {GeometricLoop, geometricLoopSchema} from './backgrounds/GeometricLoop';
 import {GradientLoop, gradientLoopSchema} from './backgrounds/GradientLoop';
 import {ParticleLoop, particleLoopSchema} from './backgrounds/ParticleLoop';
+import {GrooveLoop, grooveLoopSchema} from './backgrounds/GrooveLoop';
 import {HalloweenLoop, halloweenLoopSchema} from './backgrounds/HalloweenLoop';
 import {HauntedMansionLoop, hauntedMansionLoopSchema} from './backgrounds/HauntedMansionLoop';
 import {HauntedInteriorLoop, hauntedInteriorLoopSchema} from './backgrounds/HauntedInteriorLoop';
@@ -187,6 +188,15 @@ export const backgroundCatalog = {
     component: GalaxyLoop,
     schema: galaxyLoopSchema,
     defaultProps: galaxyLoopSchema.parse({}),
+    // Drawn whole by one shader: WebGL2 needs ANGLE in Chrome Headless, like WebGLLoop.
+    gl: 'angle',
+  },
+  GrooveLoop: {
+    id: 'GrooveLoop',
+    kind: 'background',
+    component: GrooveLoop,
+    schema: grooveLoopSchema,
+    defaultProps: grooveLoopSchema.parse({}),
     // Drawn whole by one shader: WebGL2 needs ANGLE in Chrome Headless, like WebGLLoop.
     gl: 'angle',
   },
