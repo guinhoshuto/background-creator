@@ -1,0 +1,8 @@
+{
+  "durationSeconds": 8,
+  "seed": 1,
+  "transparent": false,
+  "backgroundColor": "#1F4F43",
+  "outputFormat": "mp4",
+  "scene": "waiting"
+}

@@ -11,7 +11,8 @@ import {PILE_SHEETS, type PileSheet} from './falls';
 import {LOOSE_SHEETS} from './scene';
 
 const W = 1920, H = 1080;
-const grid = (s: Sketch) => {
+/** The mat itself, with the knife marks of the sketch's seed. */
+export const drawGrid = (s: Sketch) => {
   let fine = '', bold = '', cuts = '';
   for (let x = 14; x < W; x += 20) if (((x - 14) / 20) % 5) fine += `M${x} 0V${H}`; else bold += `M${x} 0V${H}`;
   for (let y = 10; y < H; y += 20) if (((y - 10) / 20) % 5) fine += `M0 ${y}H${W}`; else bold += `M0 ${y}H${W}`;
@@ -50,7 +51,7 @@ const LOOSE_DRAWS: Record<LooseId, SheetDraw> = {
 type Placed = {id: string; x: number; y: number; turn: number};
 /** The mat, with new knife marks for every seed, and its loose sheets where the scene lays them: one still drawing for the whole loop. */
 export const drawMat = (seed: number, loose: readonly Placed[]): Drawing => {
-  const s = createSketch('table-', {seed}), marks = grid(s);
+  const s = createSketch('table-', {seed}), marks = drawGrid(s);
   const sheets = LOOSE_SHEETS.map(({id, width, height, lift}) => {
     const {x, y, turn} = loose.find((sheet) => sheet.id === id)!, {seed: own, draw} = LOOSE_DRAWS[id];
     return s.fixed(own, () => s.at(x, y, turn, () => draw(s, width, height, lift)));

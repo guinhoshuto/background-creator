@@ -278,7 +278,7 @@ test('the schemas take what the kit draws and nothing else', () => {
     durationSeconds: 8, seed: 1, transparent: false, backgroundColor: '#1F4F43', outputFormat: 'webm', scene: 'table',
   });
   assert.equal(cutPasteZineLoopSchema.safeParse({transparent: true}).success, false);
-  assert.equal(cutPasteZineLoopSchema.safeParse({scene: 'waiting'}).success, false);
+  assert.equal(cutPasteZineLoopSchema.safeParse({scene: 'brb'}).success, false);
 });
 
 const themed = [overlayCatalog.CutPasteZineChat, overlayCatalog.CutPasteZineBlock, overlayCatalog.CutPasteZineFrame] as const;

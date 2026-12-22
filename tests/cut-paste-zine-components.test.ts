@@ -115,6 +115,7 @@ const ALL: [string, (frame: number) => string][] = [
     return [`alert ${alert} ${at}`, (frame) => show(frame || 80)];
   })),
   ['table', table()], ['table step 7', table()], ['table seed 2', table({seed: 2})],
+  ['waiting', table({scene: 'waiting'})], ['waiting step 7', table({scene: 'waiting'})],
 ];
 const markupOf = ([name, show]: [string, (frame: number) => string]) => show(name.endsWith('step 7') ? 35 : 0);
 

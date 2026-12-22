@@ -39,6 +39,8 @@ export type Sketch = {
   readonly random: () => number;
   readonly between: (min: number, max: number) => number;
   readonly pick: <T>(list: readonly T[]) => T;
+  /** Where the stream stands: another sketch seeded with it draws what this one would draw next. */
+  readonly state: () => number;
   /** Draws from a seed of its own and gives the main stream back where it was. */
   readonly fixed: <T>(seed: number, draw: () => T) => T;
   /** A second stream that starts from the main one's present state, which goes on untouched. */
@@ -100,6 +102,7 @@ export const createSketch = (prefix: string, {seed, copy = 0}: {seed: number; co
     defs: () => defs,
     between: (min, max) => min + (max - min) * random(),
     pick: (list) => list[Math.floor(random() * list.length)],
+    state: () => state,
     aside: (salt, draw) => fixed(state ^ salt, draw),
     def: (d) => {
       const ref = id('p');

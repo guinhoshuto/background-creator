@@ -4,13 +4,14 @@ The Cut and Paste Zine kit draws a photocopied fanzine pasted up on a cutting ma
 
 | Composition | Kind | What it draws |
 | --- | --- | --- |
-| `CutPasteZineLoop` | background | The cutting mat with loose paper round its edges, where a sheet falls on a pile now and then |
+| `CutPasteZineLoop` | background | The cutting mat with loose paper round its edges, where a sheet falls on a pile now and then; or the waiting screen, with an open zine on it |
 | `CutPasteZineChat` | chat | A black toner sheet over pink, blue and newspaper, with its lower right corner torn off |
 | `CutPasteZineBlock` | block | A strip with two slips (a small label and the name), a label with one, or a round cutout |
 | `CutPasteZineFrame` | border | Paper round a camera, round a game, round a round camera or along the edges of the whole screen |
 
 ```sh
 npm run render:mp4 -- CutPasteZineLoop --props presets/cut-paste-zine-table.json
+npm run render:mp4 -- CutPasteZineLoop --props presets/cut-paste-zine-waiting.json
 npm run render:webm -- CutPasteZineChat --size layout-chat-lg
 npm run render:webm -- CutPasteZineBlock --size layout-bar
 npm run render:webm -- CutPasteZineFrame --size layout-game --bleed 64
@@ -27,7 +28,7 @@ The pack moves like animation shot on paper: 12 drawings a second, 96 in the 8-s
 
 ## Options
 
-The background takes `durationSeconds` (8), `seed` (1), `backgroundColor` and `outputFormat`, plus `scene`, whose only value for now is `table`. It is always opaque: `transparent: true` is refused. Seed 1 is the approved table; another seed pushes each loose sheet by up to 8 px and 1.5° and draws new knife marks, and leaves the piles alone.
+The background takes `durationSeconds` (8), `seed` (1), `backgroundColor` and `outputFormat`, plus `scene`: `table` (default) or `waiting`. It is always opaque: `transparent: true` is refused. Seed 1 is the approved drawing of both; another seed pushes each loose sheet by up to 8 px and 1.5° and draws new knife marks, and leaves the piles and the zine alone.
 
 The overlays have no `seed` and no `colors`: each piece is one approved drawing in the papers' own palette. Besides the size, the bleed, `guides` and the export fields, they take:
 
@@ -67,7 +68,13 @@ All measures are in px from the corner of the box; in the file, add the bleed to
 
 The label slip has the same size and place in every strip. Both slips take dark text: 13.1:1 on the white one and 7.9:1 on the pink one.
 
+**Waiting screen.** Dark text goes on the strip taped across the zine, 1070×184 at (430, 440) on the 1920×1080 screen. The strip lies 1.1° crooked, its right end up; text turned by the same angle looks printed on it, and level text fits too.
+
 **Labels and cutouts.** One text area each, the one in the position file: `width − 128` by `height − 46` at (50, 23) on a label, `width − 84` by `height − 30` at (34, 15) on one lower than 80 px, and on a cutout the square inside its white disc (90, 188 and 296 px at `circle-sm`, `circle` and `circle-lg`).
+
+## The waiting screen
+
+`scene: waiting` is for the starting, break and ending screens: an open zine on the same mat, two photocopied pages stapled at the fold, with a blank strip taped across them. Nothing is written on it. The two pages change print four times a second, like the boxes, and the table's six sheets fall round the zine without touching it (`src/backgrounds/cut-paste-zine/waiting.ts`). The headlines and the columns are made of blocks of toner: when a seed in that file changes, look at the headlines enlarged, since chance once gave two letters no product may carry.
 
 ## The alert
 
