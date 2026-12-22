@@ -22,6 +22,36 @@
       "variant": "scene-no-thread"
     },
     {
+      "composition": "PenPalMapLoop",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "starting-soon"
+    },
+    {
+      "composition": "PenPalMapLoop",
+      "props": {
+        "screen": "brb"
+      },
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "be-right-back"
+    },
+    {
+      "composition": "PenPalMapLoop",
+      "props": {
+        "screen": "ending"
+      },
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "stream-ending"
+    },
+    {
       "composition": "AirmailLoop",
       "props": {
         "bleed": 48

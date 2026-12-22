@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {test} from 'node:test';
 import {parsePackManifest, planPack, realPackDeps, type PlannedFile} from '../scripts/pack-plan';
+import {planMockVideos} from '../scripts/mock-video';
 import {buildKitJob, parseJob} from '../scripts/stills-job';
 import {sizesForKind} from '../src/sizes';
 import {STREAM_LAYOUT_16X9} from '../src/stream-grid';
@@ -74,6 +75,14 @@ test('pen-pal-post: the scene ships with the thread and without it, the first on
   assert.equal(plan[0], scenes[0]);
 });
 
+test('pen-pal-post: the three waiting screens, 12 s loops with a still each', () => {
+  const screens = plan.filter((file) => file.composition === 'PenPalMapLoop');
+  assert.deepEqual(screens.map((file) => [fileOf(file), file.exportProps.screen, file.frames]), [
+    ['starting-soon', 'starting'], ['be-right-back', 'brb'], ['stream-ending', 'ending'],
+  ].flatMap(([variant, screen]) => ['webm', 'png'].map((format) => [`backgrounds/${NAME}-background-${variant}.${format}`, screen, 720])));
+  assert.deepEqual(plan.filter((file) => file.format === 'webm').length, 6, 'the only videos are the screens and the alerts');
+});
+
 test('pen-pal-post: the eight loose stamps, each under a name a buyer reads', () => {
   const names = {light: 'lighthouse', fruit: 'fruit', yarn: 'yarn', cactus: 'cactus', peak: 'mountain', radio: 'radio', bloom: 'flower', comet: 'comet'};
   assert.deepEqual(plan.filter((file) => file.kind === 'sticker').map((file) => [file.exportProps.stamp, fileOf(file)]),
@@ -91,4 +100,8 @@ test('pen-pal-post: qa:kit lays every piece of the scene on the grid, one bar of
   assert.deepEqual(mock('mock-chatting-0.png').layers, [at('layout-game', game), at('layout-chat-tall', chatTall), ...barLayers]);
   assert.deepEqual(mock('mock-screen-0.png').layers.map((layer) => layer.name), ['fullscreen-0', 'layout-bar-gold-0']);
   assert.equal(mock('mock-gameplay-0.png').base, 'bg-PenPalCrowdLoop-scene-0');
+});
+
+test('pen-pal-post: no mockup video, whose first moving background would be a waiting screen behind the game', () => {
+  assert.throws(() => planMockVideos(plan, ['mock-gameplay']), /pen-pal-post-background-scene\.png, ships only as a still, so a mockup over it would not move/);
 });

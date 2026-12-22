@@ -48,6 +48,11 @@ export const planMockVideos = (plan: readonly PlannedFile[], names: readonly str
   const pieces = plan.filter((file) => file.role !== 'mask');
   const background = pieces.find((file) => file.kind === 'background' && file.format === 'webm');
   if (!background) throw new Error('The pack plans no .webm background: the mockup videos need one.');
+  // The scenes sit on the pack's first background, like qa:kit's stills: with that one still, the first .webm is another screen.
+  const scene = pieces.find((file) => file.kind === 'background')!;
+  if (scene.composition !== background.composition || scene.variant !== background.variant) {
+    throw new Error(`The pack's first background, ${scene.output}, ships only as a still, so a mockup over it would not move: use npm run qa:kit without --video.`);
+  }
   // The grid's scenes when the pack has their pieces, else the legacy ones (mockLayoutsFor).
   const layouts = mockLayoutsFor((size, variant) => pieces.some((file) => file.size === size && file.variant === variant && (file.format === 'webm' || file.format === 'png')));
   return names.map((name) => {
