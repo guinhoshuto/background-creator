@@ -1,0 +1,11 @@
+{
+  "outDir": "../out/.scratch/determinism-groove",
+  "stills": [
+    {"name": "bands", "id": "GrooveLoop", "preset": "groove-bands-orange-teal"},
+    {"name": "flowers", "id": "GrooveLoop", "preset": "groove-flowers-orange-teal"}
+  ],
+  "sequences": [
+    {"name": "bands", "still": "bands", "from": 0, "to": 29, "tolerance": 0},
+    {"name": "flowers", "still": "flowers", "from": 0, "to": 29, "tolerance": 0}
+  ]
+}

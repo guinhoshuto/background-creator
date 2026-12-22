@@ -8,6 +8,7 @@ import {cornerStoreLoopSchema} from '../src/backgrounds/CornerStoreLoop';
 import {getCornerStoreScene} from '../src/backgrounds/corner-store/scene';
 import {getDotGridScene, dotGridLoopSchema} from '../src/backgrounds/DotGridLoop';
 import {getGalaxyScene, galaxyLoopSchema} from '../src/backgrounds/GalaxyLoop';
+import {getGrooveScene, grooveLoopSchema} from '../src/backgrounds/GrooveLoop';
 import {getTerminalGridScene, terminalGridLoopSchema} from '../src/backgrounds/TerminalGridLoop';
 import {getGeometricScene, geometricLoopSchema} from '../src/backgrounds/GeometricLoop';
 import {getGradientScene, gradientLoopSchema} from '../src/backgrounds/GradientLoop';
@@ -256,6 +257,17 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
       getGalaxyScene(galaxyLoopSchema.parse({
         speed: 3, clouds: 1, stars: 1, twinkle: 1, centerCalm: 1, transparent: true, ...(input as object),
       }), frame, length),
+  },
+  // Both prints move by two clocks and a breath, all in the shader's uniforms.
+  ...(['bands', 'flowers'] as const).map((pattern) => ({
+    id: `GrooveLoop (${pattern})`,
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getGrooveScene(grooveLoopSchema.parse({pattern, ...(input as object)}), frame, length),
+  })),
+  {
+    id: 'GrooveLoop (maximum speed)',
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getGrooveScene(grooveLoopSchema.parse({pattern: 'flowers', speed: 3, transparent: true, ...(input as object)}), frame, length),
   },
   // The sized overlays list every moving piece by place (dots, dashes, comets, sparks) and wrap
   // their sheens and embers only out of sight, so the scans run with no exemption. Their own
@@ -521,6 +533,12 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['GalaxyLoop', 'galaxy-cosmic.json'],
     ['GalaxyLoop', 'galaxy-candy.json'],
     ['GalaxyLoop', 'galaxy-ember.json'],
+    ['GrooveLoop', 'groove-bands-orange-teal.json'],
+    ['GrooveLoop', 'groove-bands-green-mustard.json'],
+    ['GrooveLoop', 'groove-bands-tomato-pink.json'],
+    ['GrooveLoop', 'groove-flowers-orange-teal.json'],
+    ['GrooveLoop', 'groove-flowers-green-mustard.json'],
+    ['GrooveLoop', 'groove-flowers-tomato-pink.json'],
     ['GradientLoop', 'gradient-aurora.json'],
     ['ParticleLoop', 'particles-alpha.json'],
     ['GeometricLoop', 'geometric-orbit.json'],
