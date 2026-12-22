@@ -100,6 +100,10 @@ test('a contour keeps its width on screen, and an ornament turns about its middl
   const [, x, y] = /translate\(([-\d.]+) ([-\d.]+)\) rotate\(90\)/.exec(ink.buildArt('m', () => products.placeCentred('orange', 100, 200, 0.5, 90, 5, {}, null)))!;
   near(Number(x), 72);
   near(Number(y), 200);
+  // Half the drawn height of each product a piece wears.
+  for (const [name, middle] of [['candy', 22], ['orange', 56], ['can', 104], ['onigiri', 62], ['cake', 54]] as const) {
+    assert.ok(ink.buildArt('m', () => products.placeCentred(name, 0, 0, 1, 0, 5, {}, null)).startsWith(`<g transform="translate(0 ${middle})`), name);
+  }
   const shadowed = ink.buildArt('m', () => products.placeCentred('candy', 0, 0, 1));
   assert.match(shadowed, /^<g transform="translate\(5 27\)/);
   assert.deepEqual([...new Set(shadowed.split('<g transform="translate(0 22)')[0]!.match(/#[0-9A-F]{6}/g))], ['#E09E12'], 'the shadow is one flat colour');
@@ -141,6 +145,7 @@ test('the line that runs: 48 px dashes at 48 px/s, whole on any contour, forward
   }
   assert.equal(travel(at(0), 48, 48).speed, 48);
   assert.match(parts.runningLineAt(parts.runningLine(coupon, 6), at(0)), /stroke="#3350C0" stroke-width="6"/);
+  assert.match(parts.runningLineAt(parts.runningLine(coupon, 3, ink.BLUE_LIGHT_NEAR), at(0)), /stroke="#7C93E6" stroke-width="3"/);
   assert.throws(() => parts.runningLine(ink.boxPath(0, 0, 50, 50) + ink.boxPath(5, 5, 9, 9), 6), /one closed outline/);
 });
 
@@ -177,6 +182,9 @@ test('the paper moves out of a slot whose shade stays still on it', () => {
   assert.equal(travelOf(out.under, 'fill="#FFF4D9"'), 14);
   assert.equal(travelOf(out.under, 'fill="#E09E12"'), 14);
   assert.match(out.under, /fill="#E09E12"[^>]*translate\(9 7\)/);
+  // The shadow may start lower than the sheet: it then has its own clip.
+  const lower = ink.buildArt('paper', () => parts.slottedPaper({...paper, shadowSlot: 'M-9 7h99v99h-99z'}));
+  assert.match(parts.slottedPaperAt(lower, 0).under, new RegExp(`<clipPath id="${lower.shadowSlotId}"><path d="M-9 7h99v99h-99z"/>`));
   // The sheet and its print never show outside the slot: both groups sit inside the still clip.
   for (const svg of [out.under, out.over]) assert.match(svg, new RegExp(`<g clip-path="url\\(#${paper.slotId}\\)"><g transform="translate\\(0 14\\)">`));
 });
