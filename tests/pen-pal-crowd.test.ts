@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import {penPalCrowdLoopSchema, penPalMarkup} from '../src/backgrounds/PenPalCrowdLoop';
 import {BACK, CROWD_MARKUP, FRONT, HOLES, LEFT, MIDDLE, OVER, THREAD_MARKUP, UNDER} from '../src/backgrounds/pen-pal/crowd';
 import {WAVE_PERIOD, poseAt, type Pose} from '../src/backgrounds/pen-pal/pose';
-import {STAMPS, liveGrain, stamp, type StampName} from '../src/backgrounds/pen-pal/stamps';
+import {STAMPS, liveGrain, shadow, stamp, type StampName} from '../src/backgrounds/pen-pal/stamps';
 import {TAU} from '../src/loop';
 
 // The Pen Pal Post crowd (src/backgrounds/PenPalCrowdLoop.tsx), a still, and the stamps' gestures
@@ -23,14 +23,16 @@ test('at rest every stamp is the approved drawing, byte for byte', () => {
 });
 
 /** The numbers of a `translate(x y) rotate(r) scale(s)`, in order, for every stamp of the crowd. */
-const placements = [...CROWD_MARKUP.matchAll(/<g transform="translate\((\S+) (\S+)\) rotate\((\S+)\) scale\((\S+)\)"><g transform="translate\((\S+) (\S+)\)">/g)]
-  .map((match) => match.slice(1).map(Number));
+const placed = [...CROWD_MARKUP.matchAll(/<g transform="translate\((\S+) (\S+)\) rotate\((\S+)\) scale\((\S+)\)"><g transform="translate\((\S+) (\S+)\)">/g)];
+const placements = placed.map((match) => match.slice(1).map(Number));
 
 test('the crowd stands where the approved scene puts it, the back row first and darkened', () => {
   assert.deepEqual([BACK.length, FRONT.length, MIDDLE.length], [21, 23, 31]);
   assert.equal(sha(JSON.stringify([BACK, FRONT, UNDER, OVER, LEFT])), 'ea805efe1639a6d9');
   assert.deepEqual(placements, [...BACK, ...FRONT, ...MIDDLE].map(([name, x, y, width, rotation]) =>
     [x, y, rotation, width / STAMPS[name].w, -STAMPS[name].w / 2, -STAMPS[name].h / 2]));
+  [...BACK, ...FRONT, ...MIDDLE].forEach(([name], i) =>
+    assert.ok(CROWD_MARKUP.startsWith(shadow(name), placed[i]!.index + placed[i]![0].length), `${name} ${i} lies on its shadow`));
   const dims = [...CROWD_MARKUP.matchAll(/fill="#092C2E" stroke="none" stroke-width="0" stroke-linejoin="round" stroke-linecap="round" opacity="\.5"/g)];
   assert.equal(dims.length, BACK.length);
   assert.ok(dims.at(-1)!.index < CROWD_MARKUP.indexOf(`id="pen-pal-${BACK.length + 1}"`), 'only the back row');
