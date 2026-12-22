@@ -61,6 +61,7 @@ Backgrounds, one doc each:
 | [Terminal grid: sand screen](docs/themes/terminal-grid.md) | `TerminalGridLoop` |
 | [Checkerboard: moving board](docs/themes/checkerboard.md) | `CheckerboardLoop` |
 | [Sticker Pop: paper stickers](docs/themes/sticker-pop.md) | `StickerStageLoop` |
+| [Pen Pal Post: stamps, letters and parcel tags](docs/themes/pen-pal-post.md) | `PenPalCrowdLoop`, `PenPalMapLoop` |
 | [WebGL: shader experiments](docs/themes/webgl.md) | `WebGLLoop` |
 | [Wildfire smoke: backlit plumes](docs/themes/wildfire-smoke.md) | `WildfireSmokeLoop` |
 

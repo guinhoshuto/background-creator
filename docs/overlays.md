@@ -4,6 +4,8 @@ Controls shared by the three overlays, the controls of each one, the themed orna
 
 The loose stickers (`StickerLoop`, the `sticker` kind) draw the Sticker Pop ornament glyph alone on a fixed 304×304 square, with `motif` (`star`, `sparkle`, `bolt`), `fill`, `ink`, `rimColor` and `rim` (0–8 px, inside the 256 px); they have no box, no seed and none of the controls below.
 
+The Pen Pal Post pieces (`AirmailLoop`, `ParcelTagLoop`, `StampFrameLoop` and the loose stamps of `LooseStampLoop`) are drawn in one look, with a few controls of their own and none of the ones below but the box, `fit` and `shape`: see [Pen Pal Post](themes/pen-pal-post.md).
+
 ## Controls
 
 The three overlays share the vocabulary below, plus `durationSeconds`, `seed`, `transparent`, `backgroundColor`, `outputFormat`, `width`, `height`, `bleed`, `guides` and `radius` (0–1920 px). Every measure is in fixed pixels. Each composition's initial values make up the neon look; the [themes](#themes) bring the others.

@@ -7,11 +7,11 @@ Every composition belongs to a kind, defined in `src/kinds.ts`. The kind sets th
 | Kind | Studio folder | Compositions | Size | Default `transparent` |
 | --- | --- | --- | --- | --- |
 | `background` (backgrounds) | `backgrounds` | the ones in the first table of [Compositions](parameters-and-presets.md#compositions) | Fixed, 1920×1080 | `false` |
-| `chat` (chat backgrounds) | `chat` | `ChatLoop` | Free; starts at `chat-standard` | `true` |
-| `block` (text boxes) | `text-boxes` | `BlockLoop` | Free; starts at `card` | `true` |
-| `border` (borders and frames) | `borders` | `BorderLoop` | Free; starts at `webcam-16x9` | `true` |
+| `chat` (chat backgrounds) | `chat` | `ChatLoop`, `AirmailLoop` | Free; starts at `chat-standard` | `true` |
+| `block` (text boxes) | `text-boxes` | `BlockLoop`, `ParcelTagLoop` | Free; starts at `card` | `true` |
+| `border` (borders and frames) | `borders` | `BorderLoop`, `StampFrameLoop` | Free; starts at `webcam-16x9` | `true` |
 | `vertical` (vertical overlays) | `vertical` | `LiveFrameLoop`, `SafeZoneGuide` and the QA-only `LiveUiMock`, `FeedUiMock` | Fixed, 1080×1920; files tagged `live-frame` | `true` |
-| `sticker` (stickers) | `stickers` | `StickerLoop` | Fixed, 304×304; files tagged `sticker` | `true` |
+| `sticker` (stickers) | `stickers` | `StickerLoop`, `LooseStampLoop` | Fixed, 304×304; files tagged `sticker` | `true` |
 
 Backgrounds, vertical overlays and stickers have no size controls: a vertical overlay is the whole portrait screen, and its layout places the transparent windows (zones, layouts and rules in [Vertical overlays](vertical-overlays.md)); a sticker is one loose Sticker Pop sticker, 256 px tall at rest (a 6 px ink line and a 4 px cream rim included), centred on a square that holds its largest pose at any turn, with no seed: frame 0 is its rest pose. In the other three kinds, size follows a single model:
 
