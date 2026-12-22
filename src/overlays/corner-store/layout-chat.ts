@@ -1,11 +1,9 @@
 // The chat: a receipt that comes out of the cash register. Its geometry, in px from the box's corner,
 // and what the file has to hold.
 import type {Sides} from '../../stream-grid';
-import {getBoxCanvas, refineCanvas, reportSpeed, type AssetLayout, type AssetMotion} from '../shared';
+import {getBoxCanvas, refineCanvas, type AssetLayout, type AssetMotion} from '../shared';
 import {roundRectPath} from './ink';
-import {LINE_PERIOD, LINE_SPEED, clamp, farthest, inFile, isGrid, maxSides, refineArea, refineReach, wholeSides} from './layout';
-import {travel} from './motion';
-import {pathLength, runningLine} from './parts';
+import {clamp, farthest, inFile, isGrid, maxSides, outlineMotion, refineArea, refineReach, wholeSides} from './layout';
 import {cornerStoreChatFields, type CornerStoreChatProps} from './schema';
 
 /** How far the paper comes out of the slot in a line feed; the file has to hold the paper there too. */
@@ -62,11 +60,8 @@ export const getCornerStoreChatLayout = (props: CornerStoreChatProps): AssetLayo
   outset: farthest(chatReach(props)),
 });
 
-/** The line is drawn in whole dashes on the register's outline, so its real speed is the asked one stretched to the outline's length. */
-export const getCornerStoreChatMotion = (props: CornerStoreChatProps): AssetMotion => {
-  const outline = registerOutline(props), {speed} = travel({frame: 0, frames: 1, seconds: props.durationSeconds}, LINE_SPEED, LINE_PERIOD);
-  return {strokeSpeed: reportSpeed((speed * pathLength(outline)) / runningLine(outline, 6).length), fillSpeed: 0};
-};
+/** The line runs on the register. */
+export const getCornerStoreChatMotion = (props: CornerStoreChatProps): AssetMotion => outlineMotion(registerOutline(props), props.durationSeconds);
 
 export const cornerStoreChatSchema = cornerStoreChatFields.superRefine((props, context) => {
   refineCanvas(props, context);

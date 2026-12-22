@@ -4,13 +4,12 @@
 import type {z} from 'zod';
 import type {Sides} from '../../stream-grid';
 import {
-  getBoxCanvas, inscribedRect, refineCanvas, refineShape, reportSpeed, roundRect, shapeRadius,
+  getBoxCanvas, inscribedRect, refineCanvas, refineShape, roundRect, shapeRadius,
   type AssetLayout, type AssetMotion, type Rect, type RoundRect,
 } from '../shared';
 import {boxPath, circlePath, roundRectPath} from './ink';
-import {farthest, inFile, isGrid, maxSides, refineArea, refineReach, wholeSides} from './layout';
-import {LINE_PERIOD, LINE_SPEED, travel} from './motion';
-import {SHADOW, pathLength, runningLine} from './parts';
+import {farthest, inFile, isGrid, maxSides, outlineMotion, refineArea, refineReach, wholeSides} from './layout';
+import {SHADOW} from './parts';
 import {cornerStoreFrameFields, type CornerStoreFrameProps} from './schema';
 
 type PieceProps = Pick<CornerStoreFrameProps, 'width' | 'height' | 'fit' | 'shape' | 'look'>;
@@ -201,14 +200,9 @@ export const getCornerStoreMask = (props: CornerStoreFrameProps): Record<string,
   };
 };
 
-export const getCornerStoreFrameMotion = (props: CornerStoreFrameProps): AssetMotion => {
-  if (props.mask) return {strokeSpeed: 0, fillSpeed: 0};
-  const outline = linePath(framePiece(props), isGrid(props), props.width, props.height);
-  // The line counts whole dashes: its px are the outline's, stretched by the share the rounding took.
-  const stretch = pathLength(outline) / runningLine(outline, 1).length;
-  const {speed} = travel({frame: 0, frames: 1, seconds: props.durationSeconds}, LINE_SPEED, LINE_PERIOD);
-  return {strokeSpeed: reportSpeed(speed * stretch), fillSpeed: 0};
-};
+export const getCornerStoreFrameMotion = (props: CornerStoreFrameProps): AssetMotion => (props.mask
+  ? {strokeSpeed: 0, fillSpeed: 0}
+  : outlineMotion(linePath(framePiece(props), isGrid(props), props.width, props.height), props.durationSeconds));
 
 /** The smallest window each frame can go round: below it, the handle, the vents or the arm's flange would not fit its side. */
 export const MIN_WINDOW: Readonly<Record<FramePiece, {width: number; height: number}>> = {

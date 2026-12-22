@@ -287,7 +287,9 @@ test('the flat shadow falls 9 px right and down, and never shows through the win
     assert.equal(more.length, 0);
     const span = (line: readonly parts.Point[]) => [0, 1].flatMap((k) => [Math.min(...line.map((p) => p[k]!)), Math.max(...line.map((p) => p[k]!))]);
     assert.deepEqual(span(outside!), [-300, 580, -300, 580]);
-    span(hole!).forEach((v, i) => near(v, i % 2 ? 280 : 0, 1e-6));
+    // The round window is cut 2 px wider, under the frame's dark ring.
+    const reach = round ? 2 : 0;
+    span(hole!).forEach((v, i) => near(v, i % 2 ? 280 + reach : -reach, 1e-6));
     assert.equal(hole!.length > 10, round);
   }
 });

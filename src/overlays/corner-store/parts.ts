@@ -36,9 +36,12 @@ export const SHADOW = 9;
 export const flatShadow = (d: string, dx = SHADOW, dy = dx, extra = '') =>
   path(d, YELLOW_DARK, 'none', 0, `transform="translate(${dx} ${dy})" ${extra}`);
 
-/** `body` everywhere but in the window (0, 0, w, h), or in the circle of diameter w when `round`. Reaches 300 px around. */
+/**
+ * `body` everywhere but in the window (0, 0, w, h), or in the circle of diameter w when `round`. Reaches 300 px
+ * around. The circle is cut 2 px wider, under the frame's dark ring: on the ring's own edge a light thread shows through.
+ */
 export const outsideWindow = (w: number, h: number, round: boolean, body: string) =>
-  clipEvenOdd(`${boxPath(-300, -300, w + 600, h + 600)}${round ? circlePath(w / 2, h / 2, w / 2) : boxPath(0, 0, w, h)}`, body);
+  clipEvenOdd(`${boxPath(-300, -300, w + 600, h + 600)}${round ? circlePath(w / 2, h / 2, w / 2 + 2) : boxPath(0, 0, w, h)}`, body);
 
 // ---- the length of any outline
 

@@ -2,7 +2,9 @@
 // refusals that follow from it, the smallest useful area and the speed of the line on the outline.
 import type {z} from 'zod';
 import type {Sides} from '../../stream-grid';
-import {fitPeriod, lapsFor, minBleedFor, perimeterLength, reportSpeed, type AssetMotion, type Rect, type RoundRect} from '../shared';
+import {minBleedFor, reportSpeed, type AssetMotion, type Rect} from '../shared';
+import {LINE_PERIOD, LINE_SPEED, travel} from './motion';
+import {pathLength, runningLine} from './parts';
 
 export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
@@ -49,12 +51,11 @@ export const refineArea = (
   });
 };
 
-/** The dashed line that runs along every outline: its period in px and its speed in px/s. */
-export const LINE_PERIOD = 48;
-export const LINE_SPEED = 48;
-
-/** The speed the line really shows on this outline: whole periods round it and whole periods per loop. */
-export const lineMotion = (outline: RoundRect, durationSeconds: number): AssetMotion => {
-  const {period} = fitPeriod(perimeterLength(outline), LINE_PERIOD);
-  return {strokeSpeed: reportSpeed((lapsFor(LINE_SPEED, durationSeconds, period) * period) / durationSeconds), fillSpeed: 0};
+/**
+ * The speed the line shows on a piece's outline. It is drawn in whole dashes, so its px are the
+ * outline's own, stretched by the share the rounding took.
+ */
+export const outlineMotion = (outline: string, durationSeconds: number): AssetMotion => {
+  const {speed} = travel({frame: 0, frames: 1, seconds: durationSeconds}, LINE_SPEED, LINE_PERIOD);
+  return {strokeSpeed: reportSpeed((speed * pathLength(outline)) / runningLine(outline, 0).length), fillSpeed: 0};
 };

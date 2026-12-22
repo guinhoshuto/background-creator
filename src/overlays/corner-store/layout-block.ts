@@ -4,13 +4,12 @@ import type {z} from 'zod';
 import {getSize} from '../../sizes';
 import type {Sides} from '../../stream-grid';
 import {
-  getBoxCanvas, minBleedFor, refineCanvas, refineShape, reportSpeed,
+  getBoxCanvas, minBleedFor, refineCanvas, refineShape,
   type AssetLayout, type AssetMotion, type Rect,
 } from '../shared';
 import {ALERT_MAX_SCALE, ALERT_MIN_SECONDS} from '../shared/alert-pop';
-import {clamp, farthest, inFile, isGrid, maxSides, refineArea, refineReach, wholeSides} from './layout';
-import {LINE_PERIOD, LINE_SPEED, travel} from './motion';
-import {pathLength, runningLine, tornEdge, type RunningLine, type Seal} from './parts';
+import {clamp, farthest, inFile, isGrid, maxSides, outlineMotion, refineArea, refineReach, wholeSides} from './layout';
+import {tornEdge, type RunningLine, type Seal} from './parts';
 import {cornerStoreBlockFields, type CornerStoreBlockProps} from './schema';
 
 type BoxProps = Pick<CornerStoreBlockProps, 'width' | 'height' | 'shape'>;
@@ -243,11 +242,7 @@ export const getCornerStoreBlockLayout = (props: CornerStoreBlockProps): AssetLa
 });
 
 /** The speed the line shows on the piece's real outline, notches and teeth included. */
-export const getCornerStoreBlockMotion = (props: CornerStoreBlockProps): AssetMotion => {
-  const outline = blockOutline(props);
-  const {speed} = travel({frame: 0, frames: 1, seconds: props.durationSeconds}, LINE_SPEED, LINE_PERIOD);
-  return {strokeSpeed: reportSpeed((speed * pathLength(outline)) / runningLine(outline, 0).length), fillSpeed: 0};
-};
+export const getCornerStoreBlockMotion = (props: CornerStoreBlockProps): AssetMotion => outlineMotion(blockOutline(props), props.durationSeconds);
 
 export const cornerStoreBlockSchema = cornerStoreBlockFields.superRefine((props, context) => {
   refineCanvas(props, context);

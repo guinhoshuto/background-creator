@@ -265,7 +265,7 @@ test('corner store blocks: the alert is measured per axis against the bleed', ()
   for (const id of ['layout-bar', 'label-sm']) for (const ornaments of ['store', 'none']) assert.deepEqual(alert(id, {ornaments}), [], id);
   assert.equal(getCornerStoreBlockLayout(block(named('layout-bar', {alert: true, durationSeconds: 5}))).outset, 30);
   for (const [id, bleed, ornaments] of [
-    ['label', 38, 'store'], ['label', 26, 'none'], ['lower-third', 58, 'store'], ['title', 68, 'store'], ['title', 54, 'none'], ['twitch-panel', 32, 'store'],
+    ['label', 38, 'store'], ['label', 26, 'none'], ['lower-third', 58, 'store'], ['title', 68, 'store'], ['title', 54, 'none'], ['twitch-panel', 20, 'none'],
   ] as const) {
     const [issue] = alert(id, {ornaments});
     assert.equal(issue?.path, 'alert', id);
