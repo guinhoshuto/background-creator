@@ -59,6 +59,25 @@ test('an alert is empty when it starts and ends, and in between shows its own sh
   assert.equal(new Set(CUT_PASTE_ZINE_ALERTS.map((alert) => drawnIn(markupOf(parse({alert}), 20)))).size, 3);
 });
 
+test('an alert of any length falls at its start and leaves before its end, and its prints follow `copies`', () => {
+  for (const [seconds, steps] of [[1.34, 16], [2, 24], [20, 240]]) {
+    const empty = Array.from({length: steps}, (_, step) => step).filter((step) => !alertAt('blue', step, seconds));
+    assert.deepEqual(empty, [0, steps - 3, steps - 2, steps - 1], `${seconds} s`);
+  }
+  // How many prints the resting sheet goes through in 5 s.
+  const prints = (copies: number) => {
+    const drawn = Array.from({length: 46}, (_, i) => drawnIn(markupOf(parse({copies}), i + 7)));
+    return drawn.filter((drawing, i) => drawing !== drawn[i - 1]).length;
+  };
+  assert.deepEqual([0, 4, 6].map(prints), [1, 16, 24]);
+  // At another length the order of the prints is that length's.
+  const props = parse({durationSeconds: 2});
+  for (let step = 7; step < 17; step++) {
+    const markup = renderToStaticMarkup(createElement(CutPasteZineBlockFrame, {props, frame: step * 5, durationInFrames: 120}));
+    assert.ok(markup.includes(`<defs>${drawAlertSheet('pink', copyAt(3, step, 4, 2)).defs}</defs>`), `2 s, drawing ${step}`);
+  }
+});
+
 test('the resting sheet hides the words of any bar, keeps its own on its slips and stays in the file', () => {
   for (const alert of CUT_PASTE_ZINE_ALERTS) {
     const props = parse({alert}), points = outlinePoints(markupOf(props, 7)), sheets = runs(points.filter(({shadow, fill}) => !shadow && fill.startsWith('#')));
@@ -77,6 +96,7 @@ test('the resting sheet hides the words of any bar, keeps its own on its slips a
     const reach = {left: left - 3.3 + 5.1, top: top - 5.1 + 5.1, right: right + 3.3 + 5.1, bottom: bottom + 5.1 + 5.1};
     for (const side of ['left', 'top', 'right', 'bottom'] as const) assert.ok(Math.max(reach[side], {left, top, right, bottom}[side]) <= ALERT_REACH[side], `${alert} ${side}: ${reach[side].toFixed(1)}`);
     assert.deepEqual(getCutPasteZineBlockLayout(props).content, inFile(ALERT_TEXTS[alert].name));
+    assert.equal(getCutPasteZineBlockLayout(props).outset, 25);
   }
 });
 
@@ -99,6 +119,7 @@ test('an alert is refused off its bar, without its bleed, too short or as anothe
   parse({durationSeconds: 1.34});
   refuses({durationSeconds: 1.2}, /^durationSeconds: An alert needs 1\.34 s or more/);
   refuses({width: 480, height: 96}, /^alert: An alert drops on a bar of the layout grid, 456×112 \(the box is 480×96\): use --size layout-bar/);
+  refuses({height: 114}, /^alert: An alert drops on a bar .*the box is 456×114/);
   refuses({bleed: 46}, /^bleed: .* \(the bleed is 46 px\): use bleed 48 or more\.$/);
   refuses({build: 'news'}, /^alert: An alert is a sheet of its own/);
   refuses({shape: 'circle', width: 160, height: 160}, /alert: An alert is a sheet of its own/);

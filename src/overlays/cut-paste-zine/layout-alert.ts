@@ -12,7 +12,7 @@ export type AlertKind = (typeof CUT_PASTE_ZINE_ALERTS)[number];
 /** An alert covers a bar, so it is drawn for that one box. */
 const BAR = getSize('layout-bar');
 /** With it the file of the grid's first bar ends at the foot of the screen, which is where the sheet comes in and goes out. */
-export const ALERT_BLEED = 48;
+const ALERT_BLEED = 48;
 
 type AlertSheet = FallingSheet & Lying;
 /** One place and one way in for the three; each lies and is let go as crooked as its own hand left it. */
