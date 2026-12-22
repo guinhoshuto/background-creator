@@ -26,9 +26,9 @@ const frame = (input: object = {}) => cornerStoreFrameSchema.strict().parse(inpu
 const named = (id: string, more: object = {}) => ({...sizeProps(getSize(id)), ...more});
 const rect = (x: number, y: number, width: number, height: number) => ({x, y, width, height});
 const sides = (left: number, top: number, right: number, bottom: number) => ({left, top, right, bottom});
-/** The two free measures of the 16:9 grid, until it has sizes of its own. */
-const CAM_16X9 = {width: 340, height: 192, ornamentOpenSides: ['top', 'right']};
-const CHAT_LG = {width: 364, height: 710, ornamentOpenSides: ['right', 'bottom']};
+/** The 16:9 grid's camera and chat. */
+const CAM_16X9 = named('layout-cam-16x9');
+const CHAT_LG = named('layout-chat-lg');
 
 type Refusal = {path: string; message: string};
 const refusals = (schema: {safeParse: (input: unknown) => {success: boolean; error?: {issues: {path: PropertyKey[]; message: string}[]}}}, input: object): Refusal[] =>
@@ -49,7 +49,7 @@ test('corner store frames: the window decides the piece, at the limit too', () =
   assert.deepEqual(pieces, {
     'webcam-16x9': 'monitor', 'webcam-16x9-lg': 'monitor', 'webcam-4x3': 'monitor', 'webcam-square': 'monitor',
     'webcam-round-sm': 'mirror', 'webcam-round': 'mirror', 'webcam-round-lg': 'mirror', 'webcam-vertical': 'monitor',
-    gameplay: 'door', 'layout-game': 'door', 'layout-cam': 'monitor', fullscreen: 'screen', 'fullscreen-vertical': 'screen',
+    gameplay: 'door', 'layout-game': 'door', 'layout-cam': 'monitor', 'layout-cam-16x9': 'monitor', fullscreen: 'screen', 'fullscreen-vertical': 'screen',
   });
   assert.equal(framePiece(frame({width: 1200, height: 676})), 'door');
   assert.equal(framePiece(frame({width: 1198, height: 676})), 'monitor');
