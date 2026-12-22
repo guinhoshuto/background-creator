@@ -33,6 +33,7 @@ const chat = overlayCatalog.ChatLoop;
 const block = overlayCatalog.BlockLoop;
 const border = overlayCatalog.BorderLoop;
 const stampFrame = overlayCatalog.StampFrameLoop;
+const airmail = overlayCatalog.AirmailLoop;
 const liveFrame = overlayCatalog.LiveFrameLoop;
 const prismaticPop = overlayCatalog.PrismaticPopLoop;
 const safeZoneGuide = overlayCatalog.SafeZoneGuide;
@@ -306,6 +307,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":8,"seed":1,"transparent":true,"backgroundColor":"#0B0620","outputFormat":"webm" as const,"width":400,"height":600,"bleed":32,"guides":false,"radius":16,"padding":16,"fill":"gradient" as const,"fillColors":["#120A38","#26105C","#0A1C4E"],"fillOpacity":0.9,"fillScale":32,"fillSpeed":16,"fillAngle":60,"fillRise":false,"fillLight":0.05,"strokeMotion":"comets" as const,"strokeColors":["#22D3EE","#E879F9","#A78BFA"],"strokeWidth":3,"dashLength":16,"gapLength":12,"cometSpacing":640,"cometTail":320,"gradientLength":480,"strokeSpeed":160,"strokePulses":1,"strokeCore":0.9,"trackOpacity":0.45,"strokeSides":"all" as const,"strokeMargin":0,"strokeMarginColor":"#FFFFFF","glow":20,"glowPulses":1,"glowStrength":3,"halo":24,"haloColor":"#A855F7","depth":0,"depthColor":"#A855F7","rimLight":0,"headerHeight":48,"headerColor":"#E879F9","headerOpacity":0.1,"headerLineWidth":2,"headerLineOpacity":0.9,"titleButtonSize":0,"titleButtonGap":7,"titleButtonInset":12,"titleButtonColors":["#22D3EE","#E879F9","#A78BFA"],"footerHeight":0,"footerLineWidth":1,"footerLineColor":"#E879F9","footerLineOpacity":0.9,"ornaments":"none" as const,"ornamentColors":["#CFC6E4","#F6EFD8","#E8963C"],"ornamentSize":48,"ornamentScale":1,"ornamentReach":0,"ornamentOpenSides":[],"lightning":0}}
         {...getCompositionMetadata(chat.defaultProps, chat.getLayout(chat.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof chat.defaultProps}) => metadataFor(chat.id, chat.schema.parse(props))}
+      />
+      <Composition
+        id="AirmailLoop"
+        component={airmail.component}
+        schema={airmail.schema}
+        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"width":400,"height":600,"bleed":32,"guides":false,"extras":true,"ornamentOpenSides":[]}}
+        {...getCompositionMetadata(airmail.defaultProps, airmail.getLayout(airmail.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof airmail.defaultProps}) => metadataFor(airmail.id, airmail.schema.parse(props))}
       />
     </Folder>
     <Folder name={kindPolicies.block.folder}>
