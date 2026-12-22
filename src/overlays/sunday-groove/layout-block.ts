@@ -8,6 +8,7 @@ import {alertGeometry, alertReach, blockOutline, blockPiece, blockReach, blockTe
 import {farthest, inFile, lightMotion, refineArea, refineReach, wholeSides} from './layout';
 import {ALERT_MIN_SECONDS} from './motion';
 import type {Tone} from './palette';
+import {boxOutline} from './parts';
 import {sundayGrooveBlockFields, type SundayGrooveBlockProps} from './schema';
 
 /** The smallest text area that still holds a word or an icon. */
@@ -24,8 +25,9 @@ const isSize = (id: string, {width, height, shape}: BlockBox) => {
   return size.width === width && size.height === height && size.props?.shape === shape;
 };
 
-export const blockTone = (props: BlockBox & Pick<SundayGrooveBlockProps, 'tone'>): Tone =>
-  (props.tone === 'auto' ? SIZE_TONES.find(([id]) => isSize(id, props))?.[1] ?? 'main' : props.tone);
+/** The approved alert has the main colour on both of its sizes. */
+export const blockTone = (props: BlockBox & Pick<SundayGrooveBlockProps, 'tone'> & {alert?: boolean}): Tone =>
+  (props.tone === 'auto' ? (!props.alert && SIZE_TONES.find(([id]) => isSize(id, props))?.[1]) || 'main' : props.tone);
 
 /** How far the box is drawn past itself, in whole px. */
 export const blockSides = (props: BlockProps): Sides => wholeSides(blockReach(props));
@@ -53,9 +55,13 @@ export const getSundayGrooveBlockLayout = (props: SundayGrooveBlockProps): Asset
   outset: farthest(props.alert ? alertSides(props) : blockSides(props)),
 });
 
+const bannerOutline = (props: BlockBox) => {
+  const {banner} = alertGeometry(props);
+  return boxOutline(banner, banner.radius, banner.line);
+};
 /** The light runs on the contour of the sleeve, the card or the label; on the alert, on the banner's, at the same speed. */
 export const getSundayGrooveBlockMotion = (props: SundayGrooveBlockProps): AssetMotion =>
-  lightMotion([blockOutline(props, blockTone(props))], props.durationSeconds);
+  lightMotion([props.alert ? bannerOutline(props) : blockOutline(props, blockTone(props))], props.durationSeconds);
 
 export const sundayGrooveBlockSchema = sundayGrooveBlockFields.superRefine((props, context) => {
   refineCanvas(props, context);

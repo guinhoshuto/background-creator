@@ -22,14 +22,16 @@ export const chatText = ({width, height}: {width: number; height: number}) => {
   return {x: CHAT_MARGIN.side, y: top, width: width - 2 * CHAT_MARGIN.side, height: height - top - bottom};
 };
 
-/** A rainbow stretched on each axis: place (x, y), scale (sx, sy), then draw `flowingArcs` at the origin. */
+/** A rainbow stretched on each axis: place (x, y), scale (sx, sy), then draw `flowingArcs` at the origin. `line` is before the scale. */
 export type CornerArcs = {x: number; y: number; sx: number; sy: number; radius: number; band: number; colors: readonly Tint[]; line: number};
 /** The arcs of the top right corner and the low ones of the bottom left. */
 export const chatArcs = ({width, height}: {width: number; height: number}): readonly [top: CornerArcs, low: CornerArcs] => {
   const art = chatArt(height), scaled = (value: number) => Number((value * art).toFixed(3));
+  // The contour keeps its px on a low chat, whose art is smaller.
+  const line = Number((4.6 / art).toFixed(2));
   return [
-    {x: width - 34, y: -2, sx: scaled(1.5), sy: scaled(0.95), radius: 128, band: 24, colors: [MAIN, WARM, COOL, CREAM], line: 4.6},
-    {x: 40, y: height + 10, sx: scaled(1.9), sy: scaled(0.62), radius: 118, band: 28, colors: [COOL, WARM, MAIN], line: 4.6},
+    {x: width - 34, y: -2, sx: scaled(1.5), sy: scaled(0.95), radius: 128, band: 24, colors: [MAIN, WARM, COOL, CREAM], line},
+    {x: 40, y: height + 10, sx: scaled(1.9), sy: scaled(0.62), radius: 118, band: 28, colors: [COOL, WARM, MAIN], line},
   ];
 };
 

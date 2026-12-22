@@ -206,7 +206,7 @@ test('sunday groove frames: a flower stays out of the window, and 12 px at the m
   // Which corner, how big, and which way each one turns.
   const spots = (id: string, more: object = {}) => frameFlowers(frame(named(id, more))).map(({x, y, radius, direction}) => [x, y, radius, direction]);
   assert.deepEqual(spots('layout-game'), [[-17, -17, 29, 1], [-18.8, 800.8, 25, -1]]);
-  assert.deepEqual(spots('layout-game', {bleed: 84}), [[-31.8, -31.8, 50, 1], [-42.6, 784.2, 40, -1]], 'more bleed, a bigger flower');
+  assert.deepEqual(spots('layout-game', {bleed: 84}), [[-31.8, -31.8, 50, 1], [-31.4, 793, 32, -1]], 'more bleed, a bigger flower');
   assert.deepEqual(spots('layout-cam-16x9'), [[355, -15.7, 30, 1]]);
   assert.deepEqual(spots('webcam-16x9'), [[655, -15.7, 30, 1], [-14.6, 374.6, 29, -1]]);
   assert.deepEqual(spots('webcam-round'), [[383, 369, 44, 1]]);
@@ -306,7 +306,7 @@ test('sunday groove blocks: the alert plays in two sizes, in 3 s or more, inside
   assert.deepEqual(alert('layout-bar', {bleed: 24}), []);
   const props = block(named('layout-bar', {alert: true, durationSeconds: 5})), {banner, record, sleeve, text} = alertGeometry(props);
   assert.deepEqual(getSundayGrooveBlockLayout(props).content, rect(32 + 221, 32 + 26, 213, 60));
-  assert.deepEqual([sleeve.side, record.radius, record.to, banner], [123, 54, 158, {x: 132, y: 14, width: 324, height: 84, radius: 22}]);
+  assert.deepEqual([sleeve.side, record.radius, record.to, banner], [123, 54, 158, {x: 132, y: 14, width: 324, height: 84, radius: 22, line: 5, closed: 35}]);
   assert.ok(text.x > record.to + recordReach(record.radius), 'the text starts after the record');
 });
 

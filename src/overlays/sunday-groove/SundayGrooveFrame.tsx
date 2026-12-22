@@ -1,42 +1,46 @@
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import {OverlayCanvas, roundRectPath} from '../shared';
-import {isFlat, onGrid} from './geometry';
-import {
-  FRAME_LINE, RECORD_RING, bodySides, frameFlowers, framePiece, frameShadow, frameWindow, lightPaths, plasticShell, shellPath, tvBody, tvPanel, type FrameBox,
-} from './geometry-frame';
-import {boxPath, circle, colorOf, group, inkOf, keepArt, mix, outline, path, wood} from './ink';
+import {onGrid} from './geometry';
+import {frameFlowers, framePiece, frameWindow, type FrameBox} from './geometry-frame';
+import {keepArt} from './ink';
 import {getSundayGrooveFrameLayout, getSundayGrooveFrameMotion, getSundayGrooveMask, getSundayGrooveMaskWindow, sundayGrooveFrameSchema} from './layout-frame';
-import {flowerAngle, type Clock} from './motion';
-import {MAIN, WARM, type Scheme} from './palette';
-import {aroundWindow, flower, flowerAt, recordBody, runningLight, runningLightAt, windowPath, windowRing} from './parts';
+import {flowerAngle, lightOn, type Clock} from './motion';
+import type {Scheme} from './palette';
+import {aroundWindow, flower, flowerAt, runningLightAt, windowRing, type RunningLight} from './parts';
+import {recordArt, recordLights} from './record-frame';
 import type {SundayGrooveFrameProps} from './schema';
+import {screenArt, screenLights} from './screen-frame';
+import {shellArt, shellLights, shellOver} from './shell';
+import {tvArt, tvLights} from './tv';
 
-/** Silhouettes only: the art comes with tv.ts, shell.ts, record-frame.ts and screen-frame.ts. */
-const bodyOf = keepArt('frame', (scheme: Scheme, width: number, height: number, fit: FrameBox['fit'], shape: FrameBox['shape'], grid: boolean, flat: boolean) => {
-  const frame = {width, height, fit, shape}, piece = framePiece(frame), window = frameWindow(frame), ink = inkOf(scheme), {x, y} = frameShadow(piece, grid);
-  const shaded = (d: string) => (flat ? '' : path(d, ink, ink, FRAME_LINE, `transform="translate(${x} ${y})"`));
-  let body = '';
-  if (piece === 'screen') {
-    body = wood(boxPath(0, 0, width, height) + windowPath(window), {x: 0, y: 0, width, height}, scheme, {line: 0});
-  } else if (piece === 'tv') {
-    const shell = tvBody(frame);
-    body = shaded(shellPath(shell)) + wood(shellPath(shell), shell, scheme, {line: FRAME_LINE});
-  } else if (piece === 'plastic') {
-    const shell = plasticShell(frame, grid);
-    body = shaded(shellPath(shell.body)) + path(shellPath(shell.body), colorOf(scheme, MAIN), ink, FRAME_LINE) + path(shellPath(shell.lip), colorOf(scheme, WARM), ink, 5);
-  } else {
-    const middle = width / 2;
-    body = group(middle, middle, 0, 1, recordBody(scheme, middle + bodySides('record', grid).left, middle, FRAME_LINE)
-      + circle(0, 0, middle + RECORD_RING.out, 'none', outline(colorOf(scheme, WARM), RECORD_RING.width)));
+/** `over` is what the piece draws over its lights. */
+const pieceOf = (scheme: Scheme, frame: FrameBox, grid: boolean): {body: string; lights: RunningLight[]; over?: string} => {
+  switch (framePiece(frame)) {
+    case 'screen': return {body: screenArt(scheme, frame), lights: screenLights(scheme, frame)};
+    case 'tv': return {body: tvArt(scheme, frame), lights: tvLights(scheme, frame)};
+    case 'plastic': return {body: shellArt(scheme, frame, grid), lights: shellLights(scheme, frame, grid), over: shellOver(scheme, frame, grid)};
+    case 'record': return {body: recordArt(scheme, frame), lights: recordLights(scheme, frame)};
   }
-  const tints = piece === 'tv' ? tvPanel(width).stripes.tints : null;
-  const lights = lightPaths(frame, grid).map((d, i) => runningLight(d, 4, mix(colorOf(scheme, tints ? tints[i]! : WARM), '#FFFFFF', 0.6)));
-  return {body: aroundWindow(window, body), lights, ring: windowRing(window, scheme)};
+};
+
+/** Everything that stands still, once per measure and scheme. `open` and `close` keep the flowers and their shadows out of the window too. */
+const stillOf = keepArt('frame', (scheme: Scheme, width: number, height: number, fit: FrameBox['fit'], shape: FrameBox['shape'], grid: boolean) => {
+  const frame = {width, height, fit, shape}, window = frameWindow(frame), {body, lights, over = ''} = pieceOf(scheme, frame, grid);
+  const [open, close] = aroundWindow(window, '|').split('|') as [string, string];
+  return {body: aroundWindow(window, body), lights, ring: (over && aroundWindow(window, over)) + windowRing(window, scheme), open, close};
 });
+
+/** The lights of stripes side by side go one after the other, spread evenly over a period. */
+const lightsAt = (lights: readonly RunningLight[], clock: Clock) => lights.map((light, i) => {
+  const {lights: count, speed} = lightOn(clock, light.length), cycles = Math.round((speed * clock.seconds * count) / light.length);
+  return runningLightAt(light, {...clock, frame: clock.frame + (clock.frames * i) / (lights.length * cycles)});
+}).join('');
+
 const frameAt = (props: SundayGrooveFrameProps, clock: Clock) => {
-  const {scheme, width, height, fit, shape} = props, art = bodyOf(scheme, width, height, fit, shape, onGrid(props), isFlat(props));
-  return art.body + art.lights.map((light) => runningLightAt(light, clock)).join('') + art.ring
-    + frameFlowers(props).map(({x, y, radius, colors, angle, direction}) => flowerAt(flower(scheme, {radius, colors}), x, y, angle + flowerAngle(clock, direction))).join('');
+  const {scheme, width, height, fit, shape} = props, {body, lights, ring, open, close} = stillOf(scheme, width, height, fit, shape, onGrid(props));
+  const flowers = frameFlowers(props).map(({x, y, radius, colors, angle, direction}) =>
+    flowerAt(flower(scheme, {radius, colors}), x, y, angle + flowerAngle(clock, direction))).join('');
+  return body + lightsAt(lights, clock) + ring + (flowers && open + flowers + close);
 };
 
 /** One frame of the border, or its OBS mask; pure, so the tests can render it with renderToStaticMarkup. */

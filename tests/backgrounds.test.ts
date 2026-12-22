@@ -271,12 +271,13 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
     sample: (input: unknown, frame: number, length: number): Scene =>
       getGrooveScene(grooveLoopSchema.parse({pattern: 'flowers', speed: 3, transparent: true, ...(input as object)}), frame, length),
   },
-  // The three screens of the listening room, over the Groove wallpaper. A petal turns once a loop, so its angle starts over.
+  // The three screens of the listening room, over the Groove wallpaper. A petal, a record, a flower and a rainbow start over
+  // once a loop on the same drawing (tests/sunday-groove-screens.test.ts).
   ...SUNDAY_GROOVE_SCENES.map((scene) => ({
     id: `SundayGrooveLoop (${scene})`,
     sample: (input: unknown, frame: number, length: number): Scene =>
       getSundayGrooveScene(sundayGrooveLoopSchema.parse({scene, ...(input as object)}), frame, length),
-    seamExempt: (element: Record<string, string | number>, key: string) => element.type === 'petal' && key === 'angle',
+    seamExempt: (element: Record<string, string | number>, key: string) => (['petal', 'record', 'flower'].includes(String(element.type)) && key === 'angle') || (element.type === 'arcs' && key === 'shift'),
   })),
   // The sized overlays list every moving piece by place (dots, dashes, comets, sparks) and wrap
   // their sheens and embers only out of sight, so the scans run with no exemption. Their own
@@ -632,6 +633,9 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['CornerStoreLoop', 'corner-store-background.json'],
     ['CornerStoreLoop', 'corner-store-waiting.json'],
     ['CornerStoreLoop', 'corner-store-break.json'],
+    ['SundayGrooveLoop', 'sunday-groove-waiting.json'],
+    ['SundayGrooveLoop', 'sunday-groove-break.json'],
+    ['SundayGrooveLoop', 'sunday-groove-ending.json'],
     ['CornerStoreLoop', 'corner-store-ending.json'],
   ];
   for (const entry of Object.values(backgroundCatalog)) {

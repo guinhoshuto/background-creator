@@ -40,13 +40,15 @@ export const sleeveArt = (tone: Tone, width: number, height: number): SleeveArt 
 
 /** The sleeve, narrower than the box when its record comes out of it, the record, the art and the text area up to the art. */
 export const sleeveGeometry = (props: BlockProps, tone: Tone) => {
-  const {width, height} = props, disc = hasOrnaments(props), line = lineFor(height);
-  const sleeve = {x: 0, y: 0, width: disc ? Math.round(width - height * SLEEVE_RECORD.takes) : width, height};
+  const {width, height} = props, loose = hasOrnaments(props), line = lineFor(height);
+  const sleeve = {x: 0, y: 0, width: loose ? Math.round(width - height * SLEEVE_RECORD.takes) : width, height};
   const art = sleeveArt(tone, sleeve.width, height), left = height < 100 ? 16 : 22, margin = height < ART_FROM ? 9 : 14;
+  // The thinnest contour of a record is 3 px: on the lowest box the disc gives way, so that it ends inside the box.
+  const disc = Math.min(height * SLEEVE_RECORD.radius, height / 2 - 1.5);
   const right = art ? Math.floor(art.x - art.radius - TEXT_GAP) : sleeve.width - line - TEXT_GAP;
   return {
     line, sleeve, art,
-    record: disc ? {x: Number((sleeve.width + height * SLEEVE_RECORD.out).toFixed(1)), y: height / 2, radius: Number((height * SLEEVE_RECORD.radius).toFixed(1))} : null,
+    record: loose ? {x: Number((sleeve.width + height * SLEEVE_RECORD.out).toFixed(1)), y: height / 2, radius: Number(disc.toFixed(1))} : null,
     text: {x: left, y: margin, width: right - left, height: height - 2 * margin},
   };
 };
@@ -136,15 +138,21 @@ export const blockReach = (props: BlockProps): Sides => {
 
 /** The alert in shares of its square sleeve's side, which is 1.1 of the box's height. */
 const ALERT = {side: 1.1, banner: 1.071, record: 1.286, radius: 0.436, text: 1.8, height: 0.75} as const;
-/** The square sleeve on the left, the record that comes out of it, and the banner it opens, which holds the text. */
+/** The square sleeve on the left, the record that comes out of it, and the banner it opens, which holds the text. `closed` is how far
+ * right of the record's middle the banner ends before it opens. */
 export const alertGeometry = ({width, height}: {width: number; height: number}) => {
   const side = Math.round(height * ALERT.side), left = Math.round(side * ALERT.banner), tall = Math.round(height * ALERT.height), top = Math.round((height - tall) / 2);
-  const text = Math.round(side * ALERT.text);
+  const text = Math.round(side * ALERT.text), radius = Math.round(side * ALERT.radius), line = lineFor(tall), corner = 22;
+  // The cream line inside the banner's contour, and the text inside that line.
+  const [gap, thin, air] = line < 7 ? [2.5, 2.5, 2] : [5, 3, 3], pad = line + gap + thin + air;
+  // Closed, the banner ends so close to the record's middle that its round corner and its shadow are still behind the record.
+  const shadow = boxShadow(tall), low = tall / 2 - line / 2 - corner + shadow.y, room = recordReach(radius) - 1 - corner - line / 2;
   return {
     sleeve: {x: side / 2, y: height / 2, side},
-    record: {from: side / 2, to: Math.round(side * ALERT.record), y: height / 2, radius: Math.round(side * ALERT.radius)},
-    banner: {x: left, y: top, width: width - left, height: tall, radius: 22},
-    text: {x: text, y: top + 12, width: width - text - 22, height: tall - 24},
+    record: {from: side / 2, to: Math.round(side * ALERT.record), y: height / 2, radius},
+    banner: {x: left, y: top, width: width - left, height: tall, radius: corner, line, closed: Math.floor(Math.sqrt(room * room - low * low) - shadow.x + corner + line / 2)},
+    rim: {inset: line + gap, width: thin},
+    text: {x: text, y: top + pad, width: width - text - 22, height: tall - 2 * pad},
   };
 };
 /** The square sleeve's shadow (parts.ts, squareSleeve). */

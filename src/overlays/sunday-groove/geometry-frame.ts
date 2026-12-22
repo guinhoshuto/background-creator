@@ -3,8 +3,8 @@
  * and the wood of a whole screen. In px from the box's corner, which on fit `window` is the window's.
  */
 import {MIN_FLOWER, flowerOnCorner, hasOrnaments, onGrid, roomOn, type Corner, type FlowerSpot, type Room, type Sides} from './geometry';
-import {circlePath, roundRectPath, type Box} from './ink';
-import {COOL, CREAM, MAIN, WARM, type Tint} from './palette';
+import {boxPath, circlePath, roundRectPath, type Box} from './ink';
+import {COOL, CREAM, DEEP, MAIN, WARM, type Tint} from './palette';
 import {flowerLine, flowerReach, type Window} from './parts';
 
 export type FrameBox = {width: number; height: number; fit: 'window' | 'screen'; shape: 'rectangle' | 'circle'};
@@ -59,38 +59,50 @@ export const shellPath = ({x, y, width, height, radius}: Shell) => roundRectPath
 /** The wood of the TV. */
 export const TV_CORNER = 34;
 export const tvBody = (props: FrameBox): Shell => shell(props, bodySides('tv', false), TV_CORNER);
-/** What the TV wears on its top band, in the window's px: the cloth, three stripes, three knobs and a lamp. */
+/**
+ * What the TV wears on its top band, in the window's px: the cloth, three stripes, three knobs and a lamp, all centred on the
+ * wood that shows between the contour and the window's ring (-38.5 to -5), with wood left above and below each.
+ */
 export const tvPanel = (width: number) => {
-  const left = -12, top = -42, right = width + 22;
+  const left = -12, middle = -22, right = width + 22;
   return {
-    cloth: {x: left + 40, y: top + 8, width: Math.min(330, (width + 34) * 0.3), height: 27},
-    clothCorner: 13,
-    stripes: {x0: left + 406, x1: right - 282, y: [top + 12, top + 21.5, top + 31], tints: [MAIN, WARM, COOL] as const, line: 6},
-    knobs: {x: right - 230, y: top + 21, radius: 15, gap: 54},
-    lamp: {x: right - 72, y: top + 21, radius: 6},
+    cloth: {x: left + 40, y: middle - 12, width: Math.min(330, (width + 34) * 0.3), height: 24},
+    clothCorner: 12,
+    stripes: {x0: left + 406, x1: right - 282, y: [middle - 9, middle, middle + 9], tints: [MAIN, WARM, COOL] as const, line: 6},
+    knobs: {x: right - 230, y: middle, radius: 13, gap: 54},
+    lamp: {x: right - 72, y: middle, radius: 6},
   };
 };
 
-/** The three outlines of the plastic shell: its body, its lip and the light on the lip. The grid's keeps a thicker top. */
+/** A camera as tall as it is wide, or taller, comes in the other plastic: a cool shell with a cream lip. */
+export const isCoolPlastic = ({width, height}: FrameBox) => height >= width;
+/**
+ * The three outlines of the plastic shell: its body, its lip and the light on the lip. The grid's keeps a thicker top, and
+ * its lip shows above and below only: at the sides its line runs under the window's ring, where there is no room for both.
+ */
 export const plasticShell = (props: FrameBox, grid: boolean) => {
   const body = bodySides('plastic', grid), corner = frameWindow({...props, fit: 'window', shape: 'rectangle'}).radius;
   if (grid) {
     return {
-      body: shell(props, body, corner + 30),
-      lip: shell(props, {left: 6, top: 22, right: 6, bottom: 12}, corner + 18),
-      // At the sides the light passes under the window's ring: the lip is too thin there to show it.
-      light: shell(props, {left: 3, top: 11, right: 3, bottom: 7}, corner + 10),
+      body: shell(props, body, corner + 24),
+      lip: shell(props, {left: 2.5, top: 22, right: 2.5, bottom: 12}, corner + 16),
+      light: shell(props, {left: 2.5, top: 12, right: 2.5, bottom: 7}, corner + 10),
     };
   }
   const even = (side: number) => shell(props, {left: side, top: side, right: side, bottom: side}, corner + side);
-  return {body: even(30), lip: even(15.6), light: even(8.1)};
+  return {body: even(30), lip: even(15.5), light: even(9)};
 };
 
 /** The warm ring round a round camera, on the record: how far out of the window its middle is, and its width. */
 export const RECORD_RING = {out: 11, width: 8} as const;
+/** The grooves that show between the ring and the record's rim, in px out of the window. */
+export const RECORD_GROOVES = [20, 25, 30] as const;
 
-/** The three stripes on the top band of a whole screen. */
-export const screenStripes = (width: number) => ({x0: 64, x1: width - 64, y: [6.5, 14, 21.5], tints: [MAIN, WARM, COOL] as const, line: 5});
+/** The three stripes on the top band of a whole screen, on the 23 px of wood over the window's ring. */
+export const screenStripes = (width: number) => ({x0: 64, x1: width - 64, y: [5, 12, 19], tints: [MAIN, WARM, COOL] as const, line: 4});
+
+/** A painted stripe `line` px wide along y = `at`: filled, not stroked, so its ends are square, as the light's are. */
+export const stripePath = ({x0, x1, line}: {x0: number; x1: number; line: number}, at: number) => boxPath(x0, at - line / 2, x1 - x0, line);
 
 /** The strokes the light runs on. */
 export const lightPaths = (props: FrameBox, grid: boolean): string[] => {
@@ -113,14 +125,20 @@ export const RECORD_FLOWER_ANGLE = 42.5;
 const RECORD_FLOWER = 44;
 
 type CornerFlower = {corner: Corner; max: number; colors: readonly Tint[]; angle: number; direction: 1 | -1};
-const FLOWERS: Readonly<Record<'tv' | 'plastic', readonly CornerFlower[]>> = {
+const FLOWERS: Readonly<Record<'tv' | 'plastic' | 'cool', readonly CornerFlower[]>> = {
   tv: [
     {corner: 'top-left', max: 64, colors: [COOL, CREAM, MAIN, WARM], angle: 8, direction: 1},
-    {corner: 'bottom-left', max: 40, colors: [CREAM, MAIN, WARM, COOL], angle: 12, direction: -1},
+    // On the grid its way down is short: a bigger one would slide up the cabinet's thin left side and hang off it.
+    {corner: 'bottom-left', max: 32, colors: [CREAM, MAIN, WARM, COOL], angle: 12, direction: -1},
   ],
   plastic: [
     {corner: 'top-right', max: 44, colors: [WARM, CREAM, MAIN, COOL], angle: 0, direction: 1},
     {corner: 'bottom-left', max: 34, colors: [COOL, CREAM, WARM, MAIN], angle: 10, direction: -1},
+  ],
+  // On the cool shell a cool flower would sink into it.
+  cool: [
+    {corner: 'top-right', max: 44, colors: [MAIN, CREAM, WARM, DEEP], angle: 8, direction: 1},
+    {corner: 'bottom-left', max: 34, colors: [WARM, CREAM, MAIN, COOL], angle: 10, direction: -1},
   ],
 };
 
@@ -139,7 +157,7 @@ export const frameFlowers = (props: FrameProps): FrameFlower[] => {
     return [];
   }
   const sides = bodySides(piece, grid), edge = FRAME_LINE / 2;
-  return FLOWERS[piece].flatMap(({corner, max, ...look}) => {
+  return FLOWERS[piece === 'plastic' && isCoolPlastic(props) ? 'cool' : piece].flatMap(({corner, max, ...look}) => {
     // On the grid a camera keeps only the corner that faces the scene's margin on both sides.
     if (grid && piece === 'plastic' && !corner.split('-').every((side) => props.ornamentOpenSides.includes(side as keyof Sides))) return [];
     const spot = flowerOnCorner(window, corner, (side) => roomOn(props, side, sides[side] + edge), max, FLOWER_GAP);

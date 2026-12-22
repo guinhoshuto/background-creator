@@ -51,9 +51,12 @@ export const flowerLine = (radius: number) => Math.max(2.4, radius * 0.036);
 
 /** Where the round lobes of a scalloped outline start and end: `radius` is to the tip of a lobe. */
 const valley = (radius: number, petals: number) => radius / (Math.cos(Math.PI / petals) + Math.sin(Math.PI / petals));
-/** A closed outline of round lobes; the first valley is at angle 0. */
+/**
+ * A closed outline of round lobes; the first valley is at angle 0. The lobe's radius is rounded down: a hair
+ * over half the chord, the arc would be less than half a circle and flatten the tip.
+ */
 export const scallopPath = (radius: number, petals: number) => {
-  const reach = valley(radius, petals), lobe = px(reach * Math.sin(Math.PI / petals));
+  const reach = valley(radius, petals), lobe = Math.floor(reach * Math.sin(Math.PI / petals) * 100) / 100;
   let d = `M${point(reach, 0)}`;
   for (let i = 1; i <= petals; i++) d += `A${lobe} ${lobe} 0 0 1 ${point(reach, (i * 2 * Math.PI) / petals)}`;
   return `${d}z`;

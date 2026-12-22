@@ -31,6 +31,8 @@ const LAYER = {
   width: DEFAULT_SIZE.width, height: DEFAULT_SIZE.height, viewBox: `0 0 ${DEFAULT_SIZE.width} ${DEFAULT_SIZE.height}`, 'aria-hidden': true,
 } as const;
 
+const MOVING_STYLE = {position: 'absolute', left: 0, top: 0} as const;
+
 /** A still drawing, mounted once for the whole render on a compositor layer of its own, as in CornerStoreLoop. */
 const StillLayer = memo(({svg}: {svg: string}) => (
   <svg {...LAYER} style={{position: 'absolute', left: 0, top: 0, willChange: 'transform'}} dangerouslySetInnerHTML={{__html: svg}} />
@@ -39,13 +41,14 @@ StillLayer.displayName = 'StillLayer';
 
 /** One frame of the room; pure, so the tests can render it with renderToStaticMarkup. */
 export const SundayGrooveLoopFrame = ({props, frame, durationInFrames}: {props: SundayGrooveLoopProps; frame: number; durationInFrames: number}) => {
-  const {back, moving, front} = getSundayGrooveLayers(props, frame, durationInFrames);
+  const {back, moving, front, over} = getSundayGrooveLayers(props, frame, durationInFrames);
   return (
     <Canvas {...props}>
       <ShaderCanvas key="wallpaper" {...getWallpaper(props, frame, durationInFrames)} width={DEFAULT_SIZE.width} height={DEFAULT_SIZE.height} />
       <StillLayer key="back" svg={back} />
-      <svg key={frame} {...LAYER} style={{position: 'absolute', left: 0, top: 0}} dangerouslySetInnerHTML={{__html: moving}} />
+      <svg key={`moving ${frame}`} {...LAYER} style={MOVING_STYLE} dangerouslySetInnerHTML={{__html: moving}} />
       <StillLayer key="front" svg={front} />
+      <svg key={`over ${frame}`} {...LAYER} style={MOVING_STYLE} dangerouslySetInnerHTML={{__html: over}} />
     </Canvas>
   );
 };
