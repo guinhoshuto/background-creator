@@ -18,11 +18,13 @@ import {getAsset} from '../src/catalog';
 import {BlockFrame} from '../src/overlays/block';
 import {BorderFrame} from '../src/overlays/border';
 import {ChatFrame} from '../src/overlays/chat';
+import {StampFrame, stampFrameLoopSchema} from '../src/overlays/post';
 import {
   FeedUiMockFrame, LiveFrameFrame, LiveUiMockFrame, SafeZoneGuideFrame, feedUiMockSchema, layoutModes, liveFrameLoopSchema,
   liveUiMockSchema, safeZoneGuideSchema, PrismaticPopFrame,
 } from '../src/overlays/vertical';
 import {getCompositionMetadata} from '../src/settings';
+import {sizeProps, sizesForKind} from '../src/sizes';
 
 /**
  * Regression guard for drawings: one hash per scene and per rendered markup, compared with the
@@ -32,6 +34,7 @@ import {getCompositionMetadata} from '../src/settings';
  * Covered:
  *   - the four Halloween backgrounds: their scene (JSON) at frames 0, 37, 137, 211 and N−1 with
  *     the defaults and their preset, and their markup at frames 0 and 137, transparent and opaque;
+ *   - the Pen Pal Post frame at every border size;
  *   - every file of every pack in packs/ (what the buyer gets): its markup at frames 0 and 123
  *     (one format per file name, masks at frame 0), with the props the pack plan exports.
  *
@@ -168,7 +171,7 @@ for (const background of HALLOWEEN_BACKGROUNDS) {
 }
 
 const OVERLAY_FRAMES: Record<string, ComponentType<{props: never; frame: number; durationInFrames: number}>> = {
-  ChatLoop: ChatFrame, BlockLoop: BlockFrame, BorderLoop: BorderFrame, LiveFrameLoop: LiveFrameFrame, PrismaticPopLoop: PrismaticPopFrame,
+  ChatLoop: ChatFrame, BlockLoop: BlockFrame, BorderLoop: BorderFrame, StampFrameLoop: StampFrame, LiveFrameLoop: LiveFrameFrame, PrismaticPopLoop: PrismaticPopFrame,
 };
 
 // The vertical kind before any pack ships it: every layout and chat mode of the look-neutral
@@ -191,6 +194,12 @@ test('markup snapshot: vertical frames, safe-zone guides and UI mocks', () => {
   entries.push(['vertical LiveUiMock', markup(createElement(LiveUiMockFrame, {props: liveUiMockSchema.parse({})}))]);
   entries.push(['vertical FeedUiMock', markup(createElement(FeedUiMockFrame, {props: feedUiMockSchema.parse({})}))]);
   check(entries);
+});
+
+// The Pen Pal Post frame before any pack ships it: it stands still, so one drawing per border size.
+test('markup snapshot: the Pen Pal Post frame at every border size', () => {
+  check(sizesForKind('border').map((size) => [`post StampFrameLoop ${size.id}`,
+    () => renderToStaticMarkup(createElement(StampFrame, {props: stampFrameLoopSchema.parse(sizeProps(size))}))]));
 });
 
 /** One drawing of a pack file: overlays through their pure Frame, backgrounds through their hook component. */

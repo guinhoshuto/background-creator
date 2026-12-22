@@ -32,6 +32,7 @@ const galaxy = backgroundCatalog.GalaxyLoop;
 const chat = overlayCatalog.ChatLoop;
 const block = overlayCatalog.BlockLoop;
 const border = overlayCatalog.BorderLoop;
+const stampFrame = overlayCatalog.StampFrameLoop;
 const liveFrame = overlayCatalog.LiveFrameLoop;
 const prismaticPop = overlayCatalog.PrismaticPopLoop;
 const safeZoneGuide = overlayCatalog.SafeZoneGuide;
@@ -325,6 +326,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":8,"seed":1,"transparent":true,"backgroundColor":"#0B0620","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"fit":"window" as const,"shape":"rectangle" as const,"mask":false,"radius":16,"thickness":10,"fill":"solid" as const,"fillColors":["#120A38"],"fillOpacity":0.9,"fillScale":12,"fillSpeed":24,"fillAngle":45,"fillRise":false,"fillLight":0,"strokeMotion":"comets" as const,"strokeColors":["#22D3EE","#E879F9","#A78BFA"],"strokeWidth":4,"dashLength":18,"gapLength":12,"cometSpacing":640,"cometTail":320,"gradientLength":480,"strokeSpeed":160,"strokePulses":1,"strokeCore":0.9,"trackOpacity":0.45,"glow":16,"glowPulses":0,"glowStrength":2.6,"halo":0,"haloColor":"#A78BFA","depth":0,"depthColor":"#A855F7","rimLight":0,"lines":2,"lineGap":4,"outerLineWidth":2,"corners":"brackets" as const,"cornerSize":28,"cornerGap":6,"gemSize":14,"cornerPulses":1,"titleBarHeight":0,"titleBarColor":"#E879F9","titleBarLineWidth":2,"titleButtonSize":0,"titleButtonGap":7,"titleButtonInset":12,"titleButtonColors":["#22D3EE","#E879F9","#A78BFA"],"ornaments":"none" as const,"ornamentColors":["#CFC6E4","#F6EFD8","#E8963C"],"ornamentSize":48,"ornamentScale":1,"ornamentReach":0,"ornamentOpenSides":[],"lightning":0}}
         {...getCompositionMetadata(border.defaultProps, border.getLayout(border.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof border.defaultProps}) => metadataFor(border.id, border.schema.parse(props))}
+      />
+      <Composition
+        id="StampFrameLoop"
+        component={stampFrame.component}
+        schema={stampFrame.schema}
+        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"fit":"window" as const,"shape":"rectangle" as const,"accentColor":"#F2674A","ornamentOpenSides":[]}}
+        {...getCompositionMetadata(stampFrame.defaultProps, stampFrame.getLayout(stampFrame.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof stampFrame.defaultProps}) => metadataFor(stampFrame.id, stampFrame.schema.parse(props))}
       />
     </Folder>
     {/* Vertical overlays: the kind's fixed 1080×1920 screen, passed explicitly (the default is 1920×1080). */}

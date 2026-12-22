@@ -20,6 +20,8 @@ import {OVERLAY_THEMES, expectedPresetFiles} from './helpers/themes';
 const overlays = Object.values(overlayCatalog);
 /** The kinds whose box comes from props; the vertical kind (fixed 1080×1920) has its own test below. */
 const sized = overlays.filter((entry) => kindPolicies[entry.kind].fixedSize === null);
+/** The three that draw every theme from its preset; the Pen Pal Post frame has one look and no theme preset. */
+const themed = sized.filter((entry) => entry.id !== 'StampFrameLoop');
 const verticals = overlays.filter((entry) => entry.kind === 'vertical');
 const stickers = overlays.filter((entry) => entry.kind === 'sticker');
 const THEMES = OVERLAY_THEMES;
@@ -39,7 +41,7 @@ const sizePatch = sizeProps;
 
 test('overlays: the catalog registers chat, block and border with a layout and the kind of each', () => {
   assert.deepEqual(overlays.map((entry) => [entry.id, entry.kind]), [
-    ['ChatLoop', 'chat'], ['BlockLoop', 'block'], ['BorderLoop', 'border'],
+    ['ChatLoop', 'chat'], ['BlockLoop', 'block'], ['BorderLoop', 'border'], ['StampFrameLoop', 'border'],
     ['LiveFrameLoop', 'vertical'], ['PrismaticPopLoop', 'vertical'], ['SafeZoneGuide', 'vertical'], ['LiveUiMock', 'vertical'], ['FeedUiMock', 'vertical'],
     ['StickerLoop', 'sticker'],
   ]);
@@ -59,7 +61,7 @@ test('overlays: every theme preset passes the strict schema, without fixing a si
   const files = readdirSync(presetsDir).filter((file) => /^(chat|block|border)-.*\.json$/.test(file)).sort();
   // Every theme's three presets, exactly.
   assert.deepEqual(files, expectedPresetFiles());
-  for (const entry of sized) {
+  for (const entry of themed) {
     for (const theme of THEMES) {
       const file = `${PRESET_PREFIX[entry.kind as keyof typeof PRESET_PREFIX]}-${theme}.json`;
       const preset = readPreset(file);
