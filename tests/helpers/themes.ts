@@ -39,6 +39,12 @@ export const kitThemeOf = (set: OrnamentSetId): KitTheme => {
 export const PRESET_KINDS = ['chat', 'block', 'border'] as const;
 export type PresetKind = (typeof PRESET_KINDS)[number];
 
+/**
+ * The overlay compositions one kit draws whole, with a schema of its own: the other themes' presets
+ * do not apply to them (tests/overlay-registry.test.ts), and every other rule of their kind does.
+ */
+export const THEMED_COMPOSITIONS: readonly string[] = ['CornerStoreChat', 'CornerStoreBlock', 'CornerStoreFrame', 'CornerStoreSticker'];
+
 /** The themes every overlay, preset and pack test covers. */
 export const OVERLAY_THEMES: readonly OverlayTheme[] = [...CLASSIC_THEMES, ...KIT_THEMES];
 

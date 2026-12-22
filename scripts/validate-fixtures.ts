@@ -79,9 +79,12 @@ export type Fixture = {
   notes: readonly string[];
 };
 
-/** The props of one fixture: fixed seed and colour unless the source sets them, the sample's duration, alpha and size always. */
+/**
+ * The props of one fixture: fixed seed (only where the composition has one, since the export refuses
+ * an unknown key) and colour unless the source sets them, the sample's duration, alpha and size always.
+ */
 export const fixtureProps = (fixture: Fixture, sizeProps: (size: NamedSize) => Record<string, unknown>): Record<string, unknown> => ({
-  ...fixture.asset.defaultProps, seed: 17, backgroundColor: '#18304C', ...fixture.source.props,
+  ...fixture.asset.defaultProps, ...('seed' in fixture.asset.defaultProps ? {seed: 17} : {}), backgroundColor: '#18304C', ...fixture.source.props,
   durationSeconds: fixture.durationSeconds, transparent: fixture.profile.transparent,
   ...(fixture.size ? sizeProps(fixture.size) : {}),
 });

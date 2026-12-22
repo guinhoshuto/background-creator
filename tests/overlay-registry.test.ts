@@ -9,7 +9,7 @@ import {kindPolicies} from '../src/kinds';
 import {RemotionRoot} from '../src/Root';
 import {canvasOf, sizeProps, sizesForKind} from '../src/sizes';
 import {findComposition, folderOf} from './helpers/find-composition';
-import {OVERLAY_THEMES, expectedPresetFiles} from './helpers/themes';
+import {OVERLAY_THEMES, THEMED_COMPOSITIONS, expectedPresetFiles} from './helpers/themes';
 
 /**
  * The seam between the overlay kinds and everything that serves them: presets, the Studio root,
@@ -20,6 +20,8 @@ import {OVERLAY_THEMES, expectedPresetFiles} from './helpers/themes';
 const overlays = Object.values(overlayCatalog);
 /** The kinds whose box comes from props; the vertical kind (fixed 1080×1920) has its own test below. */
 const sized = overlays.filter((entry) => kindPolicies[entry.kind].fixedSize === null);
+/** The generic compositions, one per kind, that every theme's presets set. */
+const generic = sized.filter((entry) => !THEMED_COMPOSITIONS.includes(entry.id));
 const verticals = overlays.filter((entry) => entry.kind === 'vertical');
 const stickers = overlays.filter((entry) => entry.kind === 'sticker');
 const THEMES = OVERLAY_THEMES;
@@ -37,12 +39,15 @@ const readPreset = (file: string): Record<string, unknown> =>
 /** A named size as props: the size id alone must yield a valid file (twitch-panel turns glow, halo and the side, the depth, off itself). */
 const sizePatch = sizeProps;
 
-test('overlays: the catalog registers chat, block and border with a layout and the kind of each', () => {
+test('overlays: the catalog registers each composition with its kind, and each sized one with a layout', () => {
   assert.deepEqual(overlays.map((entry) => [entry.id, entry.kind]), [
     ['ChatLoop', 'chat'], ['BlockLoop', 'block'], ['BorderLoop', 'border'],
     ['LiveFrameLoop', 'vertical'], ['PrismaticPopLoop', 'vertical'], ['SafeZoneGuide', 'vertical'], ['LiveUiMock', 'vertical'], ['FeedUiMock', 'vertical'],
     ['StickerLoop', 'sticker'],
+    ['CornerStoreChat', 'chat'], ['CornerStoreBlock', 'block'], ['CornerStoreFrame', 'border'], ['CornerStoreSticker', 'sticker'],
   ]);
+  // Only a composition of a kit's own may skip the themes' presets.
+  assert.deepEqual(generic.map((entry) => entry.id), ['ChatLoop', 'BlockLoop', 'BorderLoop']);
   for (const entry of sized) {
     assert.ok(getLayoutOf(entry), `${entry.id}: without getLayout the export does not publish the position JSON`);
     assert.deepEqual(entry.schema.parse({}), entry.defaultProps, entry.id);
@@ -59,7 +64,7 @@ test('overlays: every theme preset passes the strict schema, without fixing a si
   const files = readdirSync(presetsDir).filter((file) => /^(chat|block|border)-.*\.json$/.test(file)).sort();
   // Every theme's three presets, exactly.
   assert.deepEqual(files, expectedPresetFiles());
-  for (const entry of sized) {
+  for (const entry of generic) {
     for (const theme of THEMES) {
       const file = `${PRESET_PREFIX[entry.kind as keyof typeof PRESET_PREFIX]}-${theme}.json`;
       const preset = readPreset(file);
@@ -71,6 +76,17 @@ test('overlays: every theme preset passes the strict schema, without fixing a si
         const sized = entry.schema.strict().safeParse({...preset, ...sizePatch(size)});
         assert.ok(sized.success, `${file} at ${size.id}: ${sized.success ? '' : sized.error.message}`);
       }
+    }
+  }
+});
+
+test('overlays: a kit\'s own composition takes every size of its kind by its id alone', () => {
+  const themed = sized.filter((entry) => THEMED_COMPOSITIONS.includes(entry.id));
+  assert.equal(themed.length, 3);
+  for (const entry of themed) {
+    for (const size of sizesForKind(entry.kind)) {
+      const result = entry.schema.strict().safeParse(sizePatch(size));
+      assert.ok(result.success, `${entry.id} at ${size.id}: ${result.success ? '' : result.error.message}`);
     }
   }
 });
@@ -139,7 +155,7 @@ test('overlays: the vertical kind opens at 1080×1920, without a box layout, nam
 // Dies with: F1-11 (the StickerLoop entry claims the vertical kind, so it opens at 1080×1920).
 test('overlays: the sticker kind opens at 304×304, without a box layout, named sticker, and refuses --size and --seed', () => {
   const root = RemotionRoot();
-  assert.deepEqual(stickers.map((entry) => entry.id), ['StickerLoop']);
+  assert.deepEqual(stickers.map((entry) => entry.id), ['StickerLoop', 'CornerStoreSticker']);
   for (const entry of stickers) {
     assert.equal(getLayoutOf(entry), null, `${entry.id}: the canvas is the kind's, not a box's`);
     assert.deepEqual(entry.schema.parse({}), entry.defaultProps, entry.id);
