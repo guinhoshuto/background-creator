@@ -4,6 +4,7 @@ import type {z} from 'zod';
 import {getSize} from '../../sizes';
 import type {Sides} from '../../stream-grid';
 import {getBoxCanvas, refineCanvas, refineShape, type AssetLayout, type AssetMotion, type Rect} from '../shared';
+import {ALERT_REACH, ALERT_TEXTS, refineAlert} from './layout-alert';
 import {STILL_MOTION, farthest, inFile, leaning, refineArea, refineReach} from './layout';
 import {cutPasteZineBlockFields, type CutPasteZineBlockProps} from './schema';
 
@@ -96,8 +97,8 @@ export const blockReach = (props: BoxProps): Sides => {
 
 export const getCutPasteZineBlockLayout = (props: CutPasteZineBlockProps): AssetLayout => ({
   ...getBoxCanvas(props),
-  content: inFile(blockTexts(props).name, props.bleed),
-  outset: farthest(blockReach(props)),
+  content: inFile(props.alert === 'none' ? blockTexts(props).name : ALERT_TEXTS[props.alert].name, props.bleed),
+  outset: farthest(props.alert === 'none' ? blockReach(props) : ALERT_REACH),
 });
 
 export const getCutPasteZineBlockMotion = (): AssetMotion => STILL_MOTION;
@@ -119,6 +120,10 @@ const refineBuild = (props: CutPasteZineBlockProps, context: z.RefinementCtx) =>
 
 export const cutPasteZineBlockSchema = cutPasteZineBlockFields.superRefine((props, context) => {
   refineCanvas(props, context);
+  if (props.alert !== 'none') {
+    refineAlert(props, context);
+    return;
+  }
   if (!refineShape({...props, radius: 0}, 'circle-sm, circle or circle-lg', context)) return;
   refineBuild(props, context);
   const piece = blockPiece(props);

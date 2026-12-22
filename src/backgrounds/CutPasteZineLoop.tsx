@@ -1,12 +1,13 @@
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import {z} from 'zod';
 import {kept} from '../overlays/cut-paste-zine/context';
+import type {LooseSheet} from '../overlays/cut-paste-zine/pose';
 import {SHARED_DEFS} from '../overlays/cut-paste-zine/print';
 import {MAT_COLOR} from '../overlays/cut-paste-zine/schema';
 import {DEFAULT_SIZE, baseBackgroundSchema} from '../settings';
 import {Canvas} from './Canvas';
 import {PILE_SHEETS, type PileSheet} from './cut-paste-zine/falls';
-import {drawMat, drawPileSheet, poseSheet, type LooseSheet} from './cut-paste-zine/mat';
+import {drawMat, drawPileSheet, poseSheet} from './cut-paste-zine/mat';
 import {drawingOf, getCutPasteZineScene, type CutPasteZineElement} from './cut-paste-zine/scene';
 
 const CUT_PASTE_ZINE_SCENES = ['table'] as const;

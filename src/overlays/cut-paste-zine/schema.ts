@@ -45,6 +45,9 @@ export const cutPasteZineChatFields = z.object(sizedFields('chat'));
 
 const CUT_PASTE_ZINE_BUILDS = ['auto', 'news', 'blue', 'xerox', 'label'] as const;
 
+/** The sheets an alert may drop. */
+export const CUT_PASTE_ZINE_ALERTS = ['pink', 'blue', 'black'] as const;
+
 export const cutPasteZineBlockFields = z.object({
   ...sizedFields('block'),
   shape: shapeField('Rectangle, or circle for a round cutout'),
@@ -54,6 +57,9 @@ export const cutPasteZineBlockFields = z.object({
   build: z.enum(CUT_PASTE_ZINE_BUILDS)
     .describe('Papers the box is pasted from: news (newspaper), blue (folded blue sheet) and xerox (crumpled photocopy) carry two slips, one for a small label and one for the name; label carries one. auto picks news for the layout bar and the banner, and label for the rest')
     .default('auto'),
+  alert: z.enum(['none', ...CUT_PASTE_ZINE_ALERTS])
+    .describe('Plays once as an alert over a layout bar: a pink, blue or black sheet drops on it, rests and is pulled off. Its first and last drawings are empty, so ship it as webm, with 5 seconds and bleed 48')
+    .default('none'),
 });
 
 export const cutPasteZineFrameFields = z.object({

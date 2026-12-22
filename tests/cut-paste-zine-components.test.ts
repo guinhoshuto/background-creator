@@ -110,6 +110,10 @@ const ALL: [string, (frame: number) => string][] = [
   ['circle bleed 0', block(sized('circle', {bleed: 0}))],
   ['circle-sm bleed 0', block(sized('circle-sm', {bleed: 0}))],
   ['label 480x1000', block({width: 480, height: 1000, bleed: 48, build: 'label'})],
+  ...['pink', 'blue', 'black'].flatMap((alert) => ['rest', 'step 7'].map((at): [string, (frame: number) => string] => {
+    const show = block(sized('layout-bar', {alert, bleed: 48, durationSeconds: 5}));
+    return [`alert ${alert} ${at}`, (frame) => show(frame || 80)];
+  })),
   ['table', table()], ['table step 7', table()], ['table seed 2', table({seed: 2})],
 ];
 const markupOf = ([name, show]: [string, (frame: number) => string]) => show(name.endsWith('step 7') ? 35 : 0);

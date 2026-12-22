@@ -10,7 +10,8 @@ import {CutPasteZineFrameArt} from '../src/overlays/cut-paste-zine/CutPasteZineF
 import {blockDrawing, blockPiece, blockReach, blockTexts, cutPasteZineBlockSchema} from '../src/overlays/cut-paste-zine/layout-block';
 import {chatReach, chatText, cutPasteZineChatSchema} from '../src/overlays/cut-paste-zine/layout-chat';
 import {cutPasteZineFrameSchema, framePiece, frameReach, frameWindow, SCREEN_HOLE} from '../src/overlays/cut-paste-zine/layout-frame';
-import {outlinePoints, reachOf, type OutlinePoint, type Reach} from './helpers/paper-reach';
+import {contrast, corners, holds, runs, spanOf} from './helpers/paper-areas';
+import {outlinePoints, reachOf, type Reach} from './helpers/paper-reach';
 
 // What the components draw, measured on their own markup: where the paper lands in the file, at every named size.
 
@@ -77,24 +78,6 @@ test('beside a neighbour the paper keeps to its half of the gutter, and the fram
   across(on.bars[2], on.chat);
 });
 
-/** Sheets laid over an area: the outlines, in drawing order, that hold all four of its corners. */
-const holds = (points: readonly {x: number; y: number}[], x: number, y: number) => {
-  let inside = false;
-  points.forEach((a, i) => {
-    const b = points[(i + 1) % points.length];
-    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
-  });
-  return inside;
-};
-const corners = ({x, y, width, height}: {x: number; y: number; width: number; height: number}) => [[x, y], [x + width, y], [x + width, y + height], [x, y + height]];
-
-/** WCAG contrast of two opaque colors. */
-const contrast = (a: string, b: string) => {
-  const luminance = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (light + 0.05) / (dark + 0.05);
-};
 /** The text colors the kit is sold with: paper on the toner, toner on the papers. */
 const LIGHT_TEXT = '#F4F3EF', DARK_TEXT = '#1B191A';
 
@@ -114,13 +97,6 @@ test('every text area lies whole on its slip, and dark text reads on it', () => 
     }
   }
 });
-const spanOf = (sheet: readonly {x: number}[]) => Math.max(...sheet.map((p) => p.x)) - Math.min(...sheet.map((p) => p.x));
-const runs = (points: readonly OutlinePoint[]) => {
-  const sheets: OutlinePoint[][] = [];
-  points.forEach((point, i) => (i && points[i - 1].sheet === point.sheet ? sheets[sheets.length - 1].push(point) : sheets.push([point])));
-  return sheets;
-};
-
 test('chat: the text area is flat toner, the same in the four prints, and nothing is drawn over it', () => {
   for (const {id} of sizesForKind('chat')) {
     const props = cutPasteZineChatSchema.parse(sized(id)), area = chatText(props);

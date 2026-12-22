@@ -2,9 +2,10 @@
  * What the table of Cut and Paste Zine shows, at its real size: the cutting mat with its knife marks,
  * the loose sheets that never move, and the six sheets of the three piles, each drawn once round its own centre.
  */
-import {createSketch, f1, rect, SHADOW, SHADOW_BLUR, SHADOW_X, SHADOW_Y, shade, type Sketch} from '../../overlays/cut-paste-zine/context';
+import {createSketch, f1, rect, SHADOW, type Sketch} from '../../overlays/cut-paste-zine/context';
 import type {Pose} from '../../overlays/cut-paste-zine/motion';
-import {crease, PAPER, torn, type SheetLook, type Silhouette} from '../../overlays/cut-paste-zine/paper';
+import {crease, PAPER, torn, type SheetLook} from '../../overlays/cut-paste-zine/paper';
+import {drawLoose, poseLoose, type Drawing, type LooseSheet} from '../../overlays/cut-paste-zine/pose';
 import {halftone, newsprint, page, photoBlot, photoCrumple, xerox} from '../../overlays/cut-paste-zine/print';
 import {PILE_SHEETS, type PileSheet} from './falls';
 import {LOOSE_SHEETS} from './scene';
@@ -46,7 +47,6 @@ const LOOSE_DRAWS: Record<LooseId, SheetDraw> = {
   'grey-scrap': {seed: 20, draw: (s, w, h, lift) => torn(s, w, h, PAPER.grey, lift, {sides: [4, 0, 9, 8]})},
 };
 
-export type Drawing = {defs: string; body: string};
 type Placed = {id: string; x: number; y: number; turn: number};
 /** The mat, with new knife marks for every seed, and its loose sheets where the scene lays them: one still drawing for the whole loop. */
 export const drawMat = (seed: number, loose: readonly Placed[]): Drawing => {
@@ -71,27 +71,7 @@ const PILE_DRAWS: Record<PileSheet, PileDraw> = {
     glass: [0, 0, 16, 12], turn: 1.3, variant: 1, hairs: 3, body: halftone(s, w, h, (_x, y) => 0.05 + (0.75 * y) / h, 5.8, '#000', {jitter: 0.08}),
   }})},
 };
-export type LooseSheet = Drawing & {silhouette: string};
 /** A sheet that falls: no shadow of its own, at its resting angle, round its centre. */
-export const drawPileSheet = (id: PileSheet): LooseSheet => {
-  const {width, height, angle} = PILE_SHEETS[id], {seed, draw} = PILE_DRAWS[id], s = createSketch(`${id}-`, {seed});
-  let silhouette = '';
-  // at() leaves the tilt in the drawing's own shadows (the folded corners); the sheet's shadow comes from its pose.
-  const bare = (outline: Silhouette) => { silhouette = outline.d; };
-  let drawn = '';
-  s.at(0, 0, angle, () => (drawn = draw(s, width, height, {bare})));
-  return {defs: s.defs(), body: `<g transform="rotate(${angle}) translate(${-width / 2} ${-height / 2})">${drawn}</g>`, silhouette};
-};
-
-const f2 = (value: number) => (Math.round(value * 100) / 100).toString();
-const placed = ({x, y, turn, scale}: Pose) => `translate(${f2(x)} ${f2(y)}) rotate(${f2(turn)}) scale(${scale.toFixed(4)})`;
-/** The shadow of a sheet in the air, by the one light: it slides, softens and fades with the height. ref: the id of its blur. */
-const poseShadow = (id: PileSheet, pose: Pose, silhouette: string, ref: string) => {
-  const {width, height, angle} = PILE_SHEETS[id], t = (-(pose.turn + angle) * Math.PI) / 180, x = (SHADOW_X * pose.height) / pose.scale, y = (SHADOW_Y * pose.height) / pose.scale;
-  return `<filter id="${ref}" x="-.8" y="-.8" width="2.6" height="2.6" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${f2((pose.height * SHADOW_BLUR) / pose.scale)}"/></filter>` +
-    `<g transform="${placed(pose)} rotate(${angle}) translate(${f2(x * Math.cos(t) - y * Math.sin(t) - width / 2)} ${f2(x * Math.sin(t) + y * Math.cos(t) - height / 2)})">` +
-    `<path d="${silhouette}" fill="${SHADOW}" opacity="${shade(pose.height).toFixed(3)}" filter="url(#${ref})"/></g>`;
-};
-/** A sheet in its pose, over its shadow. */
-export const poseSheet = (id: PileSheet, pose: Pose, {body, silhouette}: LooseSheet, ref: string) =>
-  poseShadow(id, pose, silhouette, ref) + `<g transform="${placed(pose)}">${body}</g>`;
+export const drawPileSheet = (id: PileSheet): LooseSheet => drawLoose(`${id}-`, PILE_SHEETS[id], PILE_DRAWS[id], PILE_DRAWS[id].draw);
+/** A sheet in its pose, over its shadow. ref: the id of the shadow's blur. */
+export const poseSheet = (id: PileSheet, pose: Pose, sheet: LooseSheet, ref: string) => poseLoose(PILE_SHEETS[id], pose, sheet, ref);

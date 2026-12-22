@@ -37,6 +37,7 @@ The overlays have no `seed` and no `colors`: each piece is one approved drawing 
 - `shape` (block and frame): `circle` is the round cutout or the round camera, in a square box; a round cutout has no `build`.
 - `fit` (frame): `window`, or `screen` for the whole screen.
 - `mask` and `radius` (frame): the OBS mask, for the round camera only. The other windows are cut with a knife, with square corners, and need none.
+- `alert` (block): `none` (default), `pink`, `blue` or `black`; see [The alert](#the-alert).
 - `glow`, `halo` and `depth` (block) exist only because the named sizes set them to 0; any other value is refused.
 
 ## Where text goes
@@ -68,6 +69,22 @@ The label slip has the same size and place in every strip. Both slips take dark 
 
 **Labels and cutouts.** One text area each, the one in the position file: `width − 128` by `height − 46` at (50, 23) on a label, `width − 84` by `height − 30` at (34, 15) on one lower than 80 px, and on a cutout the square inside its white disc (90, 188 and 296 px at `circle-sm`, `circle` and `circle-lg`).
 
+## The alert
+
+`alert` turns a bar of the layout grid into an alert that plays once: a sheet drops on the bar from the foot of the screen, rests with its four prints taking turns, and is pulled off the way it came. The pink sheet has a lime label, the blue one a pink label and the black one a blue label, so three kinds of event can each have its own. It covers the words of any of the three bars while it rests.
+
+```sh
+npm run render:webm -- CutPasteZineBlock --size layout-bar --bleed 48 --props alert.json   # {"alert": "pink", "durationSeconds": 5}
+```
+
+It is drawn for the 456×112 bar alone, with a bleed of 48 and at least 1.34 s; the pack gives it 5 s. The first drawing and the last three are empty, so it ships as WebM and never as a still. The file cuts the sheet at its foot as it comes and goes: with a bleed of 48, on the grid's first bar at (40, 920), that edge is the foot of the screen. Anywhere else the cut shows.
+
+| Alert | Label | Name |
+| --- | --- | --- |
+| `pink` | 126×22 at (36, 22) | 282×40 at (37, 60) |
+| `blue` | 140×22 at (44, 22) | 282×34 at (35, 53) |
+| `black` | 135×24 at (33, 21) | 280×42 at (38, 55) |
+
 ## Frames and the layout grid
 
 A frame's window is the whole box and stays empty in every drawing, its shadow included; on the whole screen the paper stops 66 px from the edges. There are two rectangular frames, and the difference matters:
@@ -81,4 +98,4 @@ A frame's window is the whole box and stays empty in every drawing, its shadow i
 
 ## Changing a drawing
 
-Each piece was approved as a drawing, and the tests hold the code to it as a string: `tests/cut-paste-zine-art.test.ts` and `-background.test.ts` compare a hash of the markup of every piece, in its four prints, with the one of the approved source (`tests/__snapshots__/cut-paste-zine-*.json`). A change on purpose needs a new look from the owner first, then a new snapshot. `tests/cut-paste-zine-components.test.ts` holds the way from those functions to the file: each component shows the drawing its props and frame ask for, and every named size keeps the hash it had when it was last looked at (`UPDATE_SNAPSHOTS=1` writes them again). `tests/cut-paste-zine-pieces.test.ts` measures what every named size draws and fails when paper, tape or shadow leaves the file or enters a window, when a text area is off its slip, or when text on it falls below 12:1 (chat) or 7:1 (blocks).
+Each piece was approved as a drawing, and the tests hold the code to it as a string: `tests/cut-paste-zine-art.test.ts` and `-background.test.ts` compare a hash of the markup of every piece, in its four prints, with the one of the approved source (`tests/__snapshots__/cut-paste-zine-*.json`). A change on purpose needs a new look from the owner first, then a new snapshot. `tests/cut-paste-zine-alert.test.ts` does the same with every drawing of the pink alert. `tests/cut-paste-zine-components.test.ts` holds the way from those functions to the file: each component shows the drawing its props and frame ask for, and every named size keeps the hash it had when it was last looked at (`UPDATE_SNAPSHOTS=1` writes them again). `tests/cut-paste-zine-pieces.test.ts` measures what every named size draws and fails when paper, tape or shadow leaves the file or enters a window, when a text area is off its slip, or when text on it falls below 12:1 (chat) or 7:1 (blocks).
