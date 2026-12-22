@@ -6,6 +6,7 @@ import {HauntedMansionLoop, hauntedMansionLoopSchema} from './backgrounds/Haunte
 import {HauntedInteriorLoop, hauntedInteriorLoopSchema} from './backgrounds/HauntedInteriorLoop';
 import {KawaiiLoop, kawaiiLoopSchema} from './backgrounds/KawaiiLoop';
 import {CobwebLoop, cobwebLoopSchema} from './backgrounds/CobwebLoop';
+import {CornerStoreLoop, cornerStoreLoopSchema} from './backgrounds/CornerStoreLoop';
 import {ChristmasLoop, christmasLoopSchema} from './backgrounds/ChristmasLoop';
 import {DotGridLoop, dotGridLoopSchema} from './backgrounds/DotGridLoop';
 import {CheckerboardLoop, checkerboardLoopSchema} from './backgrounds/CheckerboardLoop';
@@ -24,6 +25,9 @@ import type {AssetKind} from './kinds';
 import {blockCatalogEntry} from './overlays/block';
 import {borderCatalogEntry} from './overlays/border';
 import {chatCatalogEntry} from './overlays/chat';
+import {
+  cornerStoreBlockCatalogEntry, cornerStoreChatCatalogEntry, cornerStoreFrameCatalogEntry, cornerStoreStickerCatalogEntry,
+} from './overlays/corner-store';
 import type {AssetLayout} from './overlays/shared/box';
 import type {AssetMotion} from './overlays/shared/motion';
 import {stickerCatalogEntry} from './overlays/stickers';
@@ -198,6 +202,13 @@ export const backgroundCatalog = {
     // Drawn whole by one shader: WebGL2 needs ANGLE in Chrome Headless, like WebGLLoop.
     gl: 'angle',
   },
+  CornerStoreLoop: {
+    id: 'CornerStoreLoop',
+    kind: 'background',
+    component: CornerStoreLoop,
+    schema: cornerStoreLoopSchema,
+    defaultProps: cornerStoreLoopSchema.parse({}),
+  },
 } as const satisfies Record<string, CatalogEntry>;
 
 /**
@@ -227,7 +238,8 @@ export type Background = (typeof backgroundCatalog)[BackgroundId];
 /**
  * The overlay kinds: one parametric composition per sized kind; the vertical kind (fixed
  * 1080×1920) has its frame, its safe-zone guide and two QA-only interface mocks; the sticker kind
- * (fixed 304×304) has one loose sticker.
+ * (fixed 304×304) has one loose sticker. A kit whose pieces are drawn whole, not set by parameters,
+ * brings compositions of its own, one per kind (Corner Store).
  */
 export const overlayCatalog = {
   ChatLoop: chatCatalogEntry,
@@ -239,6 +251,10 @@ export const overlayCatalog = {
   LiveUiMock: liveUiMockCatalogEntry,
   FeedUiMock: feedUiMockCatalogEntry,
   StickerLoop: stickerCatalogEntry,
+  CornerStoreChat: cornerStoreChatCatalogEntry,
+  CornerStoreBlock: cornerStoreBlockCatalogEntry,
+  CornerStoreFrame: cornerStoreFrameCatalogEntry,
+  CornerStoreSticker: cornerStoreStickerCatalogEntry,
 } as const satisfies Record<string, CatalogEntry>;
 
 /** Every composition of every kind: the backgrounds, then the overlays. */

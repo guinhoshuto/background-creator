@@ -3,10 +3,13 @@ import {readFileSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
+import {resolveExport} from '../scripts/export';
 import {VALIDATE_HELP_TEXT, parseValidateArgs} from '../scripts/validate-args';
 import {
   catalogFixtureAssets, fixtureProps, opaqueProfiles, planFixtures, profilesFor, shippedPresetPairs, type FixtureAsset, type PresetPair,
 } from '../scripts/validate-fixtures';
+import {ASSET_KINDS} from '../src/kinds';
+import {sizeProps} from '../src/sizes';
 
 // What validate:exports would render, read without rendering: fake compositions, literal presets.
 
@@ -86,6 +89,21 @@ test('the defaults keep the fixed seed and colour', () => {
   assert.equal(props.speed, 1);
 });
 
+test('the real catalog: every sample of a composition without a seed resolves for export', () => {
+  const seedless = catalogFixtureAssets().filter((asset) => !('seed' in asset.defaultProps));
+  assert.deepEqual(seedless.map((asset) => asset.id), [
+    'StickerLoop', 'CornerStoreChat', 'CornerStoreBlock', 'CornerStoreFrame', 'CornerStoreSticker',
+  ]);
+  const fixtures = planFixtures({assets: seedless, kinds: ASSET_KINDS, presets: false, pairs: [], durationSeconds: 0.4});
+  assert.equal(new Set(fixtures.map((fixture) => fixture.asset.id)).size, seedless.length);
+  for (const fixture of fixtures) {
+    const props = fixtureProps(fixture, sizeProps);
+    assert.equal('seed' in props, false, fixture.file);
+    assert.equal(props.backgroundColor, '#18304C', fixture.file);
+    assert.doesNotThrow(() => resolveExport({compositionId: fixture.asset.id, format: fixture.profile.format, props}), fixture.file);
+  }
+});
+
 test('--props replaces the defaults for its composition only', () => {
   const fixtures = plan({composition: 'FakeLoop', props: {label: 'mine', props: {speed: 5}}});
   assert(fixtures.length > 0 && fixtures.every((fixture) => fixture.asset.id === 'FakeLoop' && fixture.file.startsWith('FakeLoop-mine-')));
@@ -140,6 +158,13 @@ test('a composition that refuses the sample length or alpha is sampled over its 
     () => planFixtures({assets: [bare], kinds: ['background'], presets: false, pairs: [], durationSeconds: 0.4}),
     /^Error: BareLoop refuses a 0\.4 s sample \(durationSeconds: none\) and has no duration of its own to sample over\.$/,
   );
+});
+
+test('the real catalog: the Corner Store background keeps its seed and is sampled opaque in every format', () => {
+  const [asset] = catalogFixtureAssets().filter(({id}) => id === 'CornerStoreLoop');
+  const fixtures = planFixtures({assets: [asset!], kinds: ['background'], presets: false, pairs: [], durationSeconds: 0.4});
+  assert.deepEqual(fixtures.map(({profile}) => [profile.format, profile.transparent]), [['mp4', false], ['webm', false], ['gif', false]]);
+  assert.equal(fixtureProps(fixtures[0]!, sizeProps).seed, 17);
 });
 
 test('the real catalog: an opaque scene is sampled opaque in every format, the other backgrounds with alpha too', () => {

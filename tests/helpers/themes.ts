@@ -51,6 +51,12 @@ export const kitThemeOf = (set: OrnamentSetId): KitTheme => {
 export const PRESET_KINDS = ['chat', 'block', 'border'] as const;
 export type PresetKind = (typeof PRESET_KINDS)[number];
 
+/**
+ * The overlay compositions one kit draws whole, with a schema of its own: the other themes' presets
+ * do not apply to them (tests/overlay-registry.test.ts), and every other rule of their kind does.
+ */
+export const THEMED_COMPOSITIONS: readonly string[] = ['CornerStoreChat', 'CornerStoreBlock', 'CornerStoreFrame', 'CornerStoreSticker'];
+
 /** The themes every overlay, preset and pack test covers. */
 export const OVERLAY_THEMES: readonly OverlayTheme[] = [...CLASSIC_THEMES, ...KIT_THEMES];
 
@@ -214,5 +220,12 @@ export const BACKGROUND_PACK_KITS: Readonly<Record<string, readonly KitTheme[]>>
  */
 /** Portrait packs have their own layout matrix and never enter the landscape ornament harness. */
 export const VERTICAL_PACKS = ['prismatic-pop-vertical'] as const;
+/**
+ * Kits whose overlays are compositions of their own (THEMED_COMPOSITIONS), not the generic ones in an
+ * ornament set: they have no presets/{chat,block,border}-<theme>.json, so they stay out of KIT_THEMES and
+ * KIT_SETS. The rules of every sold pack cover them (tests/pack.test.ts), and what each one ships is in
+ * its own test (tests/<pack>-pack.test.ts).
+ */
+export const THEMED_PACKS = ['corner-store'] as const;
 export const expectedPackFiles = (files: readonly string[]): string[] =>
-  [...new Set([...OVERLAY_THEMES.map((name) => `${name}.json`), ...VERTICAL_PACKS.map((name) => `${name}.json`), ...files.filter((file) => BACKGROUND_PACK_FILE.test(file))])].sort();
+  [...new Set([...OVERLAY_THEMES.map((name) => `${name}.json`), ...VERTICAL_PACKS.map((name) => `${name}.json`), ...THEMED_PACKS.map((name) => `${name}.json`), ...files.filter((file) => BACKGROUND_PACK_FILE.test(file))])].sort();

@@ -15,7 +15,7 @@ The first render may download the Chrome Headless Shell Remotion uses. For GIF a
 
 ## Quick start
 
-Pick a composition in the Studio and edit its properties in the side panel. Compositions live in four folders, one per [asset kind](docs/asset-kinds-and-sizes.md): `backgrounds` (full-screen loops), `chat` (`ChatLoop`), `text-boxes` (`BlockLoop`) and `borders` (`BorderLoop`). The full list is in [Compositions](docs/parameters-and-presets.md#compositions); `npm run render:webm -- --list` prints it with every size.
+Pick a composition in the Studio and edit its properties in the side panel. Compositions live in four folders, one per [asset kind](docs/asset-kinds-and-sizes.md): `backgrounds` (full-screen loops), `chat` (`ChatLoop`), `text-boxes` (`BlockLoop`) and `borders` (`BorderLoop`); the Corner Store overlays sit beside them. The full list is in [Compositions](docs/parameters-and-presets.md#compositions); `npm run render:webm -- --list` prints it with every size.
 
 Export with the official commands, which apply the quality presets:
 
@@ -61,6 +61,7 @@ Backgrounds, one doc each:
 | [Terminal grid: sand screen](docs/themes/terminal-grid.md) | `TerminalGridLoop` |
 | [Checkerboard: moving board](docs/themes/checkerboard.md) | `CheckerboardLoop` |
 | [Sticker Pop: paper stickers](docs/themes/sticker-pop.md) | `StickerStageLoop` |
+| [Corner Store: comic-ink shop](docs/themes/corner-store.md), with its overlays | `CornerStoreLoop` |
 | [WebGL: shader experiments](docs/themes/webgl.md) | `WebGLLoop` |
 | [Wildfire smoke: backlit plumes](docs/themes/wildfire-smoke.md) | `WildfireSmokeLoop` |
 
