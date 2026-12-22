@@ -39,15 +39,16 @@ export const parseMockNames = (value: string) => {
 
 /**
  * One video per requested mockup, from the pack plan's files. A scene needs the background as
- * .webm and every layer it names, as .webm or, when the pack ships that piece only as a still, as
+ * .webm, or as .mp4 in a pack that ships its backgrounds without a .webm (sunday-groove), and every layer it names, as .webm or, when the pack ships that piece only as a still, as
  * .png: a layer the pack does not plan, or a .webm whose frame rate or loop differs from the
  * background's, refuses the mockup with the reason (a cut there would jump). A still has no loop.
  */
 export const planMockVideos = (plan: readonly PlannedFile[], names: readonly string[]): MockVideo[] => {
   // An OBS mask shares its window's size and is a .png too: never a piece of the scene.
   const pieces = plan.filter((file) => file.role !== 'mask');
-  const background = pieces.find((file) => file.kind === 'background' && file.format === 'webm');
-  if (!background) throw new Error('The pack plans no .webm background: the mockup videos need one.');
+  const backgroundIn = (format: string) => pieces.find((file) => file.kind === 'background' && file.format === format);
+  const background = backgroundIn('webm') ?? backgroundIn('mp4');
+  if (!background) throw new Error('The pack plans no .webm background, nor an .mp4 one: the mockup videos need one.');
   // The scenes sit on the pack's first background, like qa:kit's stills: with that one still, the first .webm is another screen.
   const scene = pieces.find((file) => file.kind === 'background')!;
   if (scene.variant !== background.variant) {

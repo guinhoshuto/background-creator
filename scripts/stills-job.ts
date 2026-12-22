@@ -7,7 +7,7 @@ import {z} from 'zod';
 import {outputFormatSchema, type OutputFormat} from '../src/settings';
 import type {PlannedFile} from './pack-plan';
 import {MAX_CROP, backdropColor, boxProblem, cropImage, regionStats, type RegionStats} from './pixel-stats';
-import {GRID_SCENES, GRID_SCENES_16X9, GRID_SCENES_BAR_COLORS, ONE_LOOK_SCENES, type StreamScene} from '../src/stream-grid';
+import {GRID_SCENES, GRID_SCENES_16X9, GRID_SCENES_BAR_COLORS, ONE_LOOK_SCENES, SCHEME_SCENES, type StreamScene} from '../src/stream-grid';
 
 /** Sheets and mockups are for people and for agents that read images: never wider than this. */
 export const MAX_SHEET_WIDTH = 1600;
@@ -348,14 +348,19 @@ export const MOCK_LAYOUTS: StreamScene[] = [...GRID_SCENES_16X9, LEGACY_MOCK_LAY
 /** The screen scene of a one-look kit (ONE_LOOK_SCENES has the other two), told from the older packs' by its gold bar. */
 const ONE_LOOK_SCREEN: StreamScene = {out: 'mock-screen', layers: [{size: 'fullscreen', x: 0, y: 0}, {size: 'layout-bar', variant: 'gold', x: 80, y: 880}]};
 
+/** The screen scene of a kit whose files name their color scheme (SCHEME_SCENES has the other two), where the other kits' is. */
+const SCHEME_SCREEN: StreamScene = {out: 'mock-screen', layers: [
+  {size: 'fullscreen', variant: 'plain-orange-teal', x: 0, y: 0}, {size: 'label-sm', variant: 'orange-teal', x: 80, y: 960}]};
+
 /**
  * The scenes for a pack: for each name, the first scene whose every piece the pack has (`has`: size
  * and variant), from the one with a bar of each color, which only a kit that sells them has, to the
- * 16:9 cam, the 4:3 one, the one-look kits' and the legacy scenes, so a new kit gets the 16:9 cam and
+ * 16:9 cam, the 4:3 one, the one-look kits', the color schemes' and the legacy scenes, so a new kit gets the 16:9 cam and
  * a pack sold with the 4:3 cam, or before the grid, keeps its scenes. With no scene whole, the legacy one.
  */
 export const mockLayoutsFor = (has: (size: string, variant: string | undefined) => boolean): StreamScene[] =>
-  MOCK_LAYOUTS.map((layout) => [...GRID_SCENES_BAR_COLORS, layout, ...GRID_SCENES, ...ONE_LOOK_SCENES, ONE_LOOK_SCREEN].filter((scene) => scene.out === layout.out)
+  MOCK_LAYOUTS.map((layout) => [...GRID_SCENES_BAR_COLORS, layout, ...GRID_SCENES, ...ONE_LOOK_SCENES, ONE_LOOK_SCREEN, ...SCHEME_SCENES, SCHEME_SCREEN]
+    .filter((scene) => scene.out === layout.out)
     .find((scene) => scene.layers.every((layer) => has(layer.size, layer.variant)))
     ?? LEGACY_MOCK_LAYOUTS.find((legacy) => legacy.out === layout.out) ?? layout);
 
@@ -388,6 +393,8 @@ export const buildKitJob = (plan: readonly PlannedFile[], {frames}: {frames?: re
     files.push({stem, file});
   }
   const background = files.find(({file}) => file.kind === 'background');
+  // The kit's own look on the light sheet: the pieces without a variant or, where every file names its color (sunday-groove), the first color's.
+  const look = files.find(({file}) => file.size !== undefined)?.file.variant;
   const loopFrames = background?.file.frames ?? files[0]?.file.frames ?? 1;
   const at = frames ?? [0, Math.round(loopFrames * 0.43)];
   const stills: StillSpec[] = [];
@@ -427,7 +434,7 @@ export const buildKitJob = (plan: readonly PlannedFile[], {frames}: {frames?: re
       }
       for (const [group, names] of groups) sheets.push({out: `sheet-vertical-${group}-${frame}.png`, names, cols: Math.min(4, names.length), width: 360, bg: 'checker'});
     }
-    const light = ['chat-standard', 'card', 'webcam-16x9', 'webcam-round-sm'].flatMap((size) => bySize.get(size) ?? []);
+    const light = ['chat-standard', 'card', 'webcam-16x9', 'webcam-round-sm'].flatMap((size) => bySize.get(look === undefined ? size : `${size}:${look}`) ?? []);
     if (light.length > 0) sheets.push({out: `sheet-light-${frame}.png`, names: light, cols: light.length, width: 390, bg: 'light'});
     const backgroundStill = background ? `${background.stem}-${frame}` : null;
     for (const layout of mockLayoutsFor((size, variant) => bySize.has(variant === undefined ? size : `${size}:${variant}`))) {

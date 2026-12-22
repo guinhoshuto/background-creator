@@ -1220,8 +1220,9 @@ test('every real pack plans only buyer-rule names', () => {
       if (base!.length > longest.length) longest = base!;
     }
   }
-  assert.equal(longest, 'halloween-haunted-mansion-fullscreen-vertical-plain.webm');
-  assert.equal(longest.length, 56);
+  // The color scheme every Sunday Groove file names takes it past halloween-haunted-mansion-fullscreen-vertical-plain.webm, 56.
+  assert.equal(longest, 'sunday-groove-fullscreen-vertical-plain-green-mustard.webm');
+  assert.equal(longest.length, 58);
 });
 
 // A refusal points the way out: an unknown pack name lists the packs that exist (plan rule 4.1.10).

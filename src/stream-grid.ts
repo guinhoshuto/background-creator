@@ -180,8 +180,8 @@ export const LAYOUT_OPEN_SIDES = Object.fromEntries(Object.entries(LAYOUT_SLOTS)
 export type SceneLayer = {size: string; variant?: string; x: number; y: number};
 export type StreamScene = {out: string; layers: SceneLayer[]};
 
-/** The pack variant of a scene's camera, its chat and each of its bars, left to right; undefined is the ornamented piece. */
-type SceneVariants = {cam: string | undefined; chat: string | undefined; bars: readonly (string | undefined)[]};
+/** The pack variant of a scene's game, its camera, its chat and each of its bars, left to right; undefined is the ornamented piece. */
+type SceneVariants = {game?: string; cam: string | undefined; chat: string | undefined; bars: readonly (string | undefined)[]};
 const PLAIN_VARIANTS: SceneVariants = {cam: 'plain', chat: 'plain', bars: ['plain', 'plain', 'plain']};
 
 const at = (size: keyof typeof LAYOUT_SIZES, slot: GridSlot, variant?: string): SceneLayer =>
@@ -197,11 +197,11 @@ const gridScenes = (
   layout: StreamGrid, camSize: keyof typeof LAYOUT_SIZES, chatSize: keyof typeof LAYOUT_SIZES, variants: SceneVariants = PLAIN_VARIANTS,
 ): StreamScene[] => [
   {out: 'mock-chatting', layers: [
-    at('layout-game', layout.game), at('layout-chat-tall', layout.chatTall, variants.chat),
+    at('layout-game', layout.game, variants.game), at('layout-chat-tall', layout.chatTall, variants.chat),
     ...layout.bars.map((bar, index) => at('layout-bar', bar, variants.bars[index])),
   ]},
   {out: 'mock-gameplay', layers: [
-    at('layout-game', layout.game), at(camSize, layout.cam, variants.cam), at(chatSize, layout.chat, variants.chat),
+    at('layout-game', layout.game, variants.game), at(camSize, layout.cam, variants.cam), at(chatSize, layout.chat, variants.chat),
     ...layout.bars.map((bar, index) => at('layout-bar', bar, variants.bars[index])),
   ]},
 ];
@@ -223,3 +223,10 @@ export const GRID_SCENES_BAR_COLORS = gridScenes(STREAM_LAYOUT_16X9, 'layout-cam
 /** The same scenes for a kit drawn in one look, without plain twins: its bars in the three papers of Pen Pal Post. */
 export const ONE_LOOK_SCENES = gridScenes(STREAM_LAYOUT_16X9, 'layout-cam-16x9', 'layout-chat-lg',
   {cam: undefined, chat: undefined, bars: [undefined, 'gold', 'sky']});
+
+/**
+ * The scenes of a kit whose every file names its color scheme (sunday-groove, the owner's SG-01, 2026-12-22): the
+ * first scheme whole, every piece with its ornaments, and a bar in each of its tones, cool, main and warm.
+ */
+export const SCHEME_SCENES = gridScenes(STREAM_LAYOUT_16X9, 'layout-cam-16x9', 'layout-chat-lg',
+  {game: 'orange-teal', cam: 'orange-teal', chat: 'orange-teal', bars: ['cool-orange-teal', 'orange-teal', 'warm-orange-teal']});

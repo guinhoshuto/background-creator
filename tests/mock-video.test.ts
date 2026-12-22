@@ -55,6 +55,18 @@ test('mock video: a scene the pack cannot fill, or a loop that differs, is refus
   assert.throws(() => planMockVideos(shorter, ['mock-chatting']), /lower-third \(plain\) runs 480 frames.*background 720.*jump/);
 });
 
+// Dies with (mutations-K1.json): the .mp4 no longer taken, or taken before the .webm.
+test('mock video: the background is the .webm, or the .mp4 of a pack that ships its backgrounds without one', () => {
+  const [video] = planMockVideos(plan('sunday-groove'), ['mock-gameplay']);
+  assert.deepEqual([video!.base, video!.fps, video!.frames],
+    ['out/packs/sunday-groove/backgrounds/sunday-groove-background-flowers-orange-teal.mp4', 60, 720]);
+  // With both, whatever comes first, it is the .webm.
+  const full = plan('halloween-midnight');
+  const webm = full.find((file) => file.kind === 'background' && file.format === 'webm')!;
+  const both = [{...webm, format: 'mp4' as const, output: webm.output.replace(/webm$/, 'mp4')}, ...full];
+  assert.equal(planMockVideos(both, ['mock-chatting'])[0]!.base, webm.output);
+});
+
 test('mock video: a piece the pack ships only as .png stays still; one shipped as both animates', () => {
   const full = plan('halloween-haunted-interior');
   const expected = {

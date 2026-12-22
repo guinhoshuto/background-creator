@@ -34,7 +34,7 @@ npm run stills -- tests/determinism-groove.json
 
 ## Pack
 
-`groove-backgrounds` (`packs/groove-backgrounds.json`) sells the two prints alone, each in the three colour sets (`orange-teal`, `green-mustard`, `tomato-pink`): six backgrounds, each as MP4 and a PNG still, 12 files, compressed with the `delivery` profile. There is no WebM (owner, 2026-12-22): the bands never ship alpha, and the grain and the printed dots cost VP9 120 to 150 MB a file at `delivery`, against about 60 MB for the MP4, so the zip would pass 1 GB; at a CRF that brings the WebM under the MP4 the grain and the smaller dots are gone. It builds and ships like every pack ([Packs](../packs.md)):
+`groove-backgrounds` (`packs/groove-backgrounds.json`) sells the two prints alone, each in the three colour sets (`orange-teal`, `green-mustard`, `tomato-pink`): six backgrounds, each as MP4 and a PNG still, 12 files, compressed with the `delivery` profile. There is no WebM (owner, 2026-12-22): the bands never ship alpha, and the grain and the printed dots cost VP9 120 to 150 MB a file at `delivery`, against about 60 MB for the MP4, so the zip would pass 1 GB; at a CRF that brings the WebM under the MP4 the grain and the smaller dots are gone. The [Sunday Groove](sunday-groove.md) kit carries the same six, in the same two formats, next to its overlays. It builds and ships like every pack ([Packs](../packs.md)):
 
 ```sh
 npm run render:pack -- groove-backgrounds --dry-run
