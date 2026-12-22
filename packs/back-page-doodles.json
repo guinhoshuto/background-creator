@@ -1,0 +1,55 @@
+{
+  "name": "back-page-doodles",
+  "version": 1,
+  "archiveFolder": "Back Page Doodles",
+  "profile": "delivery",
+  "items": [
+    {
+      "composition": "DoodleMazeLoop",
+      "preset": "back-page-doodles",
+      "formats": ["png"],
+      "variant": "maze"
+    },
+    {
+      "composition": "DoodleMazeLoop",
+      "preset": "back-page-doodles",
+      "formats": ["png"],
+      "props": {"layer": "towers", "transparent": true},
+      "variant": "front-towers"
+    },
+    {
+      "composition": "ChatLoop",
+      "preset": "chat-back-page-doodles",
+      "sizes": ["chat-compact", "chat-standard", "chat-tall", "chat-column", "chat-vertical", "layout-chat-tall", "layout-chat-lg"],
+      "formats": ["webm", "png"]
+    },
+    {
+      "composition": "BlockLoop",
+      "preset": "block-back-page-doodles",
+      "sizes": ["label-sm", "label", "lower-third", "title", "card", "square", "list", "layout-bar", "circle-sm", "circle", "circle-lg"],
+      "formats": ["webm", "png"]
+    },
+    {
+      "composition": "BlockLoop",
+      "preset": "block-back-page-doodles",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"seed": 1, "fillColors": ["#F7F01E"]},
+      "variant": "yellow"
+    },
+    {
+      "composition": "BlockLoop",
+      "preset": "block-back-page-doodles",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"seed": 2, "fillColors": ["#F48BA9"]},
+      "variant": "pink"
+    },
+    {
+      "composition": "BorderLoop",
+      "preset": "border-back-page-doodles",
+      "sizes": ["webcam-16x9", "webcam-16x9-lg", "webcam-4x3", "webcam-square", "webcam-round-sm", "webcam-round", "webcam-round-lg", "webcam-vertical", "gameplay", "layout-game", "layout-cam-16x9", "fullscreen", "fullscreen-vertical"],
+      "formats": ["webm", "png"]
+    }
+  ]
+}

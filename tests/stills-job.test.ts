@@ -201,6 +201,16 @@ test('qa:kit: a pack with the layout grid sizes gets the grid scenes; a pack wit
   assert.deepEqual(without('layout-cam-16x9', 'layout-cam').map((layout) => layout.layers[0]!.size), ['layout-game', 'gameplay', 'fullscreen']);
 });
 
+// Dies with (.cache/overlay-back-page-doodles/kit/mutations.json): bareScene no longer tried in mockLayoutsFor.
+test('qa:kit: a kit without ornaments gets the 16:9 scenes with its pieces by their one name', () => {
+  const manifest = parsePackManifest(JSON.parse(readFileSync(path.join(import.meta.dirname, '../packs/back-page-doodles.json'), 'utf8')));
+  const job = parseJob(buildKitJob(planPack(manifest, realPackDeps), {frames: [0]}));
+  assert.deepEqual(job.mockups!.map((mockup) => [mockup.out, mockup.layers]), MOCK_LAYOUTS.map(({out, layers}) =>
+    [`${out}-0.png`, layers.map(({size, x, y}) => ({name: `${size}-0`, x, y}))]));
+  // The scenes sit on the sheet, never on the front towers, a transparent file.
+  assert.ok(job.mockups!.every((mockup) => mockup.base === 'bg-DoodleMazeLoop-maze-0'), 'mockup base');
+});
+
 test('a sequence passes only while every frame stays within its tolerance', () => {
   const frames = (...maxes: number[]) => maxes.map((max, frame) => ({frame, sameSize: true, max}));
   assert.equal(sequenceVerdict(frames(0, 0, 0), 0).ok, true);

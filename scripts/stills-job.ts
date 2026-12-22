@@ -345,6 +345,9 @@ export const LEGACY_MOCK_LAYOUTS: StreamScene[] = [
  */
 export const MOCK_LAYOUTS: StreamScene[] = [...GRID_SCENES_16X9, LEGACY_MOCK_LAYOUTS.find((layout) => layout.out === 'mock-screen')!];
 
+/** The scene of a kit without ornaments, whose pieces have no plain twin: the same pieces, by their one name. */
+const bareScene = ({out, layers}: StreamScene): StreamScene => ({out, layers: layers.map(({size, x, y}) => ({size, x, y}))});
+
 /**
  * The scenes for a pack: for each name, the first scene whose every piece the pack has (`has`: size
  * and variant), from the 16:9 cam to the 4:3 one and the legacy scenes, so a new kit gets the 16:9
@@ -352,7 +355,7 @@ export const MOCK_LAYOUTS: StreamScene[] = [...GRID_SCENES_16X9, LEGACY_MOCK_LAY
  * the legacy one.
  */
 export const mockLayoutsFor = (has: (size: string, variant: string | undefined) => boolean): StreamScene[] =>
-  MOCK_LAYOUTS.map((layout) => [layout, ...GRID_SCENES.filter((scene) => scene.out === layout.out)]
+  MOCK_LAYOUTS.map((layout) => [layout, ...(has('layout-cam-16x9', undefined) ? [bareScene(layout)] : []), ...GRID_SCENES.filter((scene) => scene.out === layout.out)]
     .find((scene) => scene.layers.every((layer) => has(layer.size, layer.variant)))
     ?? LEGACY_MOCK_LAYOUTS.find((legacy) => legacy.out === layout.out) ?? layout);
 

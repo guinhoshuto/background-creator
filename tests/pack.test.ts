@@ -12,11 +12,13 @@ import {
   realPackDeps, runPack, scratchText, type PackAsset, type PackDeps, type PackManifest, type PlannedFile, type PackRunEffects,
 } from '../scripts/pack-plan';
 import {assetCatalog, getAsset, getMotionOf} from '../src/catalog';
+import {doodleMazeLoopSchema, doodlePalette} from '../src/backgrounds/DoodleMazeLoop';
+import {DOODLE_PALETTE} from '../src/backgrounds/doodle-maze/pen';
 import {getBoxCanvas} from '../src/overlays/shared/box';
 import type {AssetKind} from '../src/kinds';
 import {sizesForKind} from '../src/sizes';
 import {maskGroupsOf} from './helpers/masks';
-import {BACKGROUND_PACK_KITS, KIT_ALERTS, KIT_BACKGROUND_VARIANTS, KIT_BOX_STYLES, KIT_SETS, KIT_STICKERS, KIT_THEMES, OVERLAY_THEMES, VERTICAL_PACKS, backgroundPacksIn, boxStylesOf, droppedWebms, expectedPackFiles, isStaticOnly, layoutSizeCount, packSizesForKind, themePresetNames, type KitTheme} from './helpers/themes';
+import {BACKGROUND_PACK_KITS, KIT_ALERTS, KIT_BAR_COLOURS, isBareKit, kitSetOf, KIT_BACKGROUND_VARIANTS, KIT_BOX_STYLES, KIT_STICKERS, KIT_THEMES, OVERLAY_THEMES, VERTICAL_PACKS, backgroundPacksIn, boxStylesOf, droppedWebms, expectedPackFiles, isStaticOnly, layoutSizeCount, packSizesForKind, themePresetNames, type KitTheme} from './helpers/themes';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -746,6 +748,17 @@ test('packs: each kit carries its own background and the presets follow its dura
   }
 });
 
+// The markup snapshot cannot see this drawing: <Img> sets its src in an effect, so static markup holds none of the
+// plate. Here the files must ask for the approved palette and layers; tests/doodle-maze.test.ts pins the plates themselves.
+// Dies with (.cache/overlay-back-page-doodles/kit/mutations.json): each colour and the layer of the preset, the towers' layer.
+test('packs: the back-page-doodles backgrounds ship the approved sheet and the front towers', () => {
+  const sheets = planPack(parsePackManifest(readPack('back-page-doodles')), realPackDeps).filter((file) => file.composition === 'DoodleMazeLoop');
+  assert.deepEqual(sheets.map(({variant, exportProps}) => {
+    const props = doodleMazeLoopSchema.parse(exportProps);
+    return [variant, props.layer, props.transparent, doodlePalette(props)];
+  }), [['maze', 'maze', false, DOODLE_PALETTE], ['front-towers', 'towers', true, DOODLE_PALETTE]]);
+});
+
 // Dies with (mutations-stickers-f2.json): F2-2, the variant bolt-pink → bolt-rose; F2-3, the star-blue fill
 // #9AC7F2 → #9AC7F3; F2-5, the star-orange preset sticker-pop-sticker → sticker-pop.
 test('packs: the sticker-pop kit carries the stickers of KIT_STICKERS in stickers/', () => {
@@ -781,13 +794,15 @@ test('packs: the manifests follow the schema and cover every size of the theme',
     const pack = packManifestSchema.parse(readPack(name));
     assert.equal(pack.name, name);
     const kit = (KIT_THEMES as readonly string[]).includes(name);
+    // A bare kit (BARE_KITS) has no ornaments, so no twin without them: each size ships once, screens included.
+    const dressed = kit && !isBareKit(name);
     // A pack sold before the layout grid keeps its sizes; every other covers the grid's too (PRE_GRID_PACKS).
     const ids = (kind: AssetKind) => packSizesForKind(kind, name).map((size) => size.id);
     // The kit's items with ornaments (no variant) and, in the kits, their twins without.
     const byPreset = (preset: string, variant?: string) => pack.items.filter((item) => item.preset === preset && item.variant === variant);
     assert.deepEqual(byPreset(`chat-${name}`).flatMap((item) => item.sizes), ids('chat'));
     // The kits' screen frames come only without ornaments: large enough ornaments would eat the picture.
-    assert.deepEqual(byPreset(`border-${name}`).flatMap((item) => item.sizes).sort(), ids('border').filter((id) => !kit || !screens.has(id)).sort());
+    assert.deepEqual(byPreset(`border-${name}`).flatMap((item) => item.sizes).sort(), ids('border').filter((id) => !dressed || !screens.has(id)).sort());
     const blocks = byPreset(`block-${name}`);
     // The kits ship no Twitch panel (owner, 2026-10-06); the classic themes do.
     const blockIds = ids('block').filter((id) => !kit || id !== 'twitch-panel');
@@ -806,17 +821,19 @@ test('packs: the manifests follow the schema and cover every size of the theme',
     // The alert plays (KIT_ALERTS) are checked apart below: a layout bar played once, WebM only.
     const alertVariants = new Set<string>(KIT_ALERTS[name as KitTheme] ?? []);
     const isAlert = (item: {variant?: string}) => item.variant !== undefined && alertVariants.has(item.variant);
-    const ownItems = pack.items.filter((item) => (item.variant === undefined || !styleVariants.has(item.variant)) && !isAlert(item));
+    const colours = KIT_BAR_COLOURS[name as KitTheme] ?? [];
+    const isColour = (item: {variant?: string}) => item.variant !== undefined && colours.includes(item.variant);
+    const ownItems = pack.items.filter((item) => (item.variant === undefined || !styleVariants.has(item.variant)) && !isAlert(item) && !isColour(item));
     // The kits' large frames scale their ornaments on a wider bleed (webcam-16x9-lg ×1.5, gameplay ×2);
     // the classic themes have no such items.
     const scaled = ownItems.filter((item) => item.props?.ornamentScale !== undefined);
-    assert.deepEqual(scaled.map((item) => [item.sizes, item.props]), kit ? [
+    assert.deepEqual(scaled.map((item) => [item.sizes, item.props]), dressed ? [
       [['webcam-16x9-lg'], {bleed: 72, ornamentScale: 1.5}], [['gameplay'], {bleed: 96, ornamentScale: 2}],
     ] : [], name);
     // Every size of the kit also ships without ornaments: the preset alone, only ornaments off.
     const plain = ownItems.filter((item) => item.sizes !== undefined && item.variant !== undefined);
     assert.ok(plain.every((item) => item.variant === 'plain'), name);
-    if (kit) {
+    if (dressed) {
       for (const kind of ['chat', 'block', 'border'] as const) {
         const items = byPreset(`${kind}-${name}`, 'plain');
         assert.deepEqual(items.flatMap((item) => item.sizes).sort(), (kind === 'block' ? blockIds : ids(kind)).sort(), `${name}: ${kind} without ornaments`);
@@ -832,6 +849,13 @@ test('packs: the manifests follow the schema and cover every size of the theme',
     for (const item of alerts) {
       assert.deepEqual([item.composition, item.preset, item.sizes, item.formats], ['BlockLoop', `block-${name}`, ['layout-bar'], ['webm']], item.variant);
       assert.deepEqual(item.props, {...(item.variant!.endsWith('-plain') ? {ornaments: 'none'} : {ornamentReach: 12}), alert: true, durationSeconds: 5}, item.variant);
+    }
+    // The layout bar in a kit's extra colours (KIT_BAR_COLOURS): the kit's own block, only its fill and seed changed.
+    const coloured = pack.items.filter(isColour);
+    assert.deepEqual(coloured.map((item) => item.variant), colours, name);
+    for (const item of coloured) {
+      assert.deepEqual([item.composition, item.preset, item.sizes], ['BlockLoop', `block-${name}`, ['layout-bar']], item.variant);
+      assert.deepEqual(Object.keys(item.props ?? {}).sort(), ['fillColors', 'seed'], item.variant);
     }
     for (const item of pack.items.filter((entry) => !entry.sizes?.includes('twitch-panel') && !isAlert(entry))) {
       const still = isStaticOnly(name, item.composition);
@@ -857,7 +881,7 @@ test('packs: the sticker-pop kit carries the styles of KIT_BOX_STYLES', () => {
   for (const theme of KIT_THEMES) {
     // The alert plays are not boxes a style repeats (KIT_ALERTS, checked with the manifests above).
     const boxes = (item: {sizes?: readonly string[]; variant?: string}) =>
-      item.sizes !== undefined && !(KIT_ALERTS[theme] ?? []).includes(item.variant ?? '');
+      item.sizes !== undefined && ![...(KIT_ALERTS[theme] ?? []), ...(KIT_BAR_COLOURS[theme] ?? [])].includes(item.variant ?? '');
     const pack = parsePackManifest(readPack(theme));
     const styles = KIT_BOX_STYLES[theme] ?? [];
     // The kit's own boxes (no variant, and plain) are the mould: each style repeats them, item for item and in
@@ -873,7 +897,7 @@ test('packs: the sticker-pop kit carries the styles of KIT_BOX_STYLES', () => {
       for (const name of themePresetNames(kind, theme)) {
         const preset = presetJson(name);
         assert.equal(getAsset(kind === 'chat' ? 'ChatLoop' : kind === 'block' ? 'BlockLoop' : 'BorderLoop').schema.strict().safeParse(preset).success, true, name);
-        assert.equal(preset.ornaments, KIT_SETS[theme], `${name}: the kit's ornament`);
+        assert.equal(preset.ornaments, kitSetOf(theme), `${name}: the kit's ornament`);
       }
     }
     // Each style ships the kit's 58 files with ornaments and 62 without (48 and 52 before the layout grid's five sizes,
@@ -903,7 +927,9 @@ test('packs: the real manifests plan with the real catalog and presets', () => {
     const kit = (KIT_THEMES as readonly string[]).includes(name);
     // A pack after the layout grid adds its five sizes (two chats, a bar and two windows) to each half.
     const layout = layoutSizeCount('chat', name) + layoutSizeCount('block', name) + layoutSizeCount('border', name);
-    const sizes = (kit ? (5 + 10 + 9) + (5 + 10 + 11) + 2 * layout : 5 + 10 + 11 + 1 + layout) * (1 + boxStylesOf(name).length);
+    const dressed = kit && !isBareKit(name);
+    const colours = KIT_BAR_COLOURS[name as KitTheme]?.length ?? 0;
+    const sizes = (dressed ? (5 + 10 + 9) + (5 + 10 + 11) + 2 * layout : 5 + 10 + 11 + (kit ? 0 : 1) + layout) * (1 + boxStylesOf(name).length) + colours;
     const stills = droppedWebms(name);
     assert.equal(plan.length, 2 * backgrounds + 2 * stickers + alerts + 2 * sizes - stills + maskGroupsOf(name).masks.length, name);
     assert.equal(new Set(plan.map((file) => file.output)).size, plan.length);
@@ -917,7 +943,8 @@ test('packs: the real manifests plan with the real catalog and presets', () => {
       [`${name}-twitch-panel.gif`, {width: 320, height: 160}],
       [`${name}-twitch-panel.png`, {width: 320, height: 160}],
     ]);
-    if (kit) {
+    if (kit && !dressed) assert.ok(!plan.some((file) => /-plain\./.test(file.output)), `${name}: a bare kit has no plain twin`);
+    if (dressed) {
       // The scaled frames keep their box and widen the file by the item's bleed; the twins keep the size's.
       const ext = isStaticOnly(name, 'BorderLoop') ? 'png' : 'webm';
       const canvasOf = (file: string) => plan.find((entry) => entry.output === `out/packs/${name}/borders/${file}`)!.canvas;

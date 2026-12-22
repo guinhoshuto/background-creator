@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {reportSpeed} from '../src/overlays/shared';
 import {sizesForKind} from '../src/sizes';
 import {SPEED_KINDS, SPEED_THEMES, SPEED_TOLERANCE, speedError, speedTable, type SpeedRow} from './helpers/speed-table';
-import {themePresetNames} from './helpers/themes';
+import {isBareKit, themePresetNames} from './helpers/themes';
 
 /**
  * A pack sells one theme in every size, so the sizes must move as one family: every moving layer
@@ -33,11 +34,16 @@ test('Speed: each moving layer stays within ±35% of the requested speed, at eve
 // block-sticker-pop-indigo-pop.json; F2-4, strokeSpeed 48 → 0 in border-sticker-pop-fine-line.json.
 test('Speed: the table covers every theme, kind and size, and matches what the file reports', () => {
   for (const kind of SPEED_KINDS) {
+    // A bare kit's only motion is the trembling line, which changes by whole drawings: it has no speed to ask for.
+    for (const theme of SPEED_THEMES) {
+      const {strokeMotion} = JSON.parse(readFileSync(new URL(`../presets/${kind}-${theme}.json`, import.meta.url), 'utf8')) as {strokeMotion: string};
+      assert.equal(strokeMotion === 'tremble', isBareKit(theme), `${kind}-${theme}`);
+    }
     // A kit's box styles (KIT_BOX_STYLES) move too, each in every size, like the theme's main preset.
     for (const preset of SPEED_THEMES.flatMap((theme) => themePresetNames(kind, theme))) {
       const rows = ROWS.filter((row) => row.preset === preset);
-      // Every theme moves something in every kind: a still preset would not need this test.
-      assert.deepEqual([...new Set(rows.map((row) => row.size))], sizesForKind(kind).map((size) => size.id), preset);
+      // Every other theme moves something in every kind: a still preset would not need this test.
+      assert.deepEqual([...new Set(rows.map((row) => row.size))], isBareKit(preset.slice(kind.length + 1)) ? [] : sizesForKind(kind).map((size) => size.id), preset);
     }
   }
   // The sidecar, the export log and the pack manifest report the same speeds (one decimal).

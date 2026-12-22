@@ -1,18 +1,17 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
-import {DoodleMazeLoop, doodleMazeLoopSchema, doodlePalette} from '../src/backgrounds/DoodleMazeLoop';
+import {DoodleMazeLoop, doodleMazeLoopSchema, doodlePalette, plateOf} from '../src/backgrounds/DoodleMazeLoop';
 import {cellKey} from '../src/backgrounds/doodle-maze/iso';
 import {WALK, buildMaze, buildSheet, walkBetween} from '../src/backgrounds/doodle-maze/maze';
 import {DOODLE_PALETTE} from '../src/backgrounds/doodle-maze/pen';
-import {mazePlate, towersPlate} from '../src/backgrounds/doodle-maze/plates';
 import {TOWERS, buildTower} from '../src/backgrounds/doodle-maze/towers';
 import {backgroundCatalog} from '../src/catalog';
 
 // The Back Page Doodles sheet (src/backgrounds/DoodleMazeLoop.tsx): one approved drawing. Its pen line
 // is tested in tests/tremble.test.ts.
 
-const plates = {maze: mazePlate(DOODLE_PALETTE), towers: towersPlate(DOODLE_PALETTE)};
+const plates = {maze: plateOf('maze', DOODLE_PALETTE), towers: plateOf('towers', DOODLE_PALETTE)};
 const count = (svg: string, fill: string) => svg.split(`fill="${fill}"`).length - 1;
 
 test('doodle maze: registered with the colours of the approved sheet', () => {
