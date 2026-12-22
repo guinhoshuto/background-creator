@@ -1,0 +1,84 @@
+# Cut and Paste Zine: scissors, tape and a photocopier
+
+The Cut and Paste Zine kit draws a photocopied fanzine pasted up on a cutting mat: torn newspaper, coloured paper, a black toner sheet, halftone photographs of nothing and strips of tape. It has four compositions of its own, because its boxes are sheets of paper and not a fill with an outline: none of the shared controls for fills, strokes, glow, themes or ornaments ([Overlays](../overlays.md#controls)) exists on them.
+
+| Composition | Kind | What it draws |
+| --- | --- | --- |
+| `CutPasteZineLoop` | background | The cutting mat with loose paper round its edges, where a sheet falls on a pile now and then |
+| `CutPasteZineChat` | chat | A black toner sheet over pink, blue and newspaper, with its lower right corner torn off |
+| `CutPasteZineBlock` | block | A strip with two slips (a small label and the name), a label with one, or a round cutout |
+| `CutPasteZineFrame` | border | Paper round a camera, round a game, round a round camera or along the edges of the whole screen |
+
+```sh
+npm run render:mp4 -- CutPasteZineLoop --props presets/cut-paste-zine-table.json
+npm run render:webm -- CutPasteZineChat --size layout-chat-lg
+npm run render:webm -- CutPasteZineBlock --size layout-bar
+npm run render:webm -- CutPasteZineFrame --size layout-game --bleed 64
+```
+
+The code is in `src/overlays/cut-paste-zine/` (the drawing library, one geometry file per kind, one drawing file per piece) and `src/backgrounds/cut-paste-zine/` (the mat, the piles and their falls). Everything is SVG with filters, drawn live: no image files, no `<text>` and no font. The print on the papers is made of blocks of toner that read as columns of text and say nothing.
+
+## Twelve drawings a second
+
+The pack moves like animation shot on paper: 12 drawings a second, 96 in the 8-second loop, each held for 5 frames at 60 fps (`src/overlays/cut-paste-zine/motion.ts`). Nothing slides between two drawings, so the seam check of `npm run stills` reports jumps that are the style itself (README, Known pitfalls).
+
+- **Boxes and frames:** only the photocopy moves. Every copied sheet has four prints of the same drawing, which differ in toner alone, and `copies` sets how many times a second the print changes: `4` (default), `6` or `0` (one still print). The same print never comes twice running, across the seam too. The paper, its shadow and the text area never move.
+- **Table:** six sheets, two for each of three piles, fall once each in 8 seconds, seven drawings per fall, one sheet in the air at a time. A sheet lands exactly on its twin, which is then hidden and goes, so the last drawing is the first one and nothing leaves in sight. A shorter loop plays fewer piles: all three from 8 s, two from 5.3 s, one from 2 s, and none below that.
+
+## Options
+
+The background takes `durationSeconds` (8), `seed` (1), `backgroundColor` and `outputFormat`, plus `scene`, whose only value for now is `table`. It is always opaque: `transparent: true` is refused. Seed 1 is the approved table; another seed pushes each loose sheet by up to 8 px and 1.5° and draws new knife marks, and leaves the piles alone.
+
+The overlays have no `seed` and no `colors`: each piece is one approved drawing in the papers' own palette. Besides the size, the bleed, `guides` and the export fields, they take:
+
+- `copies` (all three): see above.
+- `ornamentOpenSides` (all three): the layout sizes set it. On a frame, any side in it picks the version made for the stream layout grid (below).
+- `build` (block): `news`, `blue`, `xerox`, `label` or `auto` (default). `auto` picks `news` for the sizes of `layout-bar` and `lower-third` and `label` for the rest, whatever the bleed. `blue` and `xerox` need a box at least twice as wide as it is tall, and every strip needs 240 px of width.
+- `shape` (block and frame): `circle` is the round cutout or the round camera, in a square box; a round cutout has no `build`.
+- `fit` (frame): `window`, or `screen` for the whole screen.
+- `mask` and `radius` (frame): the OBS mask, for the round camera only. The other windows are cut with a knife, with square corners, and need none.
+- `glow`, `halo` and `depth` (block) exist only because the named sizes set them to 0; any other value is refused.
+
+## Where text goes
+
+All measures are in px from the corner of the box; in the file, add the bleed to x and y.
+
+**Chat.** The messages go on flat toner, the same in all four prints. Light text reads best: `#F4F3EF` on it measures 14.9:1 in the worst 1% of the area.
+
+| Size | Box | Text area |
+| --- | --- | --- |
+| `chat-compact` | 360×480 | 304×330 at (28, 46) |
+| `chat-standard` | 400×600 | 344×426 at (28, 49) |
+| `chat-tall` | 400×800 | 344×584 at (28, 60) |
+| `chat-column` | 448×1016 | 392×800 at (28, 60) |
+| `chat-vertical` | 960×640 | 904×456 at (28, 52) |
+| `layout-chat` | 364×646 | 308×460 at (28, 53) |
+| `layout-chat-lg` | 364×710 | 308×508 at (28, 58) |
+| `layout-chat-tall` | 364×990 | 308×774 at (28, 60) |
+
+**Strips.** A strip has two slips. The position file next to an export holds a single text area (`content`), and it is the one of the name; the slip of the label is only written here:
+
+| Build | Colour of the label slip | Label | Name on `layout-bar` (456×112) | Name on `lower-third` (1200×160) |
+| --- | --- | --- | --- | --- |
+| `news` | pink `#F3A6BC` | 178×21 at (24, 15) | 310×44 at (30, 51) | 816×92 at (30, 51) |
+| `blue` | lime `#CBF03E` | 160×21 at (24, 15) | 258×44 at (30, 51) | 678×92 at (30, 51) |
+| `xerox` | blue `#A8CFE7` | 134×21 at (24, 15) | 274×44 at (30, 51) | 720×92 at (30, 51) |
+
+The label slip has the same size and place in every strip. Both slips take dark text: 13.1:1 on the white one and 7.9:1 on the pink one.
+
+**Labels and cutouts.** One text area each, the one in the position file: `width − 128` by `height − 46` at (50, 23) on a label, `width − 84` by `height − 30` at (34, 15) on one lower than 80 px, and on a cutout the square inside its white disc (90, 188 and 296 px at `circle-sm`, `circle` and `circle-lg`).
+
+## Frames and the layout grid
+
+A frame's window is the whole box and stays empty in every drawing, its shadow included; on the whole screen the paper stops 66 px from the edges. There are two rectangular frames, and the difference matters:
+
+- **Single** (`webcam-*`, `gameplay`): wide paper on the four sides, up to 48 px with its shadow.
+- **Grid** (`layout-game`, `layout-cam-16x9`, `layout-cam`): thinner paper next to the neighbours, so the pieces of the stream layout grid ([sizes](../asset-kinds-and-sizes.md)) keep 4 px or more between their papers. A window 1200 px wide or more gets the game's version, the others the camera's.
+
+**The grid frames want a bleed of 64.** Their top sheets and tape go up to 62 px (game) and 59 px (camera) past the window, and a layout size has 48 px of bleed by its id. With 48, the top sheets and the tape come down by the px that are missing, so the piece still fits its file; from 64 on, it is the approved drawing. A pack gives `bleed: 64` to its `layout-game` and `layout-cam-16x9` items.
+
+`twitch-panel` has no bleed: the label is drawn 12 px in on every side, without a shadow.
+
+## Changing a drawing
+
+Each piece was approved as a drawing, and the tests hold the code to it as a string: `tests/cut-paste-zine-art.test.ts` and `-background.test.ts` compare a hash of the markup of every piece, in its four prints, with the one of the approved source (`tests/__snapshots__/cut-paste-zine-*.json`). A change on purpose needs a new look from the owner first, then a new snapshot. `tests/cut-paste-zine-pieces.test.ts` measures what every named size draws and fails when paper, tape or shadow leaves the file or enters a window.
