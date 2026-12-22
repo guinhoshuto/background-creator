@@ -33,6 +33,7 @@ const chat = overlayCatalog.ChatLoop;
 const block = overlayCatalog.BlockLoop;
 const border = overlayCatalog.BorderLoop;
 const stampFrame = overlayCatalog.StampFrameLoop;
+const parcelTag = overlayCatalog.ParcelTagLoop;
 const liveFrame = overlayCatalog.LiveFrameLoop;
 const prismaticPop = overlayCatalog.PrismaticPopLoop;
 const safeZoneGuide = overlayCatalog.SafeZoneGuide;
@@ -316,6 +317,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":8,"seed":1,"transparent":true,"backgroundColor":"#0B0F19","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"shape":"rectangle" as const,"radius":16,"paddingX":24,"paddingY":16,"fill":"gradient" as const,"fillColors":["#120A38","#26105C","#0A1C4E"],"fillOpacity":0.9,"fillScale":32,"fillSpeed":16,"fillAngle":60,"fillRise":false,"fillLight":0.05,"strokeMotion":"comets" as const,"strokeColors":["#22D3EE","#E879F9"],"strokeWidth":4,"dashLength":16,"gapLength":12,"cometSpacing":640,"cometTail":320,"gradientLength":480,"strokeSpeed":160,"strokePulses":1,"strokeCore":0.9,"trackOpacity":0.45,"strokeSides":"all" as const,"strokeMargin":0,"strokeMarginColor":"#FFFFFF","glow":20,"glowPulses":2,"glowStrength":3,"halo":20,"haloColor":"#A855F7","depth":0,"depthColor":"#A855F7","rimLight":0,"accent":"none" as const,"accentColor":"#E879F9","accentSize":6,"accentSheen":0,"accentLineWidth":0,"titleButtonSize":0,"titleButtonGap":7,"titleButtonInset":12,"titleButtonColors":["#22D3EE","#E879F9","#A78BFA"],"ornaments":"none" as const,"ornamentColors":["#CFC6E4","#F6EFD8","#E8963C"],"ornamentSize":48,"ornamentScale":1,"ornamentReach":0,"ornamentOpenSides":[],"lightning":0,"alert":false}}
         {...getCompositionMetadata(block.defaultProps, block.getLayout(block.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof block.defaultProps}) => metadataFor(block.id, block.schema.parse(props))}
+      />
+      <Composition
+        id="ParcelTagLoop"
+        component={parcelTag.component}
+        schema={parcelTag.schema}
+        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"shape":"rectangle" as const,"tone":"paper" as const,"postmark":"heart" as const,"thread":true,"ornamentOpenSides":[],"glow":0,"halo":0,"depth":0}}
+        {...getCompositionMetadata(parcelTag.defaultProps, parcelTag.getLayout(parcelTag.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof parcelTag.defaultProps}) => metadataFor(parcelTag.id, parcelTag.schema.parse(props))}
       />
     </Folder>
     <Folder name={kindPolicies.border.folder}>

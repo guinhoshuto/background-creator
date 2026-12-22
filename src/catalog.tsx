@@ -24,7 +24,7 @@ import type {AssetKind} from './kinds';
 import {blockCatalogEntry} from './overlays/block';
 import {borderCatalogEntry} from './overlays/border';
 import {chatCatalogEntry} from './overlays/chat';
-import {stampFrameCatalogEntry} from './overlays/post';
+import {parcelTagCatalogEntry, stampFrameCatalogEntry} from './overlays/post';
 import type {AssetLayout} from './overlays/shared/box';
 import type {AssetMotion} from './overlays/shared/motion';
 import {stickerCatalogEntry} from './overlays/stickers';
@@ -227,7 +227,7 @@ export type Background = (typeof backgroundCatalog)[BackgroundId];
 
 /**
  * The overlay kinds: one parametric composition per sized kind, plus the frame Pen Pal Post draws on
- * its own (StampFrameLoop); the vertical kind (fixed
+ * its own (StampFrameLoop) and its parcel tag (ParcelTagLoop); the vertical kind (fixed
  * 1080×1920) has its frame, its safe-zone guide and two QA-only interface mocks; the sticker kind
  * (fixed 304×304) has one loose sticker.
  */
@@ -236,6 +236,7 @@ export const overlayCatalog = {
   BlockLoop: blockCatalogEntry,
   BorderLoop: borderCatalogEntry,
   StampFrameLoop: stampFrameCatalogEntry,
+  ParcelTagLoop: parcelTagCatalogEntry,
   LiveFrameLoop: liveFrameCatalogEntry,
   PrismaticPopLoop: prismaticPopCatalogEntry,
   SafeZoneGuide: safeZoneGuideCatalogEntry,

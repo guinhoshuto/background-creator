@@ -18,7 +18,7 @@ import {getAsset} from '../src/catalog';
 import {BlockFrame} from '../src/overlays/block';
 import {BorderFrame} from '../src/overlays/border';
 import {ChatFrame} from '../src/overlays/chat';
-import {StampFrame, stampFrameLoopSchema} from '../src/overlays/post';
+import {ParcelTag, StampFrame, parcelTagLoopSchema, stampFrameLoopSchema} from '../src/overlays/post';
 import {
   FeedUiMockFrame, LiveFrameFrame, LiveUiMockFrame, SafeZoneGuideFrame, feedUiMockSchema, layoutModes, liveFrameLoopSchema,
   liveUiMockSchema, safeZoneGuideSchema, PrismaticPopFrame,
@@ -171,7 +171,7 @@ for (const background of HALLOWEEN_BACKGROUNDS) {
 }
 
 const OVERLAY_FRAMES: Record<string, ComponentType<{props: never; frame: number; durationInFrames: number}>> = {
-  ChatLoop: ChatFrame, BlockLoop: BlockFrame, BorderLoop: BorderFrame, StampFrameLoop: StampFrame, LiveFrameLoop: LiveFrameFrame, PrismaticPopLoop: PrismaticPopFrame,
+  ChatLoop: ChatFrame, BlockLoop: BlockFrame, BorderLoop: BorderFrame, StampFrameLoop: StampFrame, ParcelTagLoop: ParcelTag, LiveFrameLoop: LiveFrameFrame, PrismaticPopLoop: PrismaticPopFrame,
 };
 
 // The vertical kind before any pack ships it: every layout and chat mode of the look-neutral
@@ -200,6 +200,12 @@ test('markup snapshot: vertical frames, safe-zone guides and UI mocks', () => {
 test('markup snapshot: the Pen Pal Post frame at every border size', () => {
   check(sizesForKind('border').map((size) => [`post StampFrameLoop ${size.id}`,
     () => renderToStaticMarkup(createElement(StampFrame, {props: stampFrameLoopSchema.parse(sizeProps(size))}))]));
+});
+
+// Its parcel tag stands still too: one drawing per text box size.
+test('markup snapshot: the Pen Pal Post tag at every block size', () => {
+  check(sizesForKind('block').map((size) => [`post ParcelTagLoop ${size.id}`,
+    () => renderToStaticMarkup(createElement(ParcelTag, {props: parcelTagLoopSchema.parse(sizeProps(size))}))]));
 });
 
 /** One drawing of a pack file: overlays through their pure Frame, backgrounds through their hook component. */
