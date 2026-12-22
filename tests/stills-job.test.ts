@@ -4,7 +4,7 @@ import path from 'node:path';
 import {test} from 'node:test';
 import {parsePackManifest, planPack, realPackDeps} from '../scripts/pack-plan';
 import {getAsset, getOpenGlRenderer} from '../src/catalog';
-import {STREAM_LAYOUT} from '../src/stream-grid';
+import {GRID_SCENES, STREAM_LAYOUT} from '../src/stream-grid';
 import {
   LEGACY_MOCK_LAYOUTS, MAX_SHEET_WIDTH, MOCK_LAYOUTS, buildKitJob, mockLayoutsFor, contactSheet, diffImages, mergeStillProps, parseJob, regionProblems, regionReport, resolveOutDir,
   seamVerdict, sequenceVerdict, sheetGeometry, streamMockup, wrapFrame, type Rgba,
@@ -168,7 +168,9 @@ test('qa:kit: the sticker-pop stickers get their own sheet, six a row on the che
   assert.ok(job.mockups!.every((mockup) => mockup.base.startsWith('bg-SunburstLoop')), 'mockup base');
 });
 
-// Dies with (.cache/twitch-layout/mutations.json): G-10 mockLayoutsFor's every → some, G-11 its legacy fallback dropped.
+// Dies with (.cache/twitch-layout/mutations.json): G-10 mockLayoutsFor's every → some, G-11 its legacy fallback dropped;
+// (.cache/stream-grid-16x9/mutations.json): S-11 the 4:3 scenes no longer tried, S-12 the default scenes back on the 4:3 cam,
+// S-13 the 16:9 scene chosen without its pieces.
 test('qa:kit: a pack with the layout grid sizes gets the grid scenes; a pack without them keeps the legacy scenes', () => {
   const manifest = parsePackManifest(JSON.parse(readFileSync(path.join(import.meta.dirname, '../packs/sticker-pop.json'), 'utf8')));
   const job = parseJob(buildKitJob(planPack(manifest, realPackDeps), {frames: [0]}));
@@ -181,10 +183,22 @@ test('qa:kit: a pack with the layout grid sizes gets the grid scenes; a pack wit
     {name: 'layout-game-0', x: game.box.x, y: game.box.y}, {name: 'layout-cam-plain-0', x: cam.box.x, y: cam.box.y},
     {name: 'layout-chat-plain-0', x: chat.box.x, y: chat.box.y}, ...barLayers]);
   assert.deepEqual(scene('mock-screen-0.png').map((layer) => layer.name), ['fullscreen-plain-0', 'label-sm-0']);
-  // The choice is per scene: every piece present gives the grid's, any missing gives the legacy one.
+  // A new kit, the same pack with the 16:9 cam's pair in place of the 4:3 one, gets the 16:9 cam at its slot.
+  const newKit = parseJob(buildKitJob(planPack({...manifest, items: manifest.items.map((item) => ({...item,
+    ...(item.sizes && {sizes: item.sizes.map((size) => ({'layout-cam': 'layout-cam-16x9', 'layout-chat': 'layout-chat-lg'})[size] ?? size)})}))}, realPackDeps), {frames: [0]}));
+  const newScene = (out: string) => newKit.mockups!.find((mockup) => mockup.out === out)!.layers;
+  assert.deepEqual(newScene('mock-gameplay-0.png'), [
+    {name: 'layout-game-0', x: 52, y: 82}, {name: 'layout-cam-16x9-plain-0', x: 1518, y: 82}, {name: 'layout-chat-lg-plain-0', x: 1506, y: 320}, ...barLayers]);
+  assert.deepEqual(newScene('mock-chatting-0.png'), scene('mock-chatting-0.png'));
+  // Per scene, the 16:9 cam first, then the 4:3 one, then the legacy scene; a scene counts only with every piece.
+  const without = (...missing: string[]) => mockLayoutsFor((size) => !missing.includes(size));
+  assert.deepEqual(without('layout-cam-16x9')[1], GRID_SCENES[1]);
+  assert.deepEqual(without('layout-chat-lg')[1], GRID_SCENES[1]);
+  assert.deepEqual(without('layout-cam', 'layout-chat'), MOCK_LAYOUTS);
+  assert.deepEqual(without('layout-cam-16x9', 'layout-chat')[1], LEGACY_MOCK_LAYOUTS[1]);
   assert.deepEqual(mockLayoutsFor(() => true), MOCK_LAYOUTS);
   assert.deepEqual(mockLayoutsFor(() => false), LEGACY_MOCK_LAYOUTS);
-  assert.deepEqual(mockLayoutsFor((size) => size !== 'layout-cam').map((layout) => layout.layers[0]!.size), ['layout-game', 'gameplay', 'fullscreen']);
+  assert.deepEqual(without('layout-cam-16x9', 'layout-cam').map((layout) => layout.layers[0]!.size), ['layout-game', 'gameplay', 'fullscreen']);
 });
 
 test('a sequence passes only while every frame stays within its tolerance', () => {

@@ -52,12 +52,28 @@ export const PRE_GRID_PACKS: readonly string[] = [
   'halloween-cobweb', 'vaporwave-horizon', 'sand-terminal',
 ];
 
+/**
+ * Packs sold with the grid's 4:3 cam (layout-cam and the chat under it, layout-chat): they keep those
+ * two sizes. Every other pack on the grid ships the 16:9 cam's in their place (owner, 2026-11-26); a
+ * new line needs the owner's yes.
+ */
+export const GRID_4X3_PACKS: readonly string[] = ['sticker-pop'];
+
+/** The cam and the chat under it, by the cam's proportion: a pack on the grid ships one pair, never both. */
+const GRID_4X3_SIZES: readonly string[] = ['layout-cam', 'layout-chat'];
+const GRID_16X9_SIZES: readonly string[] = ['layout-cam-16x9', 'layout-chat-lg'];
+
 /** A size the layout grid added (layout-*). */
 export const isLayoutSize = (id: string) => Object.hasOwn(LAYOUT_SIZES, id);
 
-/** The named sizes of a kind that the theme's pack covers: all of them, less the layout sizes in a pack sold before the grid. */
+/**
+ * The named sizes of a kind that the theme's pack covers: all of them, less the layout sizes in a pack
+ * sold before the grid and, in a pack on it, less the pair of the other cam (GRID_4X3_PACKS).
+ */
 export const packSizesForKind = (kind: AssetKind, pack: string): readonly NamedSize[] =>
-  sizesForKind(kind).filter((size) => !(PRE_GRID_PACKS.includes(pack) && isLayoutSize(size.id)));
+  sizesForKind(kind).filter((size) => (PRE_GRID_PACKS.includes(pack)
+    ? !isLayoutSize(size.id)
+    : !(GRID_4X3_PACKS.includes(pack) ? GRID_16X9_SIZES : GRID_4X3_SIZES).includes(size.id)));
 
 /** How many layout sizes of a kind the theme's pack carries (0 in a pack sold before the grid). */
 export const layoutSizeCount = (kind: AssetKind, pack: string) => packSizesForKind(kind, pack).filter((size) => isLayoutSize(size.id)).length;
