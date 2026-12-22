@@ -958,7 +958,7 @@ test('packs: galaxy-backgrounds carries the galaxy pattern in the three palettes
   for (const file of plan) assert.deepEqual(file.canvas, {width: 1920, height: 1080}, file.output);
 });
 
-test('packs: groove-backgrounds carries the two seventies prints in the same three colour sets, in mp4, webm and png, on the delivery profile', () => {
+test('packs: groove-backgrounds carries the two seventies prints in the same three colour sets, in mp4 and png only, on the delivery profile', () => {
   const pack = parsePackManifest(readPack('groove-backgrounds'));
   // Both prints in every colour set (owner, 2026-12-21): each preset as it is, its variant the preset minus `groove-`.
   assert.deepEqual(pack.items.map((item) => [item.composition, item.preset, item.variant, item.props]),
@@ -967,7 +967,7 @@ test('packs: groove-backgrounds carries the two seventies prints in the same thr
   assert.equal(pack.version, 1);
   assert.equal(pack.profile, 'delivery');
   const plan = planPack(pack, realPackDeps);
-  assert.deepEqual(plan.map((file) => file.output), pack.items.flatMap((item) => ['mp4', 'webm', 'png'].map((format) =>
+  assert.deepEqual(plan.map((file) => file.output), pack.items.flatMap((item) => ['mp4', 'png'].map((format) =>
     `out/packs/groove-backgrounds/backgrounds/groove-backgrounds-background-${item.variant}.${format}`)));
   for (const file of plan) assert.deepEqual(file.canvas, {width: 1920, height: 1080}, file.output);
 });

@@ -21,8 +21,8 @@ Seventies wallpaper that moves: thick wavy stripes that flow outwards, and big l
 - Wavy stripes in green, mustard and cream
 - Wavy stripes in tomato red, pink and plum
 - Retro flowers in the same three color sets
-- Each of the 6 backgrounds as .mp4 and .webm (animated, 12 s loop) and .png (still)
-- 18 files, 1920×1080, 60 fps
+- Each of the 6 backgrounds as .mp4 (animated, 12 s loop) and .png (still)
+- 12 files, 1920×1080, 60 fps
 - PDF guide with your download link (zip, about {{ZIP_SIZE}})
 
 ✦ HOW TO USE
