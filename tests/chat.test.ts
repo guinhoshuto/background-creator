@@ -77,8 +77,8 @@ const inside = (shape: RoundRect, rect: Rect) =>
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-test('Sizes: the 7 chat sizes, in every theme, give the table\'s file with the glow inside the bleed', () => {
-  assert.deepEqual(CHAT_SIZES.map((size) => size.id), ['chat-compact', 'chat-standard', 'chat-tall', 'chat-column', 'chat-vertical', 'layout-chat', 'layout-chat-tall']);
+test('Sizes: the 8 chat sizes, in every theme, give the table\'s file with the glow inside the bleed', () => {
+  assert.deepEqual(CHAT_SIZES.map((size) => size.id), ['chat-compact', 'chat-standard', 'chat-tall', 'chat-column', 'chat-vertical', 'layout-chat', 'layout-chat-tall', 'layout-chat-lg']);
   for (const size of CHAT_SIZES) {
     for (const [theme, preset] of [['default', {}], ...Object.entries(PRESETS)] as const) {
       const props = parse({...preset, ...sizeProps(size)});

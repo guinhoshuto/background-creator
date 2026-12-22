@@ -1,8 +1,12 @@
 /**
  * The stream layout grid of the 16:9 overlay kits (the owner's pick of 2026-11-25, TL-05 and TL-06
  * of the review board `out/review/2026-11-25-twitch-layout/`): on a 1920×1080 scene, a thin even
- * margin and gutter, the biggest 16:9 game window at the top left, a right column with a 4:3 cam
- * over the chat (or a tall chat alone) and a row of three alert bars under the game, as wide as it.
+ * margin and gutter, the biggest 16:9 game window at the top left, a right column with the cam over
+ * the chat (or a tall chat alone) and a row of three alert bars under the game, as wide as it.
+ *
+ * The cam's window is 16:9 in every new kit (owner, 2026-11-26): STREAM_LAYOUT_16X9, with the sizes
+ * `layout-cam-16x9` and `layout-chat-lg`. The 4:3 cam the grid started with (STREAM_LAYOUT,
+ * `layout-cam` and `layout-chat`) is only for the packs already sold with it (sticker-pop).
  *
  * Like the two reference layouts it was measured on, the grid spaces the drawn frames, not the
  * boxes: a piece's frame reaches past its box (a window border's band and title bar, the side
@@ -32,6 +36,13 @@ export type GridTokens = {width: number; height: number; margin: number; gutter:
 export type Sides = {readonly left: number; readonly top: number; readonly right: number; readonly bottom: number};
 export type GridRect = {x: number; y: number; width: number; height: number};
 export type GridPieceKind = 'border' | 'chat' | 'block';
+
+/** The proportion of the cam's window. */
+export type CamAspect = {readonly width: number; readonly height: number};
+/** The cam of the packs sold before 2026-11-26 (sticker-pop); never in a new kit. */
+export const CAM_4X3: CamAspect = {width: 4, height: 3};
+/** The cam of every new kit (owner, 2026-11-26). */
+export const CAM_16X9: CamAspect = {width: 16, height: 9};
 
 /**
  * How far each kind's drawn frame reaches past its box, per side (measured on the sticker-pop
@@ -78,12 +89,14 @@ const slotFromBox = (kind: GridPieceKind, box: GridRect, reach: Readonly<Record<
 /**
  * The grid's pieces. The game's frame takes the height the margins, the bar row and its gutter
  * leave, and its window is the biggest 16:9 with even sides inside it (a multiple of 32×18); the
- * column takes the width that is left. The cam fills the column's width at 4:3, its height rounded
- * up to even; the chat takes the rest of the column. The bars split the game's width with the
- * gutter between them, each an even width, and the gaps absorb the remainder so the row ends on the
- * game's frame.
+ * column takes the width that is left. The cam fills the column's width at `camAspect`, its height
+ * rounded up to even; the chat takes the rest of the column. The bars split the game's width with
+ * the gutter between them, each an even width, and the gaps absorb the remainder so the row ends on
+ * the game's frame.
  */
-export const streamGrid = (tokens: GridTokens = STREAM_GRID, reach: Readonly<Record<GridPieceKind, Sides>> = GRID_REACH): StreamGrid => {
+export const streamGrid = (
+  camAspect: CamAspect, tokens: GridTokens = STREAM_GRID, reach: Readonly<Record<GridPieceKind, Sides>> = GRID_REACH,
+): StreamGrid => {
   const {width, height, margin, gutter, barHeight, barCount} = tokens;
   const rb = reach.border;
   const right = width - margin;
@@ -95,7 +108,8 @@ export const streamGrid = (tokens: GridTokens = STREAM_GRID, reach: Readonly<Rec
   const gameRight = game.frame.x + game.frame.width;
   const column = {x: gameRight + gutter, y: margin, width: right - gameRight - gutter, height: bottom - margin};
   const camWidth = 2 * Math.floor((column.width - rb.left - rb.right) / 2);
-  const cam = slotFromBox('border', {x: column.x + rb.left, y: margin + rb.top, width: camWidth, height: 2 * Math.ceil((camWidth * 3) / 8)}, reach);
+  const camHeight = 2 * Math.ceil((camWidth * camAspect.height) / camAspect.width / 2);
+  const cam = slotFromBox('border', {x: column.x + rb.left, y: margin + rb.top, width: camWidth, height: camHeight}, reach);
   const chatTop = cam.frame.y + cam.frame.height + gutter;
   const chat = slotFromFrame('chat', {x: column.x, y: chatTop, width: column.width, height: bottom - chatTop}, reach);
   const chatTall = slotFromFrame('chat', {...column}, reach);
@@ -107,12 +121,16 @@ export const streamGrid = (tokens: GridTokens = STREAM_GRID, reach: Readonly<Rec
   return {game, column, cam, chat, chatTall, bars};
 };
 
-/** The grid of the 16:9 kits, as the owner approved it. */
-export const STREAM_LAYOUT = streamGrid();
+/** The grid with the 4:3 cam, as the owner approved it on 2026-11-25: only for the packs sold with it. */
+export const STREAM_LAYOUT = streamGrid(CAM_4X3);
+
+/** The grid of every new kit: the same game, bars and tall chat, a 16:9 cam and a taller chat under it. */
+export const STREAM_LAYOUT_16X9 = streamGrid(CAM_16X9);
 
 /**
  * The named sizes the grid asks for (src/sizes.ts), by id: the game window, the column's cam, the
- * chat under it, the tall chat and an alert bar. Boxes, as every named size.
+ * chat under it, the tall chat and an alert bar, then the 16:9 cam and its chat, which a new kit ships
+ * in place of `layout-cam` and `layout-chat`. Boxes, as every named size.
  */
 export const LAYOUT_SIZES = {
   'layout-game': {kind: 'border', width: STREAM_LAYOUT.game.box.width, height: STREAM_LAYOUT.game.box.height},
@@ -120,6 +138,8 @@ export const LAYOUT_SIZES = {
   'layout-chat': {kind: 'chat', width: STREAM_LAYOUT.chat.box.width, height: STREAM_LAYOUT.chat.box.height},
   'layout-chat-tall': {kind: 'chat', width: STREAM_LAYOUT.chatTall.box.width, height: STREAM_LAYOUT.chatTall.box.height},
   'layout-bar': {kind: 'block', width: STREAM_LAYOUT.bars[0]!.box.width, height: STREAM_LAYOUT.bars[0]!.box.height},
+  'layout-cam-16x9': {kind: 'border', width: STREAM_LAYOUT_16X9.cam.box.width, height: STREAM_LAYOUT_16X9.cam.box.height},
+  'layout-chat-lg': {kind: 'chat', width: STREAM_LAYOUT_16X9.chat.box.width, height: STREAM_LAYOUT_16X9.chat.box.height},
 } as const;
 
 /**
@@ -144,6 +164,7 @@ const onMargin = (slot: GridSlot, side: GridSide, tokens: GridTokens = STREAM_GR
 const LAYOUT_SLOTS: Record<keyof typeof LAYOUT_SIZES, GridSlot[]> = {
   'layout-game': [STREAM_LAYOUT.game], 'layout-cam': [STREAM_LAYOUT.cam], 'layout-chat': [STREAM_LAYOUT.chat],
   'layout-chat-tall': [STREAM_LAYOUT.chatTall], 'layout-bar': STREAM_LAYOUT.bars,
+  'layout-cam-16x9': [STREAM_LAYOUT_16X9.cam], 'layout-chat-lg': [STREAM_LAYOUT_16X9.chat],
 };
 
 /**
@@ -163,17 +184,24 @@ const at = (size: keyof typeof LAYOUT_SIZES, slot: GridSlot, variant?: string): 
   ({size, ...(variant === undefined ? {} : {variant}), x: slot.box.x, y: slot.box.y});
 
 /**
- * The qa:kit scenes on the grid. One piece keeps its ornaments, the big window (the game, or the
- * camera of a Just Chatting stream), whose star faces the margin at full size, and the others are
- * plain, so a scene never stacks ornaments on every frame.
+ * The qa:kit scenes on a grid, its cam and the chat under it by their sizes. One piece keeps its
+ * ornaments, the big window (the game, or the camera of a Just Chatting stream), whose star faces
+ * the margin at full size, and the others are plain, so a scene never stacks ornaments on every
+ * frame.
  */
-export const GRID_SCENES: StreamScene[] = [
+const gridScenes = (layout: StreamGrid, camSize: keyof typeof LAYOUT_SIZES, chatSize: keyof typeof LAYOUT_SIZES): StreamScene[] => [
   {out: 'mock-chatting', layers: [
-    at('layout-game', STREAM_LAYOUT.game), at('layout-chat-tall', STREAM_LAYOUT.chatTall, 'plain'),
-    ...STREAM_LAYOUT.bars.map((bar) => at('layout-bar', bar, 'plain')),
+    at('layout-game', layout.game), at('layout-chat-tall', layout.chatTall, 'plain'),
+    ...layout.bars.map((bar) => at('layout-bar', bar, 'plain')),
   ]},
   {out: 'mock-gameplay', layers: [
-    at('layout-game', STREAM_LAYOUT.game), at('layout-cam', STREAM_LAYOUT.cam, 'plain'), at('layout-chat', STREAM_LAYOUT.chat, 'plain'),
-    ...STREAM_LAYOUT.bars.map((bar) => at('layout-bar', bar, 'plain')),
+    at('layout-game', layout.game), at(camSize, layout.cam, 'plain'), at(chatSize, layout.chat, 'plain'),
+    ...layout.bars.map((bar) => at('layout-bar', bar, 'plain')),
   ]},
 ];
+
+/** The scenes with the 4:3 cam, for the packs sold with it. */
+export const GRID_SCENES = gridScenes(STREAM_LAYOUT, 'layout-cam', 'layout-chat');
+
+/** The scenes of every new kit, with the 16:9 cam. */
+export const GRID_SCENES_16X9 = gridScenes(STREAM_LAYOUT_16X9, 'layout-cam-16x9', 'layout-chat-lg');
