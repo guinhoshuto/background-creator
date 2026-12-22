@@ -25,7 +25,7 @@ The first frame of seed 1 is the still the owner approved. Another `seed` moves 
 - `halftone` (0–1, default `1`): size of the printed dots; `0` leaves flat colour.
 - `grain` (0–1, default `0.5`): the still paper grain.
 
-With `transparent`, `flowers` leaves the ground between the flowers see-through; `bands` covers the whole frame.
+With `transparent`, `flowers` leaves the ground between the flowers see-through. `bands` covers the whole frame, so it refuses `transparent` and says so.
 
 ```bash
 npm run render:mp4 -- GrooveLoop --props presets/groove-flowers-orange-teal.json

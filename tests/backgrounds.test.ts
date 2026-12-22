@@ -241,7 +241,7 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
   {
     id: 'GrooveLoop (maximum speed)',
     sample: (input: unknown, frame: number, length: number): Scene =>
-      getGrooveScene(grooveLoopSchema.parse({speed: 3, transparent: true, ...(input as object)}), frame, length),
+      getGrooveScene(grooveLoopSchema.parse({pattern: 'flowers', speed: 3, transparent: true, ...(input as object)}), frame, length),
   },
   // The sized overlays list every moving piece by place (dots, dashes, comets, sparks) and wrap
   // their sheens and embers only out of sight, so the scans run with no exemption. Their own

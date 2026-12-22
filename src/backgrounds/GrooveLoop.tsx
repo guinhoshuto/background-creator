@@ -21,11 +21,14 @@ const APPROVED_SEED = 1;
 /** Where the clocks stand at frame 0, so that they never wrap on the seam; the uniforms take it off again. */
 const CLOCK_START = 0.25;
 
+/** What an alpha export of the bands would be: an opaque file, with nothing said. */
+export const BANDS_ALPHA_MESSAGE = 'The bands cover the whole frame, so there is nothing to see through: turn transparent off, or choose the flowers.';
+
 const fragmentShader = buildFragmentShader(GROOVE_GLSL);
 
 // Descriptions go before the defaults so the Studio shows them; colours stay undescribed,
 // because a description replaces the Studio colour picker with a text field.
-export const grooveLoopSchema = baseBackgroundSchema.extend({
+const grooveFields = baseBackgroundSchema.extend({
   durationSeconds: baseBackgroundSchema.shape.durationSeconds.default(12),
   seed: baseBackgroundSchema.shape.seed.default(APPROVED_SEED),
   // The ink: the outlines, and the ground behind the flowers.
@@ -45,6 +48,10 @@ export const grooveLoopSchema = baseBackgroundSchema.extend({
   grain: z.number().finite().min(0).max(1)
     .describe('Strength of the still paper grain')
     .default(0.5),
+});
+
+export const grooveLoopSchema = grooveFields.superRefine((props, context) => {
+  if (props.transparent && props.pattern === 'bands') context.addIssue({code: 'custom', path: ['transparent'], message: BANDS_ALPHA_MESSAGE});
 });
 
 export type GrooveLoopProps = z.infer<typeof grooveLoopSchema>;

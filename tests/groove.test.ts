@@ -3,8 +3,9 @@ import {createHash} from 'node:crypto';
 import {readdirSync, readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {isValidElement} from 'react';
+import {catalogFixtureAssets, planFixtures} from '../scripts/validate-fixtures';
 import {
-  GROOVE_PATTERNS, getGrooveFlowTurns, getGrooveFragmentShader, getGrooveScene, getGrooveSwayTurns, getGrooveUniforms, grooveLoopSchema,
+  BANDS_ALPHA_MESSAGE, GROOVE_PATTERNS, getGrooveFlowTurns, getGrooveFragmentShader, getGrooveScene, getGrooveSwayTurns, getGrooveUniforms, grooveLoopSchema,
 } from '../src/backgrounds/GrooveLoop';
 import {
   GROOVE_BACK_FLOWERS, GROOVE_BANDS, GROOVE_BANDS_PERIOD, GROOVE_FLOWERS, GROOVE_MERGE, GROOVE_SCHEMES, GROOVE_SLOT, GROOVE_WELLS,
@@ -67,6 +68,20 @@ test('Groove: controls accept their boundaries and reject invalid values', () =>
     for (const count of [4, 6]) assert.equal(grooveLoopSchema.safeParse({[key]: Array.from({length: count}, () => '#123456')}).success, false, `${key}: ${count}`);
   }
   assert.equal(grooveLoopSchema.safeParse({pattern: 'tracks'}).success, false);
+});
+
+test('Groove: only the flowers export alpha; the bands refuse it, and validate:exports samples them opaque', () => {
+  const refused = grooveLoopSchema.safeParse({pattern: 'bands', transparent: true});
+  assert.deepEqual(refused.error?.issues.map(({path, message}) => [path, message]), [[['transparent'], BANDS_ALPHA_MESSAGE]]);
+  assert.equal(grooveLoopSchema.safeParse({pattern: 'bands', transparent: false}).success, true);
+  assert.equal(grooveLoopSchema.safeParse({pattern: 'flowers', transparent: true}).success, true);
+  const fixtures = (props?: Record<string, unknown>) => planFixtures({
+    assets: catalogFixtureAssets(), kinds: ['background'], composition: 'GrooveLoop', presets: false, pairs: [], durationSeconds: 0.4,
+    ...(props === undefined ? {} : {props: {label: 'flowers', props}}),
+  });
+  assert.ok(fixtures().length > 0 && fixtures().every(({profile}) => !profile.transparent));
+  assert.ok(fixtures()[0]!.notes.some((note) => note.includes(BANDS_ALPHA_MESSAGE)));
+  assert.ok(fixtures({pattern: 'flowers'}).some(({profile}) => profile.transparent && profile.format === 'webm'));
 });
 
 test('Groove: the shader declares exactly the uniforms the scene delivers', () => {
