@@ -44,7 +44,8 @@ export type PresetKind = (typeof PRESET_KINDS)[number];
  * do not apply to them (tests/overlay-registry.test.ts), and every other rule of their kind does.
  */
 export const THEMED_COMPOSITIONS: readonly string[] = [
-  'CornerStoreChat', 'CornerStoreBlock', 'CornerStoreFrame', 'CornerStoreSticker', 'AirmailLoop', 'ParcelTagLoop', 'StampFrameLoop', 'LooseStampLoop',
+  'CornerStoreChat', 'CornerStoreBlock', 'CornerStoreFrame', 'CornerStoreSticker',
+  'SundayGrooveChat', 'SundayGrooveBlock', 'SundayGrooveFrame', 'SundayGrooveSticker', 'AirmailLoop', 'ParcelTagLoop', 'StampFrameLoop', 'LooseStampLoop',
 ];
 
 /** The themes every overlay, preset and pack test covers. */

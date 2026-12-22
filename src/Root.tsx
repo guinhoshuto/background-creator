@@ -32,6 +32,7 @@ const watercolor = backgroundCatalog.WatercolorLoop;
 const galaxy = backgroundCatalog.GalaxyLoop;
 const cornerStore = backgroundCatalog.CornerStoreLoop;
 const groove = backgroundCatalog.GrooveLoop;
+const sundayGroove = backgroundCatalog.SundayGrooveLoop;
 const chat = overlayCatalog.ChatLoop;
 const block = overlayCatalog.BlockLoop;
 const border = overlayCatalog.BorderLoop;
@@ -51,6 +52,10 @@ const cornerStoreChat = overlayCatalog.CornerStoreChat;
 const cornerStoreBlock = overlayCatalog.CornerStoreBlock;
 const cornerStoreFrame = overlayCatalog.CornerStoreFrame;
 const cornerStoreSticker = overlayCatalog.CornerStoreSticker;
+const sundayGrooveChat = overlayCatalog.SundayGrooveChat;
+const sundayGrooveBlock = overlayCatalog.SundayGrooveBlock;
+const sundayGrooveFrame = overlayCatalog.SundayGrooveFrame;
+const sundayGrooveSticker = overlayCatalog.SundayGrooveSticker;
 
 type MetadataProps = Pick<BaseBackgroundProps, 'durationSeconds' | 'outputFormat' | 'transparent'>
   & {width?: number; height?: number; bleed?: number};
@@ -337,6 +342,17 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(cornerStore.defaultProps)}
         calculateMetadata={({props}: {props: typeof cornerStore.defaultProps}) => metadataFor(cornerStore.id, cornerStore.schema.parse(props))}
       />
+      <Composition
+        id="SundayGrooveLoop"
+        component={sundayGroove.component}
+        schema={sundayGroove.schema}
+        defaultProps={{
+          durationSeconds: 12, seed: 1, transparent: false, backgroundColor: '#33170C', outputFormat: 'webm',
+          scene: 'waiting', scheme: 'orange-teal', pattern: 'flowers',
+        }}
+        {...getCompositionMetadata(sundayGroove.defaultProps)}
+        calculateMetadata={({props}: {props: typeof sundayGroove.defaultProps}) => metadataFor(sundayGroove.id, sundayGroove.schema.parse(props))}
+      />
     </Folder>
     {/* Sized overlays: the Studio size is the layout's canvas (box + 2·bleed), as in the export. */}
     <Folder name={kindPolicies.chat.folder}>
@@ -364,6 +380,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(cornerStoreChat.defaultProps, cornerStoreChat.getLayout(cornerStoreChat.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof cornerStoreChat.defaultProps}) => metadataFor(cornerStoreChat.id, cornerStoreChat.schema.parse(props))}
       />
+      <Composition
+        id="SundayGrooveChat"
+        component={sundayGrooveChat.component}
+        schema={sundayGrooveChat.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#F1AE2B","outputFormat":"webm" as const,"scheme":"orange-teal" as const,"width":400,"height":600,"bleed":32,"guides":false,"ornaments":"groove" as const,"ornamentOpenSides":[],"glow":0 as const,"halo":0 as const,"depth":0 as const}}
+        {...getCompositionMetadata(sundayGrooveChat.defaultProps, sundayGrooveChat.getLayout(sundayGrooveChat.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof sundayGrooveChat.defaultProps}) => metadataFor(sundayGrooveChat.id, sundayGrooveChat.schema.parse(props))}
+      />
     </Folder>
     <Folder name={kindPolicies.block.folder}>
       <Composition
@@ -390,6 +414,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(cornerStoreBlock.defaultProps, cornerStoreBlock.getLayout(cornerStoreBlock.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof cornerStoreBlock.defaultProps}) => metadataFor(cornerStoreBlock.id, cornerStoreBlock.schema.parse(props))}
       />
+      <Composition
+        id="SundayGrooveBlock"
+        component={sundayGrooveBlock.component}
+        schema={sundayGrooveBlock.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#F1AE2B","outputFormat":"webm" as const,"scheme":"orange-teal" as const,"width":640,"height":360,"bleed":32,"guides":false,"ornaments":"groove" as const,"ornamentOpenSides":[],"glow":0 as const,"halo":0 as const,"depth":0 as const,"shape":"rectangle" as const,"tone":"auto" as const,"alert":false}}
+        {...getCompositionMetadata(sundayGrooveBlock.defaultProps, sundayGrooveBlock.getLayout(sundayGrooveBlock.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof sundayGrooveBlock.defaultProps}) => metadataFor(sundayGrooveBlock.id, sundayGrooveBlock.schema.parse(props))}
+      />
     </Folder>
     <Folder name={kindPolicies.border.folder}>
       <Composition
@@ -415,6 +447,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#FFC631","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"ornaments":"store" as const,"ornamentOpenSides":[],"fit":"window" as const,"shape":"rectangle" as const,"look":"store" as const,"mask":false,"radius":8}}
         {...getCompositionMetadata(cornerStoreFrame.defaultProps, cornerStoreFrame.getLayout(cornerStoreFrame.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof cornerStoreFrame.defaultProps}) => metadataFor(cornerStoreFrame.id, cornerStoreFrame.schema.parse(props))}
+      />
+      <Composition
+        id="SundayGrooveFrame"
+        component={sundayGrooveFrame.component}
+        schema={sundayGrooveFrame.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#F1AE2B","outputFormat":"webm" as const,"scheme":"orange-teal" as const,"width":640,"height":360,"bleed":48,"guides":false,"ornaments":"groove" as const,"ornamentOpenSides":[],"glow":0 as const,"halo":0 as const,"depth":0 as const,"fit":"window" as const,"shape":"rectangle" as const,"mask":false,"radius":30}}
+        {...getCompositionMetadata(sundayGrooveFrame.defaultProps, sundayGrooveFrame.getLayout(sundayGrooveFrame.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof sundayGrooveFrame.defaultProps}) => metadataFor(sundayGrooveFrame.id, sundayGrooveFrame.schema.parse(props))}
       />
     </Folder>
     {/* Vertical overlays: the kind's fixed 1080×1920 screen, passed explicitly (the default is 1920×1080). */}
@@ -485,6 +525,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#FFC631","outputFormat":"webm" as const,"product":"can" as const}}
         {...getCompositionMetadata(cornerStoreSticker.defaultProps, stickerCanvas)}
         calculateMetadata={({props}: {props: typeof cornerStoreSticker.defaultProps}) => ({...metadataFor(cornerStoreSticker.id, cornerStoreSticker.schema.parse(props)), ...stickerCanvas})}
+      />
+      <Composition
+        id="SundayGrooveSticker"
+        component={sundayGrooveSticker.component}
+        schema={sundayGrooveSticker.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#F1AE2B","outputFormat":"webm" as const,"scheme":"orange-teal" as const,"item":"flower" as const}}
+        {...getCompositionMetadata(sundayGrooveSticker.defaultProps, stickerCanvas)}
+        calculateMetadata={({props}: {props: typeof sundayGrooveSticker.defaultProps}) => ({...metadataFor(sundayGrooveSticker.id, sundayGrooveSticker.schema.parse(props)), ...stickerCanvas})}
       />
     </Folder>
   </>

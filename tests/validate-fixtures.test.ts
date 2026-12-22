@@ -94,6 +94,7 @@ test('the real catalog: every sample of a composition without a seed resolves fo
   assert.deepEqual(seedless.map((asset) => asset.id), [
     'PenPalCrowdLoop', 'PenPalMapLoop', 'StampFrameLoop', 'AirmailLoop', 'ParcelTagLoop', 'StickerLoop', 'LooseStampLoop',
     'CornerStoreChat', 'CornerStoreBlock', 'CornerStoreFrame', 'CornerStoreSticker',
+    'SundayGrooveChat', 'SundayGrooveBlock', 'SundayGrooveFrame', 'SundayGrooveSticker',
   ]);
   const fixtures = planFixtures({assets: seedless, kinds: ASSET_KINDS, presets: false, pairs: [], durationSeconds: 0.4});
   assert.equal(new Set(fixtures.map((fixture) => fixture.asset.id)).size, seedless.length);

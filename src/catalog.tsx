@@ -15,6 +15,7 @@ import {TerminalGridLoop, terminalGridLoopSchema} from './backgrounds/TerminalGr
 import {SunburstLoop, sunburstLoopSchema} from './backgrounds/SunburstLoop';
 import {PenPalCrowdLoop, penPalCrowdLoopSchema} from './backgrounds/PenPalCrowdLoop';
 import {PenPalMapLoop, penPalMapLoopSchema} from './backgrounds/PenPalMapLoop';
+import {SundayGrooveLoop, sundayGrooveLoopSchema} from './backgrounds/SundayGrooveLoop';
 import {StickerStageLoop, stickerStageLoopSchema} from './backgrounds/StickerStageLoop';
 import {VaporwaveLoop, vaporwaveLoopSchema} from './backgrounds/VaporwaveLoop';
 import {WebGLLoop, webglLoopSchema} from './backgrounds/WebGLLoop';
@@ -31,6 +32,9 @@ import {airmailCatalogEntry, looseStampCatalogEntry, parcelTagCatalogEntry, stam
 import {
   cornerStoreBlockCatalogEntry, cornerStoreChatCatalogEntry, cornerStoreFrameCatalogEntry, cornerStoreStickerCatalogEntry,
 } from './overlays/corner-store';
+import {
+  sundayGrooveBlockCatalogEntry, sundayGrooveChatCatalogEntry, sundayGrooveFrameCatalogEntry, sundayGrooveStickerCatalogEntry,
+} from './overlays/sunday-groove';
 import type {AssetLayout} from './overlays/shared/box';
 import type {AssetMotion} from './overlays/shared/motion';
 import {stickerCatalogEntry} from './overlays/stickers';
@@ -228,6 +232,15 @@ export const backgroundCatalog = {
     // Drawn whole by one shader: WebGL2 needs ANGLE in Chrome Headless, like WebGLLoop.
     gl: 'angle',
   },
+  SundayGrooveLoop: {
+    id: 'SundayGrooveLoop',
+    kind: 'background',
+    component: SundayGrooveLoop,
+    schema: sundayGrooveLoopSchema,
+    defaultProps: sundayGrooveLoopSchema.parse({}),
+    // Its wallpaper is GrooveLoop's shader.
+    gl: 'angle',
+  },
 } as const satisfies Record<string, CatalogEntry>;
 
 /**
@@ -261,7 +274,7 @@ export type Background = (typeof backgroundCatalog)[BackgroundId];
  * its own (StampFrameLoop, AirmailLoop, ParcelTagLoop); the vertical kind (fixed
  * 1080×1920) has its frame, its safe-zone guide and two QA-only interface mocks; the sticker kind
  * (fixed 304×304) has one loose sticker. A kit whose pieces are drawn whole, not set by parameters,
- * brings compositions of its own, one per kind (Corner Store).
+ * brings compositions of its own, one per kind (Corner Store, Sunday Groove).
  */
 export const overlayCatalog = {
   ChatLoop: chatCatalogEntry,
@@ -281,6 +294,10 @@ export const overlayCatalog = {
   CornerStoreBlock: cornerStoreBlockCatalogEntry,
   CornerStoreFrame: cornerStoreFrameCatalogEntry,
   CornerStoreSticker: cornerStoreStickerCatalogEntry,
+  SundayGrooveChat: sundayGrooveChatCatalogEntry,
+  SundayGrooveBlock: sundayGrooveBlockCatalogEntry,
+  SundayGrooveFrame: sundayGrooveFrameCatalogEntry,
+  SundayGrooveSticker: sundayGrooveStickerCatalogEntry,
 } as const satisfies Record<string, CatalogEntry>;
 
 /** Every composition of every kind: the backgrounds, then the overlays. */

@@ -9,6 +9,8 @@ import {getCornerStoreScene} from '../src/backgrounds/corner-store/scene';
 import {getDotGridScene, dotGridLoopSchema} from '../src/backgrounds/DotGridLoop';
 import {getGalaxyScene, galaxyLoopSchema} from '../src/backgrounds/GalaxyLoop';
 import {getGrooveScene, grooveLoopSchema} from '../src/backgrounds/GrooveLoop';
+import {SUNDAY_GROOVE_SCENES, sundayGrooveLoopSchema} from '../src/backgrounds/SundayGrooveLoop';
+import {getSundayGrooveScene} from '../src/backgrounds/sunday-groove/scene';
 import {getTerminalGridScene, terminalGridLoopSchema} from '../src/backgrounds/TerminalGridLoop';
 import {getGeometricScene, geometricLoopSchema} from '../src/backgrounds/GeometricLoop';
 import {getGradientScene, gradientLoopSchema} from '../src/backgrounds/GradientLoop';
@@ -269,6 +271,13 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
     sample: (input: unknown, frame: number, length: number): Scene =>
       getGrooveScene(grooveLoopSchema.parse({pattern: 'flowers', speed: 3, transparent: true, ...(input as object)}), frame, length),
   },
+  // The three screens of the listening room, over the Groove wallpaper. A petal turns once a loop, so its angle starts over.
+  ...SUNDAY_GROOVE_SCENES.map((scene) => ({
+    id: `SundayGrooveLoop (${scene})`,
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getSundayGrooveScene(sundayGrooveLoopSchema.parse({scene, ...(input as object)}), frame, length),
+    seamExempt: (element: Record<string, string | number>, key: string) => element.type === 'petal' && key === 'angle',
+  })),
   // The sized overlays list every moving piece by place (dots, dashes, comets, sparks) and wrap
   // their sheens and embers only out of sight, so the scans run with no exemption. Their own
   // tests cover sizes, themes and the hole; here each runs at its defaults and at its busiest.
