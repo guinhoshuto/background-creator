@@ -6,6 +6,7 @@ import {HauntedMansionLoop, hauntedMansionLoopSchema} from './backgrounds/Haunte
 import {HauntedInteriorLoop, hauntedInteriorLoopSchema} from './backgrounds/HauntedInteriorLoop';
 import {KawaiiLoop, kawaiiLoopSchema} from './backgrounds/KawaiiLoop';
 import {CobwebLoop, cobwebLoopSchema} from './backgrounds/CobwebLoop';
+import {CornerStoreDraft, cornerStoreDraftSchema} from './backgrounds/CornerStoreDraft';
 import {ChristmasLoop, christmasLoopSchema} from './backgrounds/ChristmasLoop';
 import {DotGridLoop, dotGridLoopSchema} from './backgrounds/DotGridLoop';
 import {CheckerboardLoop, checkerboardLoopSchema} from './backgrounds/CheckerboardLoop';
@@ -189,6 +190,14 @@ export const backgroundCatalog = {
     defaultProps: galaxyLoopSchema.parse({}),
     // Drawn whole by one shader: WebGL2 needs ANGLE in Chrome Headless, like WebGLLoop.
     gl: 'angle',
+  },
+  // Phase 1 proof of the Corner Store pack: a draft, never for main.
+  CornerStoreDraft: {
+    id: 'CornerStoreDraft',
+    kind: 'background',
+    component: CornerStoreDraft,
+    schema: cornerStoreDraftSchema,
+    defaultProps: cornerStoreDraftSchema.parse({}),
   },
 } as const satisfies Record<string, CatalogEntry>;
 

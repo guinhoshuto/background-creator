@@ -18,6 +18,7 @@ const cobweb = backgroundCatalog.CobwebLoop;
 const christmas = backgroundCatalog.ChristmasLoop;
 const sunburst = backgroundCatalog.SunburstLoop;
 const stickerStage = backgroundCatalog.StickerStageLoop;
+const cornerStoreDraft = backgroundCatalog.CornerStoreDraft;
 const vaporwave = backgroundCatalog.VaporwaveLoop;
 const dotGrid = backgroundCatalog.DotGridLoop;
 const checkerboard = backgroundCatalog.CheckerboardLoop;
@@ -210,6 +211,18 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":12,"seed":23,"transparent":false,"backgroundColor":"#F5A09E","colors":["#F74CA9","#EF6AA0","#F5A09E"],"outputFormat":"webm" as const,"stageMid":0.45,"stickerColors":["#F4A66C","#F6E2E4","#E9BA67","#9AC7F2","#EE9DE6"],"accent":false,"accentColor":"#F74CA9","ink":"#4A3A69","rim":4,"backdrop":"stage" as const}}
         {...getCompositionMetadata(stickerStage.defaultProps)}
         calculateMetadata={({props}: {props: typeof stickerStage.defaultProps}) => metadataFor(stickerStage.id, stickerStage.schema.parse(props))}
+      />
+      <Composition
+        id="CornerStoreDraft"
+        component={cornerStoreDraft.component}
+        schema={cornerStoreDraft.schema}
+        defaultProps={{
+          durationSeconds: 4, seed: 33, transparent: false, backgroundColor: '#FFC631',
+          colors: ['#E4391B', '#1D37A6'], outputFormat: 'webm' as const,
+          piece: 'waiting' as const, paper: 'nudge' as const, seal: 'turn' as const, lineSpeed: 48, printSpeed: 24,
+        }}
+        {...getCompositionMetadata(cornerStoreDraft.defaultProps)}
+        calculateMetadata={({props}: {props: typeof cornerStoreDraft.defaultProps}) => metadataFor(cornerStoreDraft.id, cornerStoreDraft.schema.parse(props))}
       />
       <Composition
         id="VaporwaveLoop"
