@@ -92,23 +92,72 @@ const inkIn = ({lines, half}: Shape, {x, y, width, height}: {x: number; y: numbe
 
 const OPTIONS = SIZES.flatMap((id) => (['store', 'none'] as const).map((ornaments) => ({id, ornaments, name: `${id} ${ornaments}`})));
 
+/** The paper under the text and whatever is painted over it inside the text area. */
+const onText = (props: Props, frame: number) => {
+  const {content, box} = getCornerStoreBlockLayout(props), shapes = shapesOf(draw(props, frame), props.bleed);
+  const text = {...content!, x: content!.x - box.x, y: content!.y - box.y};
+  assert.ok(shapes.length > 8);
+  const paper = shapes.filter(({fill, lines}) => fill !== 'none' && lines.some((line) => inside(line, text.x + text.width / 2, text.y + text.height / 2))).at(-1)!;
+  // The pack's label and the cap's disc cover what is printed below them.
+  return {paper: paper.fill, ink: shapes.slice(shapes.indexOf(paper)).filter((shape) => inkIn(shape, text)).map(({fill, stroke}) => `${fill} ${stroke}`)};
+};
+
 // ---- every piece
 
 test('corner store blocks: no dot, line or ornament ever enters the text area, which lies on one flat paper', () => {
   for (const {id, ornaments, name} of OPTIONS) {
-    const props = named(id, {ornaments}), {content, box} = getCornerStoreBlockLayout(props);
-    const text = {...content!, x: content!.x - box.x, y: content!.y - box.y};
+    const props = named(id, {ornaments}), expected = {label: GREEN, title: CREAM}[id] ?? (props.width >= 2 * props.height ? RED : CREAM);
     for (const frame of [0, 100, 333]) {
-      const shapes = shapesOf(draw(props, frame), props.bleed);
-      assert.ok(shapes.length > 8, name);
-      const under = shapes.filter(({fill, lines}) => fill !== 'none' && lines.some((line) => inside(line, text.x + text.width / 2, text.y + text.height / 2)));
-      // The pack's label and the cap's disc cover what is printed below them.
-      const over = shapes.slice(shapes.indexOf(under.at(-1)!)).filter((shape) => inkIn(shape, text));
-      assert.deepEqual(over.map(({fill, stroke}) => `${fill} ${stroke}`), [], `${name}, frame ${frame}`);
-      const paper = {label: GREEN, title: CREAM}[id] ?? (props.width >= 2 * props.height ? RED : CREAM);
-      assert.equal(under.at(-1)!.fill, paper, `${name}: the paper under the text`);
+      const {paper, ink} = onText(props, frame);
+      assert.deepEqual(ink, [], `${name}, frame ${frame}`);
+      assert.equal(paper, expected, `${name}: the paper under the text`);
     }
   }
+});
+
+test('corner store coupon: one whose candy would lie on the text is refused, and every accepted one keeps them apart', () => {
+  const issues = (input: object) => cornerStoreBlockSchema.safeParse({shape: 'rectangle', bleed: 32, ...input}).error?.issues.map(({path, message}) => `${path.join('.')}: ${message}`) ?? [];
+  assert.deepEqual(issues({width: 1000, height: 80}),
+    ['ornaments: The candy covers the text of a 1000×80 coupon: use ornaments none, or a size that keeps them apart (lower-third is 1200×160).']);
+  assert.deepEqual(issues({width: 300, height: 96}),
+    ['ornaments: The candy covers the text of a 300×96 coupon: use ornaments none, or a size that keeps them apart (label is 480×96).']);
+  for (const [width, height] of [[300, 150], [400, 112], [462, 96], [1000, 96], [1200, 100]]) assert.equal(issues({width, height}).length, 1, `${width}×${height}`);
+  // The ways out, the grid's coupon, whose candy hangs below the text, and the two versions without a candy.
+  const free = [
+    {width: 1000, height: 80, ornaments: 'none'}, {width: 300, height: 96, ornaments: 'none'}, {width: 300, height: 96, ornamentOpenSides: ['bottom']},
+    {width: 300, height: 96, bleed: 0}, {width: 300, height: 78}, {width: 464, height: 96}, {width: 1000, height: 102}, {width: 998, height: 80},
+  ];
+  for (const input of free) assert.deepEqual(issues(input), [], JSON.stringify(input));
+  // A flat coupon has no candy, but the bleed its alert asks for would bring one back onto the text: the way out counts it.
+  const panel = {...sizeProps(getSize('twitch-panel')), alert: true, durationSeconds: 5};
+  assert.match(issues(panel).join(), /^alert: .*raise bleed to 20 with ornaments none, or turn alert off\.$/);
+  assert.deepEqual(issues({...panel, bleed: 20, ornaments: 'none'}), []);
+  // The rule against the drawing, where each version of it is tightest.
+  for (const [width, height] of [[464, 80], [464, 96], [464, 220], [480, 96], [998, 80], [1000, 102], [1000, 104], [1000, 200], [1000, 202], [1300, 102]] as const) {
+    const props = parse({width, height, bleed: 32});
+    assert.ok(candyOf(props), `${width}×${height} has its candy`);
+    assert.deepEqual(onText(props, 0).ink, [], `${width}×${height}`);
+  }
+});
+
+test('corner store blocks: each drawing changes version at its own measure', () => {
+  const text = (width: number, height: number, more: object = {}) => {
+    const {x, y, ...size} = getCornerStoreBlockLayout(parse({width, height, bleed: 32, ornaments: 'none', ...more})).content!;
+    return [x - 32, y - 32, size.width, size.height];
+  };
+  assert.deepEqual([text(600, 78), text(600, 80)], [[103, 10, 407, 58], [118, 17, 392, 46]], 'a low coupon is the small one');
+  assert.deepEqual([text(998, 160), text(1000, 160)], [[194, 17, 654, 126], [194, 17, 638, 126]], 'a wide one has the bar code');
+  assert.deepEqual([text(198, 198, {shape: 'circle'}), text(200, 200, {shape: 'circle'})], [[52, 52, 94, 94], [58, 58, 84, 84]], 'a small cap has a plain disc');
+  const candy = (width: number, height: number, more: object = {}) => candyOf(parse({width, height, bleed: 32, ...more}))?.scale ?? null;
+  assert.deepEqual([candy(600, 78), candy(600, 80)], [null, 0.56], 'a low coupon has no candy');
+  assert.deepEqual([candy(998, 160), candy(1000, 160)], [0.56, 0.88], 'a wide one has a larger candy');
+  assert.deepEqual([candy(1200, 200), candy(1200, 202)], [0.88, 1], 'and a tall wide one the largest');
+  assert.deepEqual([candy(198, 198, {shape: 'circle'}), candy(200, 200, {shape: 'circle'})], [null, 0.8], 'a small cap has no candy');
+  assert.deepEqual([candy(400, 400, {shape: 'circle'}), candy(402, 402, {shape: 'circle'})], [0.8, 1.05], 'a large one has a larger candy');
+});
+
+test('corner store blocks: each frame is a new drawing, so nothing of the one before stays on screen', () => {
+  assert.equal(CornerStoreBlockFrame({props: named('label'), frame: 7, durationInFrames: 720}).key, '7');
 });
 
 test('corner store blocks: the text areas of the three drawings', () => {

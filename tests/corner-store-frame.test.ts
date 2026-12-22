@@ -246,6 +246,10 @@ test('short awning: all of it above the window, and on the grid clear of the cam
     assert.deepEqual([-47, -48].map((y) => paint(700, y)), [BLUE, null], `${id}: top`);
   }
   assert.equal(picture(frame('gameplay', {ornaments: 'none'}))(700, -44), null);
+  // Both sold sizes take 15; a width of its own shows the scallop's: one per 98 px of window, to an odd count.
+  const own = frame('gameplay', {width: 1320});
+  assert.equal(swings(own, 0).length, 13);
+  assert.deepEqual(middles(-43, 1363, 13).map((x) => picture(own)(x, -12)), Array.from({length: 13}, (_, i) => (i % 2 ? CREAM : RED)));
 });
 
 test('awning: each scallop swings to the right first and lifts, 0.06 of a sway after the one before', () => {
@@ -284,6 +288,8 @@ test('monitor: the light sits on the wide band, on at frame 0 and off half a sec
   for (const [props, x, y] of [[frame('webcam-16x9'), 636, 380], [frame('layout-cam-16x9'), 330, -19], [frame('layout-cam'), 330, -19]] as const) {
     assert.deepEqual([0, 30, 60].map((at) => picture(props, at)(x, y)), [RED, '#5E1A2E', RED]);
     assert.match(markup(props, 30), /<circle [^>]*fill="#E4391B" opacity="0"\/>/);
+    // Halfway between the two, going off and coming back: frame 0 sits in the middle of the light's half second.
+    for (const at of [15, 45]) assert.match(markup(props, at), /<circle [^>]*fill="#E4391B" opacity="0\.5"\/>/, `frame ${at}`);
   }
 });
 
@@ -327,6 +333,21 @@ test('mirror: four red segments on the diagonals and a glint on the upper left',
   assert.deepEqual([-0.03, 0.03, 0.15, 0.27, 0.33].map((up) => at(Math.PI + up)), [CREAM, WHITE, WHITE, WHITE, CREAM]);
   assert.deepEqual([201, 206, 212, 226, 229.5, 230.5].map((r) => paint(200 - r, 200)), [BLUE_DARK, BLUE_DARK, CREAM, BLUE, BLUE, null]);
   assert.equal(paint(...polar(200, 236, Math.PI / 4)), SHADE);
+});
+
+test('round frames: the light body stops 2 px under the dark ring, with no edge of its own at the window', () => {
+  for (const look of ['store', 'checker'] as const) {
+    for (const [id, c] of [['webcam-round-sm', 140], ['webcam-round', 200], ['webcam-round-lg', 280]] as const) {
+      const shapes = shapesOf(markup(frame(id, {ornaments: 'none', look})), 48);
+      const light = shapes.filter(({fill}) => fill === CREAM || fill === RED), dark = shapes.filter(({stroke}) => stroke === BLUE_DARK || stroke === BLUE);
+      for (let i = 0; i < 40; i++) {
+        const at = (r: number) => polar(c, c + r, i / 6.3);
+        assert.deepEqual([0.3, 1.7].map((r) => paintIn(light, ...at(r), true)), [null, null], `${id} ${look}: light under the ring's edge`);
+        assert.notEqual(paintIn(light, ...at(2.3), true), null, `${id} ${look}: the body starts under the ring`);
+        assert.notEqual(paintIn(dark, ...at(0.3), true), null, `${id} ${look}: the ring starts at the window`);
+      }
+    }
+  }
 });
 
 test('round checker: an even count of cells, the two rows opposed all the way round', () => {
@@ -445,6 +466,12 @@ test('the loop closes at every duration: frame N is frame 0, and nothing changes
       const into = step(before![i]!.value, value), out = step(value, after![i]!.value);
       assert.ok(Math.abs(into - out) < 1e-3, `motion ${i}: ${into} before the seam, ${out} after`);
     });
+  }
+});
+
+test('each frame mounts a new canvas, so none keeps the drawing of the one before', () => {
+  for (const props of [frame('webcam-16x9'), cornerStoreFrameSchema.parse(getCornerStoreMask(frame('webcam-round'))!)]) {
+    assert.deepEqual([3, 4].map((at) => CornerStoreFrameArt({props, frame: at, durationInFrames: 720}).key), ['3', '4']);
   }
 });
 

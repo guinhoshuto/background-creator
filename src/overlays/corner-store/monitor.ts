@@ -2,7 +2,7 @@
 // the arm that holds it, from a flange on the wall or, on the grid's ceiling version, from the scene's top.
 import {BLUE, BLUE_DARK, CREAM, boxPath, clipEvenOdd, halftone, keepArt, linearTone, path, roundRectPath} from './ink';
 import {isGrid} from './layout';
-import {ARM_CEILING_TOP, ARM_FLANGE_TOP, bodySides, cameraContour, cameraShadow, isCeiling, linePath} from './layout-frame';
+import {ARM_CEILING_TOP, ARM_FLANGE_TOP, bodySides, cameraContour, cameraShadow, CORNER_SEAL, isCeiling, linePath} from './layout-frame';
 import {blinkAt, sealAngle, type Clock} from './motion';
 import {cameraSeal, ceilingArm, flatShadow, holed, light, lightAt, outsideWindow, runningLine, runningLineAt, sealAt} from './parts';
 import type {CornerStoreFrameProps} from './schema';
@@ -28,7 +28,7 @@ const monitorArt = keepArt('monitor', (w: number, h: number, grid: boolean, end:
       + path(`M${strokeX} ${bandY}h${grid ? 26 : 40}M${grid ? 44 : 56} ${bandY}h${grid ? 10 : 14}`, 'none', BLUE, 4),
     led: light(w - (grid ? 10 : 4), bandY, grid ? 4 : 5, 'red'),
     // On the grid that corner faces the scene's edge, and the monitor goes without the seal.
-    seal: end === 'none' || grid ? null : cameraSeal(w + 20, -19, 22.5, 6),
+    seal: end === 'none' || grid ? null : cameraSeal(w + CORNER_SEAL.x, CORNER_SEAL.y, CORNER_SEAL.radius, CORNER_SEAL.dot),
   };
 });
 

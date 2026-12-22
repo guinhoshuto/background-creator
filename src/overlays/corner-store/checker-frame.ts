@@ -4,8 +4,8 @@ import {
   BLUE, CREAM, RED, boxPath, circle, circlePath, clipEvenOdd, keepArt, outline, path, ringSlicePath, wholeChecker,
 } from './ink';
 import {isGrid} from './layout';
-import {bodySides, cameraContour, cameraShadow, linePath} from './layout-frame';
-import {roundSeal} from './mirror';
+import {bodySides, cameraContour, cameraShadow, CORNER_SEAL, GRID_SEAL, linePath} from './layout-frame';
+import {roundSeal, UNDER_RING} from './mirror';
 import {sealAngle, type Clock} from './motion';
 import {SHADOW, cameraSeal, flatShadow, holed, outsideWindow, runningLine, runningLineAt, sealAt} from './parts';
 import type {CornerStoreFrameProps} from './schema';
@@ -14,13 +14,14 @@ const checkerArt = keepArt('checker', (w: number, h: number, grid: boolean, orna
   const {left, top, right, bottom} = bodySides('checker', grid);
   const contour = cameraContour(grid), half = contour / 2, edge = grid ? 4 : 6;
   const shell = linePath('checker', grid, w, h), window = boxPath(0, 0, w, h);
+  const {x, y, radius, dot} = grid ? GRID_SEAL : CORNER_SEAL;
   return {
     under: outsideWindow(w, h, false, flatShadow(shell, cameraShadow(grid)))
       + clipEvenOdd(shell + window, wholeChecker(half - left, half - top, w + left + right - contour, h + top + bottom - contour, grid ? 9 : 12, CREAM, RED))
       + path(shell, 'none', BLUE, contour),
     line: runningLine(shell, contour),
     over: holed(boxPath(-edge, -edge, w + 2 * edge, h + 2 * edge), window, BLUE),
-    seal: !ornaments ? null : grid ? cameraSeal(w + 13, -13, 18, 5) : cameraSeal(w + 20, -19, 22.5, 6),
+    seal: ornaments ? cameraSeal(w + x, y, radius, dot) : null,
   };
 });
 
@@ -35,7 +36,7 @@ const roundCheckerArt = keepArt('round-checker', (size: number, ornaments: boole
     }
   }
   return {
-    under: outsideWindow(size, size, true, flatShadow(circlePath(c, c, c + 32), SHADOW)) + holed(rim, circlePath(c, c, c), CREAM) + path(red, RED)
+    under: outsideWindow(size, size, true, flatShadow(circlePath(c, c, c + 32), SHADOW)) + holed(rim, circlePath(c, c, c + UNDER_RING), CREAM) + path(red, RED)
       + path(rim, 'none', BLUE, 6),
     line: runningLine(rim, 6),
     over: circle(c, c, c + 3, 'none', outline(BLUE, 6)),

@@ -10,7 +10,7 @@ import {
 import {boxPath, circlePath, roundRectPath} from './ink';
 import {farthest, inFile, isGrid, maxSides, refineArea, refineReach, wholeSides} from './layout';
 import {LINE_PERIOD, LINE_SPEED, travel} from './motion';
-import {pathLength, runningLine} from './parts';
+import {SHADOW, pathLength, runningLine} from './parts';
 import {cornerStoreFrameFields, type CornerStoreFrameProps} from './schema';
 
 type PieceProps = Pick<CornerStoreFrameProps, 'width' | 'height' | 'fit' | 'shape' | 'look'>;
@@ -70,6 +70,12 @@ export const cameraContour = (grid: boolean) => (grid ? 5 : 6);
 export const cameraShadow = (grid: boolean) => (grid ? 6 : 9);
 export const DOOR_SHADOW = 12;
 
+/** The small seal on a camera's top right corner: its center from that corner of the window, its radius and its dot's. */
+export const CORNER_SEAL = {x: 20, y: -19, radius: 22.5, dot: 6};
+export const GRID_SEAL = {x: 13, y: -13, radius: 18, dot: 5};
+/** On a round camera it sits on the upper right diagonal, its center `out` px out of the window. */
+export const ROUND_SEAL = {out: 38, radius: 24, dot: 6.5};
+
 /**
  * The closed outline the second blue runs along, to the middle of its stroke: a camera frame's own
  * outline, or the thin light line drawn inside the door and the full screen, which have none.
@@ -94,21 +100,21 @@ const shadedBody = (props: ReachProps): Sides => {
   if (piece === 'screen') return body;
   // The door's outline is its body, and its handle stands 40 px out with its own shadow.
   if (piece === 'door') return {...body, right: 40, bottom: body.bottom + DOOR_SHADOW};
-  if (piece === 'mirror' || piece === 'round-checker') return {...body, right: body.right + 9, bottom: body.bottom + 9};
+  if (piece === 'mirror' || piece === 'round-checker') return {...body, right: body.right + SHADOW, bottom: body.bottom + SHADOW};
   const grid = isGrid(props);
   const shadow = cameraShadow(grid) - cameraContour(grid) / 2;
   return {...body, right: body.right + shadow, bottom: body.bottom + shadow};
 };
 
-/** The small seal on a camera's top right corner: its center, its radius and the shadow it drops. */
+/** How far the seal goes past the window, with the 4 px shadow it drops. */
 const sealReach = (props: ReachProps): Sides => {
-  const at = (x: number, y: number, radius: number): Sides => ({left: 0, top: radius - y, right: x + radius + 4, bottom: 0});
+  const at = ({x, y, radius}: {x: number; y: number; radius: number}): Sides => ({left: 0, top: radius - y, right: x + radius + 4, bottom: 0});
   if (props.shape === 'circle') {
     const center = props.width / 2;
-    const diagonal = (center + 38) * Math.SQRT1_2 - center;
-    return at(diagonal, -diagonal, 24);
+    const diagonal = (center + ROUND_SEAL.out) * Math.SQRT1_2 - center;
+    return at({x: diagonal, y: -diagonal, radius: ROUND_SEAL.radius});
   }
-  return isGrid(props) ? at(13, -13, 18) : at(20, -19, 22.5);
+  return at(isGrid(props) ? GRID_SEAL : CORNER_SEAL);
 };
 
 const ornamentReach = (props: ReachProps): Sides => {

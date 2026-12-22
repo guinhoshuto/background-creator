@@ -101,6 +101,11 @@ test('corner store stickers: the composition draws the product, flat and without
   }
 });
 
+test('corner store stickers: the drawing remounts every frame, so a render tab rasters it whole', () => {
+  const canvas = CornerStoreStickerFrame({props: cornerStoreStickerSchema.parse({}), frame: 7, durationInFrames: 720});
+  assert.equal(canvas.key, '7');
+});
+
 const BASELINE_FILE = fileURLToPath(new URL('__snapshots__/corner-store-sticker.json', import.meta.url));
 
 test('corner store stickers: every product draws as approved', () => {

@@ -140,6 +140,17 @@ const CANDY_BELOW = {along: 70, across: 25.9};
 /** Half the candy's outline, and the flat shadow it drops right and down. */
 const CANDY_LINE = 2.5;
 const CANDY_SHADOW = 5;
+/** How far left of its center the candy on a top edge still covers the paper at the height of the text, line aside, at scale 1. */
+const CANDY_OVER_TEXT = 64;
+
+/** Whether the coupon's candy lies on its text: in a narrow or a wide and low coupon, the corner it sits on is not clear of the area. */
+const candyOnText = (props: ReachProps): boolean => {
+  const {small, big, text} = couponGeometry(props);
+  // A candy on the grid hangs below the text.
+  if (small || isFlat(props) || props.ornaments === 'none' || isGrid(props)) return false;
+  const {x, scale} = couponCandy(props, big, false);
+  return x - CANDY_OVER_TEXT * scale - CANDY_LINE < text.x + text.width;
+};
 
 const couponReach = (props: ReachProps): Sides => {
   const {small, big} = couponGeometry(props);
@@ -199,8 +210,19 @@ const refineCouponAlert = (props: CornerStoreBlockProps, context: z.RefinementCt
   const need = alertReach(props);
   if (need <= props.bleed) return;
   // A file without bleed holds the flat coupon; with one, it gains its shadow and its candy, so the way out counts them.
-  const bleed = minBleedFor(alertReach({...props, bleed: Math.max(props.bleed, 2)}));
-  issue('alert', `At its ${ALERT_MAX_SCALE}× pop the alert reaches ${Math.ceil(need)} px past the box and the bleed is ${props.bleed} px: raise bleed to ${bleed}, or turn alert off.`);
+  const raised = {...props, bleed: Math.max(props.bleed, 2)};
+  // With a bleed the candy would come back onto the text of this box, which is refused too.
+  const plain = candyOnText(raised);
+  const bleed = minBleedFor(alertReach(plain ? {...raised, ornaments: 'none'} : raised));
+  issue('alert', `At its ${ALERT_MAX_SCALE}× pop the alert reaches ${Math.ceil(need)} px past the box and the bleed is ${props.bleed} px: raise bleed to ${bleed}${plain ? ' with ornaments none' : ''}, or turn alert off.`);
+};
+
+const refineCandy = (props: CornerStoreBlockProps, context: z.RefinementCtx) => {
+  if (blockPiece(props) !== 'coupon' || !candyOnText(props)) return;
+  context.addIssue({
+    code: 'custom', path: ['ornaments'],
+    message: `The candy covers the text of a ${props.width}×${props.height} coupon: use ornaments none, or a size that keeps them apart (${couponGeometry(props).big ? 'lower-third is 1200×160' : 'label is 480×96'}).`,
+  });
 };
 
 /** The colors each piece does not come in, with the way out. */
@@ -234,5 +256,6 @@ export const cornerStoreBlockSchema = cornerStoreBlockFields.superRefine((props,
   refineArea(blockText(props), MIN_BLOCK_TEXT, 'the text',
     {coupon: 'label-sm is 320×64', pack: 'card is 640×360', cap: 'circle-sm is 160×160'}[blockPiece(props)], context);
   refineReach(props, blockReach(props), blockReach({...props, ornaments: 'none'}), context);
+  refineCandy(props, context);
   if (props.alert) refineCouponAlert(props, context);
 });

@@ -4,7 +4,7 @@ import {TAU, createSeededRandom, randomBetween} from '../../loop';
 import {NUDGE_PX, SWAY_SECONDS, blinkAt, nudgeAt, sealAngle, travel, turnOf, wholeCycles, type Clock} from '../../overlays/corner-store/motion';
 import type {PriceTag} from '../../overlays/corner-store/products';
 import type {CornerStoreLoopProps} from '../CornerStoreLoop';
-import {BELT_PERIOD, BELT_SPEED, STORE_SHELVES, storeArt, storeAt} from './store';
+import {BELT_FRONT, BELT_PERIOD, BELT_SPEED, STORE_SHELVES, storeArt, storeAt} from './store';
 import {WAITING_SHELVES, waitingArt, waitingAt} from './waiting';
 
 export type CornerStoreElement = Record<string, string | number> & {type: string; opacity: number};
@@ -25,7 +25,7 @@ const storeScene = (props: CornerStoreLoopProps, clock: Clock): CornerStoreEleme
   return [
     ...shelvesOf(STORE_SHELVES),
     ...tagsOf(tags, (index) => TAG_SWING * Math.sin(sway + lags[index]!)),
-    {type: 'belt', x: travel(clock, BELT_SPEED, BELT_PERIOD).offset, y: 1060, opacity: 1},
+    {type: 'belt', x: travel(clock, BELT_SPEED, BELT_PERIOD).offset, y: BELT_FRONT, opacity: 1},
   ];
 };
 

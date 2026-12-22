@@ -35,22 +35,59 @@ const has = (svg: string, x: number, y: number, angle: number, scale: number) =>
   placed(svg).some((it) => it.x === x && it.y === y && it.angle === angle && it.scale === scale);
 
 test('the shelves are at the approved heights, one board each', () => {
-  for (const [scene, heights, thick] of [['store', [232, 452, 672, 892], 18], ['waiting', [366, 618, 870], 22]] as const) {
+  for (const [scene, heights, thick] of [['store', [262, 542, 822], 18], ['waiting', [366, 618, 870], 22]] as const) {
     assert.deepEqual(elements(scene, 'shelf').map(({y}) => y), heights);
     const boards = [...layers(scene).back.matchAll(new RegExp(`<path d="M-10 (\\d+)h1940v${thick}h-1940z"`, 'g'))].map(([, y]) => Number(y));
     assert.deepEqual(boards, heights);
   }
 });
 
+type Stocked = {x: number; shape: string; color: string};
+/** The products of one shelf, left to right: the outline tells which product it is, the first shop colour which one of them. */
+const stocked = (seed: number, y: number): Stocked[] =>
+  layers('store', 0, seed).back.split(/(?=<g transform="translate\(-?[\d.]+ -?[\d.]+\) rotate\(-?[\d.]+\) scale\((?:0\.[7-9]|1\.[01])\d*\)">)/).slice(1)
+    .map((drawing) => ({
+      ...placed(drawing)[0]!, shape: / d="([^"]+)"/.exec(drawing)![1]!, color: /fill="(#E4391B|#3E9B4A|#FF8A1E)"/.exec(drawing)![1]!,
+    }))
+    .filter((it) => it.y === y).sort((a, b) => a.x - b.x);
+
 test('no shelf is empty anywhere across the store, whatever the seed', () => {
   for (const seed of [21, 1, 2, 3, 33, -7, 2026]) {
-    const products = placed(layers('store', 0, seed).back).filter(({scale}) => scale > 0.6);
-    for (const y of [232, 452, 672, 892]) {
-      const row = products.filter((it) => it.y === y).map(({x}) => x).sort((a, b) => a - b);
-      assert.ok(row[0]! < 20 && row.at(-1)! > 1880, `seed ${seed}, shelf ${y}: products reach both ends`);
-      row.forEach((x, i) => { if (i) assert.ok(x - row[i - 1]! < 150, `seed ${seed}, shelf ${y}: a hole before x ${x}`); });
+    for (const y of [262, 542, 822]) {
+      const row = stocked(seed, y).map(({x}) => x);
+      // Nothing stands right behind the giant can, where a cap would peep over its lid.
+      assert.ok(y === 822 ? row[0]! > 270 && row[0]! < 445 : row[0]! < 20, `seed ${seed}, shelf ${y}: starts at ${row[0]}`);
+      assert.ok(row.at(-1)! > 1860, `seed ${seed}, shelf ${y}: ends at ${row.at(-1)}`);
+      row.forEach((x, i) => { if (i) assert.ok(x - row[i - 1]! < 180, `seed ${seed}, shelf ${y}: a hole before x ${x}`); });
     }
   }
+});
+
+test('the shelves are varied, whatever the seed', () => {
+  for (const seed of [21, 5, 33, ...Array.from({length: 40}, (_, i) => 100 + i)]) {
+    const rows = [262, 542, 822].map((y) => stocked(seed, y));
+    rows.forEach((row, level) => row.forEach((it, i) => {
+      const next = row[i + 1], where = `seed ${seed}, shelf ${level + 1}, x ${it.x}`;
+      // The next one is one more of the same, or another product in another colour.
+      if (next) assert.equal(it.shape === next.shape, it.color === next.color, where);
+      for (const under of rows[level + 1] ?? []) {
+        if (under.shape === it.shape && under.color === it.color) assert.ok(Math.abs(under.x - it.x) > 80, `${where}: the same one is right under it`);
+      }
+    }));
+  }
+});
+
+test('the store fills the screen: big products under the board above, and the shade of each board on the wall', () => {
+  const {back} = layers('store');
+  // A bottle, the tallest, is 190 px at shelf scale 1: 19 px of wall over it.
+  assert.ok(placed(back).some(({scale}) => scale === 0.58 * 1.28));
+  for (const y of [262, 542, 822]) {
+    const board = back.indexOf(`<path d="M-10 ${y}h1940v18h-1940z"`), shade = back.slice(0, board);
+    const dots = [...shade.matchAll(/M(-?[\d.]+) (-?[\d.]+)h\.01/g)].map(([, , at]) => Number(at)).filter((at) => at > y + 30 && at < y + 60);
+    assert.ok(dots.length > 400, `${dots.length} dots under the board at ${y}`);
+  }
+  // The counter: its far edge, over a blue top that goes on behind the checks.
+  assert.ok(back.endsWith('<rect x="0" y="974" width="1920" height="106" fill="#1D37A6"/><rect x="0" y="974" width="1920" height="6" fill="#122475"/>'), back.slice(-160));
 });
 
 test('the seed shuffles the shelves and nothing else', () => {
@@ -67,15 +104,37 @@ test('the seed shuffles the shelves and nothing else', () => {
 
 test('the giants stand where they were approved, in front of the shelves and of what moves', () => {
   const store = layers('store'), waiting = layers('waiting');
-  assert.ok(has(store.front, -122, 1016, 0, 2.45), 'the store can');
-  assert.ok(has(store.front, 1908, 1488, 0, 1.9), 'the store bowl');
-  // The chopsticks are under the bowl.
-  assert.ok(store.front.includes('M1838 1114L1948 782l14 6L1858 1120z'));
-  assert.ok(store.front.indexOf('M1838 1114') < store.front.indexOf('translate(1908 1488)'));
+  assert.ok(has(store.front, 74, 1150, 7, 2.75), 'the store can');
+  assert.ok(has(store.front, 1716, 1292, -4, 1.85), 'the store bowl');
+  // Each over a flat blue shadow.
+  for (const [x, y, angle, scale] of [[94, 1164, 7, 2.75], [1736, 1306, -4, 1.85]]) {
+    const shadow = store.front.split(`<g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})">`)[1]!.split('<g transform="translate(')[0]!;
+    assert.deepEqual([...new Set(shadow.match(/#[0-9A-F]{6}/gi))], ['#1D37A6']);
+  }
+  // The can's contour is drawn again a little to the right, over the red that misses it.
+  assert.ok(store.front.includes('<g transform="translate(74 1150) rotate(7) scale(2.75)"><path d="M55 -194q10 6 8 16v158q0 12 -10 18" fill="none" stroke="#1D37A6"'));
+  // The chopsticks stand in the bowl, with one wave of noodles in front of their ends.
+  const order = ['translate(1716 1292)', 'M1838 900L1932 612', 'M1882 906L1978 640', 'M1812 906q30 -28'].map((part) => store.front.indexOf(part));
+  assert.ok(order.every((at, i) => at > (order[i - 1] ?? 0)), `bowl, chopsticks, noodles: ${order}`);
   assert.ok(has(waiting.front, 250, 1130, -3, 1.86), 'the waiting bowl');
   assert.ok(has(waiting.front, 1690, 1216, 9, 4.35), 'the waiting can');
   for (const {back, moving} of [store, waiting]) assert.ok(placed(back + moving).every(({scale}) => scale <= 1.8), 'a giant is only in front');
-  assert.ok(store.back.includes('d="M-10 892h1940v18h-1940z"') && !store.front.includes('M-10 892'));
+  assert.ok(store.back.includes('d="M-10 822h1940v18h-1940z"') && !store.front.includes('M-10 822'));
+});
+
+test('the contour of the register\'s lid is over its dots', () => {
+  const lid = [...layers('waiting').back.matchAll(/<path d="M584 868H1332L1376 930V938H540V930z" fill="([^"]+)" stroke="([^"]+)" stroke-width="(\d+)"/g)];
+  assert.deepEqual(lid.map(([, fill, stroke, width]) => [fill, stroke, width]).at(-1), ['none', '#1D37A6', '8']);
+  assert.equal(lid.length, 2);
+});
+
+test('the shop as sold: the yellow wall, seed 21, the store, and each still layer on its own compositor layer', () => {
+  const props = cornerStoreLoopSchema.parse({});
+  assert.deepEqual([props.backgroundColor, props.seed, props.scene], ['#FFC631', 21, 'store']);
+  const markup = renderToStaticMarkup(CornerStoreLoopFrame({props, frame: 0, durationInFrames: FRAMES}));
+  assert.match(markup, /^<div style="[^"]*background(-color)?:#FFC631/);
+  assert.deepEqual([...markup.matchAll(/<svg [^>]*>/g)].map(([tag]) => tag.includes('will-change:transform')), [true, false, true]);
+  assert.equal(markup.match(/will-change:transform/g)!.length, 2);
 });
 
 test('the frame draws the back, then what moves, then the front', () => {
@@ -116,7 +175,7 @@ const belt = (frame: number) => {
     depth += tag.startsWith('</') ? -1 : 1;
     assert.ok(depth > 0, 'the belt is one group');
   }
-  return {x: Number(x), body: body!, products: placed(body!).filter(({x: at, y}) => y > 1070 && y < 1090 && at > -700)};
+  return {x: Number(x), body: body!, products: placed(body!).filter(({x: at, y}) => y > 1020 && y < 1045 && at > -700)};
 };
 
 test('the belt runs to the right at 44 px/s, products and checks together, at the same speed over the seam', () => {
@@ -129,25 +188,28 @@ test('the belt runs to the right at 44 px/s, products and checks together, at th
   }
   const {body, products} = belt(300);
   assert.equal(body, belt(0).body);
-  assert.match(body, /M-528 1060h2464v22h-2464z/);
+  assert.match(body, /M-528 1036h2464v44h-2464z/);
   // One period to the right the products are the same, so the seam is a step like any other.
   const key = ({x, y, angle, scale}: Placed) => [x, y, angle, scale].join(' '), all = new Set(products.map(key));
   const visible = products.filter(({x}) => x > -100 && x < 2020);
-  assert.ok(visible.length >= 18, `${visible.length} products on the belt`);
+  assert.ok(visible.length >= 38, `${visible.length} products on the belt`);
   for (const it of visible) assert.ok(all.has(key({...it, x: it.x - 528})), `${key(it)} has a copy one period back`);
-  // The checks repeat every 22 px, 24 times a period.
-  const checks = [...body.matchAll(/M(-?[\d.]+) 1060\.00h11\.00v11\.00/g)].map(([, x]) => Number(x));
-  assert.deepEqual(checks.slice(0, 2), [-517, -495]);
-  assert.ok(checks.includes(-517 + 528) && Math.max(...checks) >= 1920 - 11);
+  // The checks repeat every 44 px, 12 times a period.
+  const checks = [...body.matchAll(/M(-?[\d.]+) 1036\.00h22\.00v22\.00/g)].map(([, x]) => Number(x));
+  assert.deepEqual(checks.slice(0, 2), [-506, -462]);
+  assert.ok(checks.includes(-506 + 528) && Math.max(...checks) >= 1920 - 44);
 });
 
 test('no two alike stand together on the belt', () => {
-  const row = belt(0).products.filter(({x}) => x > 0 && x < 528).sort((a, b) => a.x - b.x).map(({x, y, scale}) => [x, y, scale]);
+  const row = belt(0).products.filter(({x}) => x > 0 && x < 528).sort((a, b) => a.x - b.x).map(({x, y, angle, scale}) => [x, y, angle, scale]);
   assert.deepEqual(row, [
-    [122, 1080, 0.36], [250, 1077, 0.56], [338, 1078, 0.34], [420, 1080, 0.4], [516, 1074, 0.84],
-    // The can's flat shadow.
-    [524, 1080, 0.84],
+    // Each with its flat shadow, 9 px to the right and 6 px down.
+    [28, 1034, -8, 0.8], [37, 1040, -8, 0.8], [98, 1026, -3, 0.95], [107, 1032, -3, 0.95], [234, 1026, 2, 0.8], [243, 1032, 2, 0.8],
+    [370, 1028, 0, 0.92], [379, 1034, 0, 0.92], [492, 1026, 0, 0.74], [501, 1032, 0, 0.74],
   ]);
+  // The candies are in front of all the others: a neighbour would cut their wrappers.
+  const candies = belt(0).products.map(({y, scale}) => scale === 0.8 && y >= 1034);
+  assert.ok(candies.includes(true) && candies.lastIndexOf(false) < candies.indexOf(true));
 });
 
 test('the price tags swing 4 degrees about their own top, each at its own time by the seed', () => {
@@ -162,7 +224,7 @@ test('the price tags swing 4 degrees about their own top, each at its own time b
   for (const [frame, angles] of [[0, [1.6508, 1.3069, 3.9128]], [30, [-1.409, -1.7491, 2.1796]]] as const) {
     angles.forEach((angle, i) => near(swing(21, frame)[i]!, angle, 1e-3, `tag ${i} at frame ${frame},`));
   }
-  assert.ok(new Set(swing(21, 0).map((angle) => angle.toFixed(3))).size > 40, 'the tags do not swing together');
+  assert.ok(new Set(swing(21, 0).map((angle) => angle.toFixed(3))).size > 30, 'the tags do not swing together');
   assert.notDeepEqual(swing(5, 0).slice(0, 5), swing(6, 0).slice(0, 5));
   // Drawn as the scene says, about the point where each one hangs, over its board.
   const {moving} = layers('store', 30), drawn = [...moving.matchAll(/<g transform="rotate\((-?[\d.]+) (-?[\d.]+) (-?[\d.]+)\)"><path d="M(-?[\d.]+) (\d+)h56v24h-56z"/g)];
@@ -172,7 +234,7 @@ test('the price tags swing 4 degrees about their own top, each at its own time b
     near(Number(angle), Number(tags[i]!.angle));
     near(Number(x), Number(left) + 28);
     assert.equal(y, top);
-    assert.ok([235, 455, 675, 895].includes(Number(y)));
+    assert.ok([265, 545, 825].includes(Number(y)));
   });
 });
 

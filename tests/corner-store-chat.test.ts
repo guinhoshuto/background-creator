@@ -107,6 +107,10 @@ test('corner store receipt: the paper comes 14 px out with its print, its torn e
     const text = receiptGeometry(SIZES.find((size) => size.id === id)!).text;
     const edgeTop = (markup: string) => Math.min(...inkWith(markup, DOTS).filter((p) => p.y > text.y - 4).map((p) => p.y));
     near(edgeTop(fed) - edgeTop(rest), 14, 0.11, `${id}: edge dots`);
+    // On the way: held after the first feed, and just into the way back. Played backwards it would be 2.70 and 12.92.
+    for (const [seconds, out] of [[0.65, 4.67], [2.5, 12.71]] as const) {
+      near(span(inkWith(draw(id, at(seconds), false), SHEET)).bottom - span(inkWith(rest, SHEET)).bottom, out, 0.05, `${id} at ${seconds} s:`);
+    }
   }
 });
 
@@ -224,6 +228,11 @@ test('corner store chat: the composition puts the receipt in the box, flat and w
   assert.ok(still({}, 108).includes(draw('chat-standard', FED)));
   assert.equal(count(still({ornamentOpenSides: ['right', 'bottom']}), 'rotate(-6)'), 0, 'the grid has no candy');
   assert.doesNotMatch(still({}), /NaN|undefined|Infinity|<text|<image|<filter|filter=|blend/);
+});
+
+test('corner store chat: the drawing remounts every frame, so a render tab rasters it whole', () => {
+  const canvas = CornerStoreChatFrame({props: cornerStoreChatSchema.parse({}), frame: 7, durationInFrames: 720});
+  assert.equal(canvas.key, '7');
 });
 
 const BASELINE_FILE = fileURLToPath(new URL('__snapshots__/corner-store-chat.json', import.meta.url));

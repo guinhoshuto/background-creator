@@ -51,7 +51,7 @@ const KEYS = [
 const register = () => {
   const face = roundRectPath(540, 912, 836, 240, 26), lid = 'M584 868H1332L1376 930V938H540V930z';
   return flatShadow(face, 14, 0) + path(face, RED) + clip(face, halftone(RED, linearTone(950, 960, 1400, 1100), 540, 912, 836, 170)) + path(face, 'none', BLUE, 8)
-    + path(lid, RED_LIGHT, BLUE, 8) + clip(lid, halftone('#D23A1F', linearTone(1000, 870, 1380, 940, 0.8), 540, 868, 836, 70))
+    + path(lid, RED_LIGHT, BLUE, 8) + clip(lid, halftone('#D23A1F', linearTone(1000, 870, 1380, 940, 0.8), 540, 868, 836, 70)) + path(lid, 'none', BLUE, 8)
     + path(roundRectPath(600, 892, 728, 26, 13), BLUE_DARK, BLUE, 6)
     + KEYS.map((row, j) => row.map((fill, i) => path(roundRectPath(640 + i * 56, 966 + j * 50, 42, 34, 8), fill, BLUE, 5)).join('')).join('')
     + path(roundRectPath(1160, 964, 168, 58, 8), BLUE_DARK, BLUE, 5);
