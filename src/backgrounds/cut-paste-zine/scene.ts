@@ -19,7 +19,7 @@ export const LOOSE_SHEETS = [
 ] as const;
 
 /** The seed of the approved table, where every loose sheet lies as it was drawn. */
-export const APPROVED_SEED = 1;
+const APPROVED_SEED = 1;
 /** How far another seed pushes and turns each loose sheet, at most. */
 export const DRIFT = {px: 8, degrees: 1.5} as const;
 

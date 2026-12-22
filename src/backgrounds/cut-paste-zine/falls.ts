@@ -23,9 +23,9 @@ export const PILE_SHEETS: Record<PileSheet, FallingSheet & {width: number; heigh
 const TABLE_STEPS = 96;
 const TABLE: readonly (readonly [PileSheet, number])[] = [['top-b', 4], ['bottom-b', 20], ['right-b', 37], ['top-a', 52], ['bottom-a', 66], ['right-a', 83]];
 /** Below this many steps nothing falls: two falls would touch. */
-export const STILL_BELOW = 24;
+const STILL_BELOW = 24;
 /** A pile joins in for every this many steps. */
-export const STEPS_PER_PILE = 32;
+const STEPS_PER_PILE = 32;
 
 export type Fall = {sheet: PileSheet; start: number};
 /** The falls of a loop. A pile plays both of its sheets or none, or it would not close. */

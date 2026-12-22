@@ -225,7 +225,8 @@ test('frame: a tall frame leans out, and the slip of the top edge leaves a narro
   const reach = (input: Record<string, unknown>) => sides(frameReach(frame({bleed: 100, ...input})));
   assert.deepEqual(reach({width: 360, height: 1900}), [53, 40, 57, 48]);
   assert.deepEqual(reach({width: 1600, height: 1900, ornamentOpenSides: ['top']}), [46, 62, 53, 48]);
-  assert.deepEqual(reach({width: 340, height: 1240, ornamentOpenSides: ['top']}), [52, 59, 73, 48]);
+  assert.deepEqual(reach({width: 340, height: 1240, ornamentOpenSides: ['top']}), [52, 59, 73, 54]);
+  assert.deepEqual([400, 402].map((height) => reach({width: 340, height, ornamentOpenSides: ['top']})[3]), [48, 54]);
   assert.deepEqual([120, 160, 174, 176].map((width) => reach({width, height: 90})[2]), [70, 54, 49, 48]);
 });
 

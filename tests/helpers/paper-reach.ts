@@ -13,8 +13,8 @@ const matrixOf = (transform: string) => [...transform.matchAll(/(translate|rotat
   return times(m, [cos, sin, -sin, cos, 0, 0]);
 }, [1, 0, 0, 1, 0, 0]);
 
-/** shadow: 0 for the paper itself; for a shadow, the height that made it, whose half is its blur. sheet: which outline it belongs to, in drawing order. */
-export type OutlinePoint = {x: number; y: number; shadow: number; sheet: number};
+/** shadow: 0 for the paper itself; for a shadow, the height that made it, whose half is its blur. sheet: which outline it belongs to, in drawing order. fill: its colour. */
+export type OutlinePoint = {x: number; y: number; shadow: number; sheet: number; fill: string};
 /** Every corner of every sheet and shadow, in the drawing's own coordinates. What a sheet clips (its print) is left out; the window cut out of a frame is not a sheet. */
 export const outlinePoints = (svg: string): OutlinePoint[] => {
   const shapes = new Map([...svg.matchAll(/<path id="([^"]+)" d="([^"]+)"/g)].map((m) => [m[1], m[2]]));
@@ -31,10 +31,10 @@ export const outlinePoints = (svg: string): OutlinePoint[] => {
     }
     const shape = name === 'use' && !close && !clipped.includes(true) && !tag.includes('stroke=') ? shapes.get(attribute(tag, 'href').slice(1)) : undefined;
     if (!shape) continue;
-    const m = times(stack[stack.length - 1], matrixOf(attribute(tag, 'transform'))), v = (shape.match(NUMBER) ?? []).map(Number), blur = /-[bB](\d+)\)/.exec(tag);
+    const m = times(stack[stack.length - 1], matrixOf(attribute(tag, 'transform'))), v = (shape.match(NUMBER) ?? []).map(Number), blur = /-[bB](\d+)\)/.exec(tag), fill = attribute(tag, 'fill');
     if (/[^MLz\d\s.-]/.test(shape)) continue; // a staple: drawn with curves, inside every sheet
     sheet++;
-    for (let i = 0; i + 1 < v.length; i += 2) found.push({x: m[0] * v[i] + m[2] * v[i + 1] + m[4], y: m[1] * v[i] + m[3] * v[i + 1] + m[5], shadow: blur ? Number(blur[1]) / 10 : 0, sheet});
+    for (let i = 0; i + 1 < v.length; i += 2) found.push({x: m[0] * v[i] + m[2] * v[i + 1] + m[4], y: m[1] * v[i] + m[3] * v[i + 1] + m[5], shadow: blur ? Number(blur[1]) / 10 : 0, sheet, fill});
   }
   return found;
 };

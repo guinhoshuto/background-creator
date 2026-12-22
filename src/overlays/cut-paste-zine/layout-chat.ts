@@ -9,7 +9,7 @@ import {cutPasteZineChatFields, type CutPasteZineChatProps} from './schema';
 type BoxProps = Pick<CutPasteZineChatProps, 'width' | 'height'>;
 
 /** The smallest text area that still shows a few lines of chat. */
-export const MIN_CHAT_TEXT = {width: 160, height: 120} as const;
+const MIN_CHAT_TEXT = {width: 160, height: 120} as const;
 
 /** The height of the tear that takes the lower right corner. */
 export const chatTear = (height: number) => Math.round(clamp(height * 0.215, 96, 168));

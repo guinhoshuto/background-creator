@@ -43,7 +43,7 @@ const paperOnly = (field: string, thing: string) => z.literal(0, `Cut and Paste 
 
 export const cutPasteZineChatFields = z.object(sizedFields('chat'));
 
-export const CUT_PASTE_ZINE_BUILDS = ['auto', 'news', 'blue', 'xerox', 'label'] as const;
+const CUT_PASTE_ZINE_BUILDS = ['auto', 'news', 'blue', 'xerox', 'label'] as const;
 
 export const cutPasteZineBlockFields = z.object({
   ...sizedFields('block'),

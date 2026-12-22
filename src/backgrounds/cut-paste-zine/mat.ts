@@ -86,7 +86,7 @@ export const drawPileSheet = (id: PileSheet): LooseSheet => {
 const f2 = (value: number) => (Math.round(value * 100) / 100).toString();
 const placed = ({x, y, turn, scale}: Pose) => `translate(${f2(x)} ${f2(y)}) rotate(${f2(turn)}) scale(${scale.toFixed(4)})`;
 /** The shadow of a sheet in the air, by the one light: it slides, softens and fades with the height. ref: the id of its blur. */
-export const poseShadow = (id: PileSheet, pose: Pose, silhouette: string, ref: string) => {
+const poseShadow = (id: PileSheet, pose: Pose, silhouette: string, ref: string) => {
   const {width, height, angle} = PILE_SHEETS[id], t = (-(pose.turn + angle) * Math.PI) / 180, x = (SHADOW_X * pose.height) / pose.scale, y = (SHADOW_Y * pose.height) / pose.scale;
   return `<filter id="${ref}" x="-.8" y="-.8" width="2.6" height="2.6" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${f2((pose.height * SHADOW_BLUR) / pose.scale)}"/></filter>` +
     `<g transform="${placed(pose)} rotate(${angle}) translate(${f2(x * Math.cos(t) - y * Math.sin(t) - width / 2)} ${f2(x * Math.sin(t) + y * Math.cos(t) - height / 2)})">` +

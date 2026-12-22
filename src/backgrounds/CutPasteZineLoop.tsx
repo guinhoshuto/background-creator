@@ -9,7 +9,7 @@ import {PILE_SHEETS, type PileSheet} from './cut-paste-zine/falls';
 import {drawMat, drawPileSheet, poseSheet, type LooseSheet} from './cut-paste-zine/mat';
 import {drawingOf, getCutPasteZineScene, type CutPasteZineElement} from './cut-paste-zine/scene';
 
-export const CUT_PASTE_ZINE_SCENES = ['table'] as const;
+const CUT_PASTE_ZINE_SCENES = ['table'] as const;
 
 /** The palette is the papers' own, so there is no `colors`. */
 export const cutPasteZineLoopSchema = z.object({
@@ -33,9 +33,9 @@ const drawingsOf = (seed: number, scene: readonly CutPasteZineElement[]) => kept
 });
 const pictureOf = (seed: number, scene: readonly CutPasteZineElement[]) => {
   const {mat, sheets, defs} = drawingsOf(seed, scene);
-  return defs + mat.body + scene.filter(({kind}) => kind === 'pile').map(({id, turn, ...pose}, i) => {
+  return defs + mat.body + scene.filter(({kind}) => kind === 'pile').map(({id, turn, ...pose}) => {
     const sheet = id.replace('-falling', '') as PileSheet;
-    return poseSheet(sheet, {...pose, turn: turn - PILE_SHEETS[sheet].angle}, sheets[sheet], `cast${i}`);
+    return poseSheet(sheet, {...pose, turn: turn - PILE_SHEETS[sheet].angle}, sheets[sheet], `table-${id}-${Math.round(pose.height * 10)}`);
   }).join('');
 };
 

@@ -25,9 +25,9 @@ export const blockPiece = ({width, height, shape, build}: Omit<BoxProps, 'bleed'
 const isStrip = (piece: BlockPiece): piece is StripBuild => piece !== 'label' && piece !== 'disc';
 
 /** The smallest text area that still holds a word or an icon. */
-export const MIN_BLOCK_TEXT = {width: 60, height: 24} as const;
+const MIN_BLOCK_TEXT = {width: 60, height: 24} as const;
 /** The narrowest strip: below it the slip for the label, up to 211 px wide, would reach the far end. */
-export const MIN_STRIP_WIDTH = 240;
+const MIN_STRIP_WIDTH = 240;
 
 /** A lower label is drawn with less on each sheet: pink paper under it and no blue one. */
 export const isSmallLabel = (height: number) => height < 80;
@@ -56,7 +56,7 @@ export const discGeometry = (width: number) => {
 };
 
 /** How far in the paper is drawn, on every side, in a file without bleed: it holds the paper's torn edge, and there is no shadow. */
-export const FLAT_INSET = 12;
+const FLAT_INSET = 12;
 /** The labels whose paper goes no further than FLAT_INSET past their box, and whose shadow fits the bleed of 24 they are sold with. */
 const isLowLabel = (width: number, height: number) => width <= 480 && height <= 160;
 /** A label or a cutout without bleed. The other papers go further out than FLAT_INSET, so they need their bleed. */

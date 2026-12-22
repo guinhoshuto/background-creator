@@ -13,11 +13,13 @@ export type SlipAreas = {name: Area; label: Area | null};
 
 const SEED = PIECE_SEED.strip;
 /** The colour of the small slip in each build. */
-export const LABEL_PAPER = {news: PAPER.pink, blue: PAPER.lime, xerox: PAPER.blue} as const;
+const LABEL_PAPER = {news: PAPER.pink, blue: PAPER.lime, xerox: PAPER.blue} as const;
 
 type Lean = (degrees: number) => number;
+/** The tallest slip that takes its whole turn: past it the turn shrinks, or the foot of the slip would leave the text beside it. */
+const SLIP_TALL = 720;
 const slip = (s: Sketch, area: Area, fill: string, tilt: number, height: number, padX: number, padY: number, look: SheetLook = {}) =>
-  s.at(area.x - padX, area.y - padY, tilt, () => paper(s, area.width + 2 * padX, area.height + 2 * padY, fill, height, {err: 0.9, calm: true, wild: 0.6, ...look}));
+  s.at(area.x - padX, area.y - padY, tilt * Math.min(1, SLIP_TALL / area.height), () => paper(s, area.width + 2 * padX, area.height + 2 * padY, fill, height, {err: 0.9, calm: true, wild: 0.6, ...look}));
 const labelSlip = (s: Sketch, area: Area | null, build: StripBuild, tilt: number) => (area ? slip(s, area, LABEL_PAPER[build], tilt, 2.4, 9, 4) : '');
 
 const news = (s: Sketch, w: number, h: number, _m: number, areas: SlipAreas, lean: Lean) =>

@@ -11,7 +11,7 @@ import {sheet, TONER, type SheetLook} from './paper';
 export type Tone = (x: number, y: number) => number;
 
 /** The screen's angle. */
-export const SCREEN_DEGREES = 25;
+const SCREEN_DEGREES = 25;
 /** Dots on a tilted screen. Their sizes go in steps, one path per step, so a big area stays light. A dot under 1.5 px is left out, and none is drawn under 2. */
 export const halftone = (
   sketch: Sketch, w: number, h: number, tone: Tone, pitch: number, color: string,
@@ -57,7 +57,7 @@ export const photoCrumple = (sketch: Sketch, w: number, h: number, facets = 26):
  * Writing nobody can read: stems, bowls, risers and tails, in x-heights from the baseline, as
  * [advance, stems, curves]. No shape reads as i, o or u, so chance never spells a word.
  */
-export const GLYPHS: readonly (readonly [number, string, string])[] = [
+const GLYPHS: readonly (readonly [number, string, string])[] = [
   [0.95, 'M.15 0V-1M.75 0V-.62', 'M.15 -.7Q.5 -1.2 .75 -.62'],
   [0.85, 'M.68 -.95V-.45', 'M.68 -.5H.12Q.1 0 .45 0Q.6 0 .7 -.12M.68 -.6Q.62 -1.05 .2 -.92'],
   [0.95, 'M.74 0V-1.75', 'M.74 -.85Q.08 -1.15 .1 -.45Q.15 .15 .74 -.2'],

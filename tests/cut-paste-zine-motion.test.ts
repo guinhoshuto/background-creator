@@ -61,6 +61,7 @@ test('zine motion: a pile keeps two sheets, the new one lands on its twin, and t
     const seconds = steps / 12, falls = fallsFor(steps);
     assert.equal(falls.length, steps < 24 ? 0 : steps < 64 ? 2 : steps < 96 ? 4 : 6, `${steps} steps`);
     for (const pile of PILES) assert.ok([0, 2].includes(falls.filter(({sheet}) => sheet.startsWith(pile)).length), 'a pile plays both sheets or none');
+    assert.deepEqual([...new Set(falls.map(({sheet}) => sheet.split('-')[0]))], ['top', 'bottom', 'right'].slice(0, falls.length / 2), 'the piles join in this order');
     // One fall ends before the next begins, and before the seam.
     falls.forEach(({start}, i) => { assert.ok(start >= 1); assert.ok(start + 6 <= (falls[i + 1]?.start ?? steps), `${steps} steps: fall ${i} runs into the next`); });
     if (steps % 7 && steps !== 96) continue;

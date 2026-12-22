@@ -29,9 +29,8 @@ export const copyOrder = (seed: number, rate: CopyRate, seconds: number): number
   }
   return order;
 };
-/** Which print a box shows at a step. */
+/** Which print a box shows at a step. At a rate of 0 the loop has a single print. */
 export const copyAt = (seed: number, step: number, rate: CopyRate, seconds: number) => {
-  if (rate === 0) return 0;
   const order = copyOrder(seed, rate, seconds), steps = stepsFor(seconds);
   return order[Math.floor((mod(step, steps) * order.length) / steps)];
 };
@@ -41,7 +40,7 @@ export const copyAt = (seed: number, step: number, rate: CopyRate, seconds: numb
  * table, so the shadow, far and wide at first, closes in the last drawings. The turn and the glide
  * cross the resting place by a hair on contact and come back.
  */
-export const FALL = {
+const FALL = {
   height: [1, 0.94, 0.82, 0.62, 0.34, 0.05, 0],
   turn: [1, 0.9, 0.7, 0.42, 0.14, -0.06, 0],
   glide: [1, 0.68, 0.4, 0.18, 0.05, -0.012, 0],
@@ -49,9 +48,9 @@ export const FALL = {
 /** The drawing of a fall in which the sheet rests. */
 export const LAND = FALL.height.length - 1;
 /** Px above the table where the hand lets go. */
-export const DROP_HEIGHT = 60;
+const DROP_HEIGHT = 60;
 /** A sheet that high is drawn this much larger, being nearer to the eye. */
-export const DROP_SCALE = 0.15;
+const DROP_SCALE = 0.15;
 
 /** A sheet that falls. x, y: its centre at rest. rest: the height it settles at. turn and from: how crooked, and how far away, the hand lets go. */
 export type FallingSheet = {x: number; y: number; rest: number; turn: number; from: readonly [number, number]};

@@ -13,7 +13,7 @@ type PieceProps = Pick<CutPasteZineFrameProps, 'width' | 'height' | 'fit' | 'sha
 type ReachProps = PieceProps & Pick<CutPasteZineFrameProps, 'bleed'>;
 
 /** On the layout grid, a window this wide is the game's; a smaller one is the camera's. */
-export const GAME_WIDTH = 1200;
+const GAME_WIDTH = 1200;
 
 /** The single frame's paper is wider than the grid's gutter allows, so the grid has a game and a camera frame of its own. */
 export type FramePiece = 'screen' | 'round' | 'game' | 'cam' | 'single';
@@ -28,13 +28,13 @@ export const framePiece = (props: PieceProps): FramePiece => {
 export const SCREEN_HOLE = 66;
 
 /** How far the paper and its shadow go past the window when nothing is folded back. */
-export const openReach = (props: PieceProps): Sides => {
+const openReach = (props: PieceProps): Sides => {
   const {width, height} = props;
   switch (framePiece(props)) {
     case 'screen': return {left: 0, top: 0, right: 0, bottom: 0};
     case 'round': return {left: 35, top: 35, right: 43, bottom: 44};
     case 'game': return leaning({left: 41, top: 62, right: 48, bottom: 48}, 0.28, height, 900);
-    case 'cam': return leaning({left: 25, top: 59, right: 46, bottom: width <= 400 ? 48 : 54}, 1.5, height, 240);
+    case 'cam': return leaning({left: 25, top: 59, right: 46, bottom: height <= 400 && width <= 400 ? 48 : 54}, 1.5, height, 240);
     // The blue slip in the bite of the top edge is 158 px long whatever the width, and leaves a narrow frame on the right.
     case 'single': return leaning({left: 44, top: 40, right: Math.max(48, Math.ceil(118 - 0.4 * width)), bottom: 48}, 0.5, height, 900);
   }
@@ -98,7 +98,7 @@ export const getCutPasteZineMask = (props: CutPasteZineFrameProps): Record<strin
 export const getCutPasteZineFrameMotion = (): AssetMotion => STILL_MOTION;
 
 /** The smallest window worth a camera. */
-export const MIN_WINDOW = {width: 120, height: 68} as const;
+const MIN_WINDOW = {width: 120, height: 68} as const;
 const SMALLEST_SOLD: Readonly<Record<FramePiece, string>> = {
   screen: 'fullscreen is 1920×1080', round: 'webcam-round-sm is 280×280', game: 'layout-game is 1408×792',
   cam: 'layout-cam-16x9 is 340×192', single: 'webcam-4x3 is 480×360',
