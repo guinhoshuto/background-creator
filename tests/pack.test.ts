@@ -16,7 +16,7 @@ import {getBoxCanvas} from '../src/overlays/shared/box';
 import type {AssetKind} from '../src/kinds';
 import {sizesForKind} from '../src/sizes';
 import {maskGroupsOf} from './helpers/masks';
-import {BACKGROUND_PACK_KITS, KIT_ALERTS, KIT_BACKGROUND_VARIANTS, KIT_BOX_STYLES, KIT_SETS, KIT_STICKERS, KIT_THEMES, OVERLAY_THEMES, VERTICAL_PACKS, backgroundPacksIn, boxStylesOf, droppedWebms, expectedPackFiles, isStaticOnly, layoutSizeCount, packSizesForKind, themePresetNames, type KitTheme} from './helpers/themes';
+import {BACKGROUND_PACK_KITS, KIT_ALERTS, KIT_BACKGROUND_VARIANTS, KIT_BOX_STYLES, KIT_SETS, KIT_STICKERS, KIT_THEMES, OVERLAY_THEMES, THEMED_PACKS, VERTICAL_PACKS, backgroundPacksIn, boxStylesOf, droppedWebms, expectedPackFiles, isStaticOnly, layoutSizeCount, packSizesForKind, themePresetNames, type KitTheme} from './helpers/themes';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -694,6 +694,8 @@ test('pack: a 1080p file is refused before it renders when its frames would leav
 });
 
 const PACKS = OVERLAY_THEMES;
+/** Every kit, those of compositions of their own included: the rules that hold for any pack sold loop over these. */
+const KITS = [...PACKS, ...THEMED_PACKS];
 /** packs/*.json, sorted; the background packs among them go by their names (BACKGROUND_PACK_FILE), listed nowhere. */
 const PACK_FILES = readdirSync(path.join(root, 'packs')).filter((file) => file.endsWith('.json')).sort();
 const BACKGROUND_PACKS = backgroundPacksIn(PACK_FILES);
@@ -887,6 +889,20 @@ test('packs: the sticker-pop kit carries the styles of KIT_BOX_STYLES', () => {
   }
 });
 
+// Dies with (mutations-K1.json): "corner-store" → "corner" as the manifest's name.
+test('packs: every kit plans with the real catalog, each file once, in its own folder and with even sides', () => {
+  for (const name of KITS) {
+    const pack = parsePackManifest(readPack(name));
+    assert.equal(pack.name, name);
+    const plan = planPack(pack, realPackDeps);
+    assert.equal(new Set(plan.map((file) => file.output)).size, plan.length, name);
+    for (const file of plan) {
+      assert.ok(file.output.startsWith(`out/packs/${name}/`), file.output);
+      assert.ok(file.canvas.width % 2 === 0 && file.canvas.height % 2 === 0, file.output);
+    }
+  }
+});
+
 test('packs: the real manifests plan with the real catalog and presets', () => {
   for (const name of PACKS) {
     const pack = parsePackManifest(readPack(name));
@@ -906,11 +922,6 @@ test('packs: the real manifests plan with the real catalog and presets', () => {
     const sizes = (kit ? (5 + 10 + 9) + (5 + 10 + 11) + 2 * layout : 5 + 10 + 11 + 1 + layout) * (1 + boxStylesOf(name).length);
     const stills = droppedWebms(name);
     assert.equal(plan.length, 2 * backgrounds + 2 * stickers + alerts + 2 * sizes - stills + maskGroupsOf(name).masks.length, name);
-    assert.equal(new Set(plan.map((file) => file.output)).size, plan.length);
-    for (const file of plan) {
-      assert.ok(file.output.startsWith(`out/packs/${name}/`), file.output);
-      assert.ok(file.canvas.width % 2 === 0 && file.canvas.height % 2 === 0, file.output);
-    }
     const twitch = plan.filter((file) => file.size === 'twitch-panel');
     // The kits ship no Twitch panel (owner, 2026-10-06).
     assert.deepEqual(twitch.map((file) => [path.posix.basename(file.output), file.canvas]), kit ? [] : [
@@ -974,7 +985,7 @@ test('packs: every backgrounds-only pack carries only backgrounds, at 1920×1080
 });
 
 test('packs: a new backgrounds-only pack (background-*, series-*) passes without being added to any list', () => {
-  const files = [...OVERLAY_THEMES.map((name) => `${name}.json`), ...VERTICAL_PACKS.map((name) => `${name}.json`), 'background-flow.json', 'series-pastel-webgl.json', 'halloween-backgrounds.json'].sort();
+  const files = [...KITS.map((name) => `${name}.json`), ...VERTICAL_PACKS.map((name) => `${name}.json`), 'background-flow.json', 'series-pastel-webgl.json', 'halloween-backgrounds.json'].sort();
   assert.deepEqual(expectedPackFiles(files), files);
   assert.deepEqual(backgroundPacksIn(files), ['background-flow', 'halloween-backgrounds', 'series-pastel-webgl']);
   // Any other name is unexpected, and every theme's pack stays mandatory.
@@ -988,7 +999,7 @@ test('packs: a new backgrounds-only pack (background-*, series-*) passes without
 
 test('packs: every real manifest has a version, and zip and ship refuse one without it', () => {
   // The version names the delivery zip (<pack>-overlay-pack-v<N>.zip), decided 2026-10-07.
-  for (const name of [...PACKS, ...BACKGROUND_PACKS]) {
+  for (const name of [...KITS, ...BACKGROUND_PACKS]) {
     const version = deliveryVersion(parsePackManifest(readPack(name)));
     assert.ok(Number.isInteger(version) && version >= 1, name);
   }
@@ -998,7 +1009,7 @@ test('packs: every real manifest has a version, and zip and ship refuse one with
 });
 
 test('packs: each file exports every prop of the schema, without inheriting the defaults saved in the Studio', () => {
-  for (const name of [...PACKS, ...BACKGROUND_PACKS]) {
+  for (const name of [...KITS, ...BACKGROUND_PACKS]) {
     for (const file of planPack(parsePackManifest(readPack(name)), realPackDeps)) {
       // Optional props with no default (the checkerboard outline style) are exported when the preset sets them.
       const keys = [...new Set([
@@ -1017,21 +1028,55 @@ test('packs: each file exports every prop of the schema, without inheriting the 
   }
 });
 
-test('packs: the plan, the --dry-run and the manifest show the real speed of each size', () => {
-  const plan = planPack(parsePackManifest(readPack('neon')), realPackDeps);
-  for (const file of plan) {
-    const motion = getMotionOf(getAsset(file.composition));
-    // A mask never moves, so it reports no speeds.
-    assert.deepEqual(file.motion, motion && file.role !== 'mask' ? motion(file.exportProps) : undefined, file.output);
-    const entry = packFileEntry(file, 'out/packs/neon', realPackDeps.getAsset(file.composition), null);
-    assert.deepEqual(entry.motion, file.motion, file.output);
+// Dies with (mutations-K1.json): "transparent": true → false in each overlay preset of the corner-store.
+test('packs: in every kit only the backgrounds are opaque', () => {
+  for (const name of KITS) {
+    for (const file of planPack(parsePackManifest(readPack(name)), realPackDeps)) {
+      // A Twitch panel sits on the channel page, not over a scene: its GIF has no alpha, and glass ships it opaque.
+      if (file.size === 'twitch-panel') continue;
+      const {alpha} = packFileEntry(file, `out/packs/${name}`, realPackDeps.getAsset(file.composition), null);
+      assert.equal(alpha, file.kind !== 'background', file.output);
+    }
   }
+});
+
+test('packs: the plan, the --dry-run and the manifest show the real speed of each size', () => {
+  for (const name of ['neon', ...THEMED_PACKS]) {
+    for (const file of planPack(parsePackManifest(readPack(name)), realPackDeps)) {
+      const motion = getMotionOf(getAsset(file.composition));
+      // A mask never moves, so it reports no speeds.
+      assert.deepEqual(file.motion, motion && file.role !== 'mask' ? motion(file.exportProps) : undefined, file.output);
+      const entry = packFileEntry(file, `out/packs/${name}`, realPackDeps.getAsset(file.composition), null);
+      assert.deepEqual(entry.motion, file.motion, file.output);
+    }
+  }
+  const plan = planPack(parsePackManifest(readPack('neon')), realPackDeps);
   // Comets travel whole spacings per cycle: the tall column runs close to the 160 px/s the preset
   // asks for, but not exactly, and the plan says so.
   const column = plan.find((file) => file.output.endsWith('neon-chat-column.webm'))!;
   assert.notEqual(column.motion!.strokeSpeed, 160);
   assert.ok(Math.abs(column.motion!.strokeSpeed / 160 - 1) <= 0.35, String(column.motion!.strokeSpeed));
   assert.match(dryRunText([column]), new RegExp(`, stroke ${column.motion!.strokeSpeed} px/s, fill ${column.motion!.fillSpeed} px/s\n`));
+});
+
+test('packs: in every kit a mask is a still of the window alone, right after the last format of the first frame that needs it', () => {
+  for (const name of KITS) {
+    const plan = planPack(parsePackManifest(readPack(name)), realPackDeps);
+    const masks = plan.filter((file) => file.role === 'mask');
+    assert.ok(masks.length > 0, name);
+    for (const mask of masks) {
+      const frames = plan.filter((file) => file.mask === mask.output);
+      assert.ok(frames.length > 0, mask.output);
+      assert.ok(plan.indexOf(mask) > 0 && frames.every((file) => getAsset(file.composition).kind === 'border' && file.composition === mask.composition), mask.output);
+      const before = plan[plan.indexOf(mask) - 1]!;
+      assert.equal(before.mask, mask.output);
+      assert.equal(before.format, 'png', `${mask.output}: after its frame's last format`);
+      assert.deepEqual([mask.format, mask.frame, mask.folder, mask.motion], ['png', 0, 'masks', undefined], mask.output);
+      assert.deepEqual([mask.exportProps.mask, mask.exportProps.bleed, mask.exportProps.outputFormat, mask.exportProps.transparent], [true, 0, 'png', true], mask.output);
+      const entry = packFileEntry(mask, `out/packs/${name}`, realPackDeps.getAsset(mask.composition), null);
+      assert.deepEqual([entry.role, entry.hole, entry.bleed, entry.alpha, entry.frames], ['mask', null, 0, true, 1], mask.output);
+    }
+  }
 });
 
 test('packs: each window border points to the OBS mask of its size, planned once right after it', () => {
@@ -1139,7 +1184,7 @@ test('packs: OBS stretches the mask, so only the shape in proportion decides who
 test('every real pack plans only buyer-rule names', () => {
   const folders = new Set(['backgrounds', 'chat', 'text-boxes', 'twitch-panels', 'borders', 'stickers', 'masks']);
   let longest = '';
-  for (const name of PACKS) {
+  for (const name of KITS) {
     const plan = planPack(parsePackManifest(readPack(name)), realPackDeps);
     const basenames = new Set<string>();
     for (const file of plan) {

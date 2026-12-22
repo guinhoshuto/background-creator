@@ -194,5 +194,12 @@ export const BACKGROUND_PACK_KITS: Readonly<Record<string, readonly KitTheme[]>>
  */
 /** Portrait packs have their own layout matrix and never enter the landscape ornament harness. */
 export const VERTICAL_PACKS = ['prismatic-pop-vertical'] as const;
+/**
+ * Kits whose overlays are compositions of their own (THEMED_COMPOSITIONS), not the generic ones in an
+ * ornament set: they have no presets/{chat,block,border}-<theme>.json, so they stay out of KIT_THEMES and
+ * KIT_SETS. The rules of every sold pack cover them (tests/pack.test.ts), and what each one ships is in
+ * its own test (tests/<pack>-pack.test.ts).
+ */
+export const THEMED_PACKS = ['corner-store'] as const;
 export const expectedPackFiles = (files: readonly string[]): string[] =>
-  [...new Set([...OVERLAY_THEMES.map((name) => `${name}.json`), ...VERTICAL_PACKS.map((name) => `${name}.json`), ...files.filter((file) => BACKGROUND_PACK_FILE.test(file))])].sort();
+  [...new Set([...OVERLAY_THEMES.map((name) => `${name}.json`), ...VERTICAL_PACKS.map((name) => `${name}.json`), ...THEMED_PACKS.map((name) => `${name}.json`), ...files.filter((file) => BACKGROUND_PACK_FILE.test(file))])].sort();

@@ -7,7 +7,7 @@ import {z} from 'zod';
 import {outputFormatSchema, type OutputFormat} from '../src/settings';
 import type {PlannedFile} from './pack-plan';
 import {MAX_CROP, backdropColor, boxProblem, cropImage, regionStats, type RegionStats} from './pixel-stats';
-import {GRID_SCENES, GRID_SCENES_16X9, type StreamScene} from '../src/stream-grid';
+import {GRID_SCENES, GRID_SCENES_16X9, GRID_SCENES_BAR_COLORS, type StreamScene} from '../src/stream-grid';
 
 /** Sheets and mockups are for people and for agents that read images: never wider than this. */
 export const MAX_SHEET_WIDTH = 1600;
@@ -347,12 +347,12 @@ export const MOCK_LAYOUTS: StreamScene[] = [...GRID_SCENES_16X9, LEGACY_MOCK_LAY
 
 /**
  * The scenes for a pack: for each name, the first scene whose every piece the pack has (`has`: size
- * and variant), from the 16:9 cam to the 4:3 one and the legacy scenes, so a new kit gets the 16:9
- * cam and a pack sold with the 4:3 cam, or before the grid, keeps its scenes. With no scene whole,
- * the legacy one.
+ * and variant), from the one with a bar of each color, which only a kit that sells them has, to the
+ * 16:9 cam, the 4:3 one and the legacy scenes, so a new kit gets the 16:9 cam and a pack sold with
+ * the 4:3 cam, or before the grid, keeps its scenes. With no scene whole, the legacy one.
  */
 export const mockLayoutsFor = (has: (size: string, variant: string | undefined) => boolean): StreamScene[] =>
-  MOCK_LAYOUTS.map((layout) => [layout, ...GRID_SCENES.filter((scene) => scene.out === layout.out)]
+  MOCK_LAYOUTS.map((layout) => [...GRID_SCENES_BAR_COLORS, layout, ...GRID_SCENES].filter((scene) => scene.out === layout.out)
     .find((scene) => scene.layers.every((layer) => has(layer.size, layer.variant)))
     ?? LEGACY_MOCK_LAYOUTS.find((legacy) => legacy.out === layout.out) ?? layout);
 
