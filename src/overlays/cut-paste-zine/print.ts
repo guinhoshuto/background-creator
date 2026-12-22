@@ -152,7 +152,8 @@ export const page = (sketch: Sketch, w: number, h: number, {cols = 4, k = 4.4, h
     const [a, b] = column(sketch, x, y, width, h - y - pad * 0.6, k);
     stems += a;
     curves += b;
-    if (c) rules += `M${f1(x - gutter / 2)} ${f1(under && c > first ? y : top)}V${f1(h - pad)}`;
+    const from = under && c > first ? y : top;
+    if (c && from < h - pad) rules += `M${f1(x - gutter / 2)} ${f1(from)}V${f1(h - pad)}`; // none under a photograph that fills the page
   }
   if (across) {
     const x = pad + first * (width + gutter), at = {x0: x, y0: top};

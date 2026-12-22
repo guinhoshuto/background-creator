@@ -47,8 +47,9 @@ export const drawRoundFrame = ({w, copy}: Omit<PieceBox, 'h'>) => drawPiece('fra
     newsprint(s, w * 0.34, w * 0.27, PAPER.news, 3, {sides: [4, 5, 9, 7], wild: 0.6, page: {cols: big ? 2 : 1, k: 5.4, head: 0, photo: 0}}));
   drawn += s.at(w * 0.7, -22, 9, () => torn(s, w * 0.27, w * 0.3, PAPER.blue, 3, {sides: [3, 9, 5, 0], wild: 0.6}));
   drawn += sheet(s, {w, h: w, fill: PAPER.pink, height: 6, pts: around(s, c + 2, c + 3, radius + 31, big ? 23 : 17, 1.6)});
+  // The last side is cut, not torn: a tear that closes on itself would leave a step where it began.
   const pts = around(s, c - 2, c - 2, radius + 24, SNIPS, 0.8, -2.5);
-  const sides = pts.map((_, i) => 3.5 + 8.5 * clamp(0.5 + 0.75 * Math.cos((i / SNIPS) * 2 * Math.PI - Math.PI / 2 - 0.9)));
+  const sides = pts.map((_, i) => (i === SNIPS - 1 ? 0 : 3.5 + 8.5 * clamp(0.5 + 0.75 * Math.cos((i / SNIPS) * 2 * Math.PI - Math.PI / 2 - 0.9))));
   const photo = s.fixed(m + 1, () => photoBlot(s, w + 80, w + 80, 3.4));
   const tone = (x: number, y: number) => {
     const d = Math.hypot(x - 40 - c, y - 40 - c) - radius;

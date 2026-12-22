@@ -67,8 +67,8 @@ test('two files that differ only in their bleed never lend each other a drawing'
       block({width: 184, height: 184, bleed: 0, shape: 'circle'}), placed(12, drawDisc({w: 160, copy: 0, flat: true}, {radius: 64, ring: 13}))],
     ['label', block({width: 296, height: 136, bleed: 24}), placed(24, drawStrip('label', {w: 296, h: 136, copy: 0}, {name: {x: 50, y: 23, width: 168, height: 90}, label: null})),
       block(sized('twitch-panel')), placed(12, drawStrip('label', {w: 296, h: 136, copy: 0, flat: true}, {name: {x: 50, y: 23, width: 168, height: 90}, label: null}))],
-    ['game', border(sized('layout-game')), placed(48, drawGameFrame({w: 1408, h: 792}, 14)), border(sized('layout-game', {bleed: 64})), placed(64, drawGameFrame({w: 1408, h: 792}))],
-    ['camera', border(sized('layout-cam-16x9')), placed(48, drawCameraFrame({w: 340, h: 192}, 11)), border(sized('layout-cam-16x9', {bleed: 64})), placed(64, drawCameraFrame({w: 340, h: 192}))],
+    ['game', border(sized('layout-game')), placed(48, drawGameFrame({w: 1408, h: 792}, 16)), border(sized('layout-game', {bleed: 64})), placed(64, drawGameFrame({w: 1408, h: 792}))],
+    ['camera', border(sized('layout-cam-16x9')), placed(48, drawCameraFrame({w: 340, h: 192}, 13)), border(sized('layout-cam-16x9', {bleed: 64})), placed(64, drawCameraFrame({w: 340, h: 192}))],
   ];
   for (const [name, one, first, other, second] of pairs) {
     assert.ok(one(0).includes(first), `${name}: the first`);

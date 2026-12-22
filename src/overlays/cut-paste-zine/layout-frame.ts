@@ -40,14 +40,16 @@ const openReach = (props: PieceProps): Sides => {
   }
 };
 
+/** The clear px a folded tape keeps from the edge of the file, or its corner would graze it. */
+const FOLD_CLEAR = 2;
 /**
  * How many px the top sheets and the tape of a grid frame come down so the file holds them. They go
  * further up than the 48 px of bleed a layout size has by its id; from a bleed of 64, which a pack
  * gives them, nothing moves. The other sides never fold back.
  */
 export const topFold = (props: ReachProps): number => {
-  const piece = framePiece(props);
-  return piece === 'game' || piece === 'cam' ? Math.max(0, openReach(props).top - props.bleed) : 0;
+  const piece = framePiece(props), over = openReach(props).top - props.bleed;
+  return (piece === 'game' || piece === 'cam') && over > 0 ? over + FOLD_CLEAR : 0;
 };
 
 export const frameReach = (props: ReachProps): Sides => {

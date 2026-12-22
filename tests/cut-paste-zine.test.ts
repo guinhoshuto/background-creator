@@ -191,7 +191,7 @@ test('frame: the piece, the window and the reach of every named size', () => {
     'webcam-16x9': single, 'webcam-16x9-lg': single, 'webcam-4x3': single, 'webcam-square': single, 'webcam-vertical': single, gameplay: single,
     'webcam-round-sm': round, 'webcam-round': round, 'webcam-round-lg': round,
     // By its id a grid size has 48 px of bleed, and its top folds back into it.
-    'layout-game': ['game', 41, 48, 48, 48, 48], 'layout-cam': ['cam', 26, 48, 47, 48, 48], 'layout-cam-16x9': ['cam', 25, 48, 46, 48, 48],
+    'layout-game': ['game', 41, 46, 48, 48, 48], 'layout-cam': ['cam', 26, 46, 47, 48, 48], 'layout-cam-16x9': ['cam', 25, 46, 46, 48, 48],
     fullscreen: ['screen', 0, 0, 0, 0, 0], 'fullscreen-vertical': ['screen', 0, 0, 0, 0, 0],
   });
   const areas = (id: string) => { const {content, hole} = getCutPasteZineFrameLayout(frame(sized(id))); return [box(content), box(hole!)]; };
@@ -208,8 +208,8 @@ test('frame: on the grid the game starts at 1200 px, and a bleed of 64 unfolds b
   assert.equal(framePiece(frame({width: 1200, height: 700})), 'single');
   assert.equal(framePiece(frame({...grid, width: 400, height: 400, shape: 'circle'})), 'round');
   const fold = (id: string, bleed: number) => topFold(frame(sized(id, {bleed})));
-  assert.deepEqual([48, 50, 64, 80].map((bleed) => fold('layout-game', bleed)), [14, 12, 0, 0]);
-  assert.deepEqual([48, 64].map((bleed) => fold('layout-cam-16x9', bleed)), [11, 0]);
+  assert.deepEqual([48, 50, 64, 80].map((bleed) => fold('layout-game', bleed)), [16, 14, 0, 0]);
+  assert.deepEqual([48, 64].map((bleed) => fold('layout-cam-16x9', bleed)), [13, 0]);
   assert.equal(topFold(frame(sized('webcam-16x9'))), 0);
   assert.deepEqual(sides(frameReach(frame(sized('layout-game', {bleed: 64})))), [41, 62, 48, 48]);
   assert.deepEqual(sides(frameReach(frame(sized('layout-cam-16x9', {bleed: 64})))), [25, 59, 46, 48]);
