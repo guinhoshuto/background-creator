@@ -5,7 +5,7 @@ import {DEFAULT_SIZE, baseBackgroundSchema} from '../settings';
 import {Canvas} from './Canvas';
 import {getCornerStoreLayers} from './corner-store/scene';
 
-export const CORNER_STORE_SCENES = ['store', 'waiting'] as const;
+export const CORNER_STORE_SCENES = ['store', 'waiting', 'break', 'ending'] as const;
 
 /** The palette is the shop's own, so there is no `colors`. */
 export const cornerStoreLoopSchema = z.object({
@@ -15,7 +15,7 @@ export const cornerStoreLoopSchema = z.object({
   transparent: z.literal(false).describe('The shop is an opaque scene, wall to wall; choose a different background for alpha').default(false),
   backgroundColor: baseBackgroundSchema.shape.backgroundColor.default('#FFC631'),
   scene: z.enum(CORNER_STORE_SCENES)
-    .describe('store is the shop behind a game, with its counter moving; waiting is the starting or break screen, with a blank receipt for your text')
+    .describe('store is the shop behind a game, with its counter moving. The other three leave a blank card for your text: waiting is the starting screen, break the shop with its lights out, ending the shutter coming down')
     .default('store'),
 });
 

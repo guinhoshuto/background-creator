@@ -1,10 +1,13 @@
-// The shop's wall, behind both scenes: a grid of tiles and a screen of dots that fades down from the ceiling.
+// The shop's wall, behind every scene: a grid of tiles and a screen of dots that fades down from the ceiling.
 import {YELLOW, YELLOW_LIGHT, halftone, rect, smooth} from '../../overlays/corner-store/ink';
 
 export const STAGE = {width: 1920, height: 1080} as const;
 
 const TILE = 96;
-/** The joints of the tiles, the first one at `offset` px. The wall's own colour is the composition's backgroundColor. */
+/**
+ * The joints of the tiles, the first one at `offset` px. In `store` and `waiting` the wall's own colour is the
+ * composition's backgroundColor; `break` and `ending` paint theirs.
+ */
 export const tiles = (offset: number) => {
   let s = '';
   for (let x = offset; x < STAGE.width; x += TILE) s += rect(x, 0, 5, STAGE.height, YELLOW_LIGHT);

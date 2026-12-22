@@ -29,7 +29,7 @@ export const ORANGE = '#FF8A1E', ORANGE_DARK = '#E36A0C';
 export const ICE = '#CFE3F2';
 export const WHITE = '#FFFFFF';
 
-/** The darker ink of the same colour that a screen of dots prints with. */
+/** The second ink of the same colour that a screen of dots prints with: darker, or lighter on BLUE_DARK. */
 export const DOT_INK: Readonly<Record<string, string>> = {
   [RED]: '#B5260D', [GREEN]: '#2A7639', [ORANGE]: '#DB5A06', [YELLOW]: '#EE9A0C', [CREAM]: '#F1CB88',
   [BLUE]: BLUE_DARK, [ICE]: '#8FB6D9', [CREAM_DARK]: '#DDB573', [RED_DARK]: '#861A07', [BLUE_DARK]: '#2338A0',
@@ -193,7 +193,7 @@ export const pitchAt = (scale: number) => (scale < 1.25 ? 6.4 : scale < 2.2 ? 7.
 export const screenPeriod = (pitch: number) => pitch * Math.SQRT2;
 
 /**
- * A 45-degree screen of round dots over the box (x, y, w, h), in the darker ink of `ink`. `tone` picks
+ * A 45-degree screen of round dots over the box (x, y, w, h), in the second ink of `ink`. `tone` picks
  * one of DOT_SIZES dots; `pitch`, in screen px, overrides the one of the product's scale. A dot is a
  * path of almost no length with a round cap, so a whole screen is at most 12 elements.
  */

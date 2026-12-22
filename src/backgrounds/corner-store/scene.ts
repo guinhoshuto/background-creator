@@ -4,10 +4,13 @@ import {TAU, createSeededRandom, randomBetween} from '../../loop';
 import {NUDGE_PX, SWAY_SECONDS, blinkAt, nudgeAt, sealAngle, travel, turnOf, wholeCycles, type Clock} from '../../overlays/corner-store/motion';
 import type {PriceTag} from '../../overlays/corner-store/products';
 import type {CornerStoreLoopProps} from '../CornerStoreLoop';
+import {breakScreen} from './break';
+import {endingScreen} from './ending';
+import {readScene, type CornerStoreElement, type CornerStoreLayers, type Screen} from './screen';
 import {BELT_FRONT, BELT_PERIOD, BELT_SPEED, STORE_SHELVES, storeArt, storeAt} from './store';
 import {WAITING_SHELVES, waitingArt, waitingAt} from './waiting';
 
-export type CornerStoreElement = Record<string, string | number> & {type: string; opacity: number};
+export type {CornerStoreElement, CornerStoreLayers} from './screen';
 
 const clockOf = (props: CornerStoreLoopProps, frame: number, frames: number): Clock => ({frame, frames, seconds: props.durationSeconds});
 
@@ -41,19 +44,30 @@ const waitingScene = (props: CornerStoreLoopProps, clock: Clock): CornerStoreEle
   ];
 };
 
+const storeScreen: Screen = {
+  scene: storeScene,
+  layers: (props, scene) => {
+    const art = storeArt(props.seed);
+    return {back: art.back, moving: storeAt(art, readScene(scene, 'tag', 'angle'), readScene(scene, 'belt', 'x')[0]!), front: art.front};
+  },
+};
+
+const waitingScreen: Screen = {
+  scene: waitingScene,
+  layers: (props, scene, clock) => {
+    const art = waitingArt(props.seed);
+    const pose = {paper: readScene(scene, 'paper', 'y')[0]!, seal: readScene(scene, 'seal', 'angle')[0]!, lights: readScene(scene, 'light', 'opacity')};
+    return {back: art.back, moving: waitingAt(art, pose, clock), front: art.front};
+  },
+};
+
+const SCREENS: Readonly<Record<CornerStoreLoopProps['scene'], Screen>> = {
+  store: storeScreen, waiting: waitingScreen, break: breakScreen, ending: endingScreen,
+};
+
 /** One frame of the scene, in drawing order. The belt's `x` and the seal's `angle` start over at the end of a lap. */
 export const getCornerStoreScene = (props: CornerStoreLoopProps, frame: number, durationInFrames: number): CornerStoreElement[] =>
-  (props.scene === 'waiting' ? waitingScene : storeScene)(props, clockOf(props, frame, durationInFrames));
+  SCREENS[props.scene].scene(props, clockOf(props, frame, durationInFrames));
 
-/** One frame as SVG text: `back` and `front` are the same strings on every frame, `moving` goes between them. */
-export type CornerStoreLayers = {back: string; moving: string; front: string};
-export const getCornerStoreLayers = (props: CornerStoreLoopProps, frame: number, durationInFrames: number): CornerStoreLayers => {
-  const scene = getCornerStoreScene(props, frame, durationInFrames);
-  const read = (type: string, key: string) => scene.filter((element) => element.type === type).map((element) => Number(element[key]));
-  if (props.scene === 'waiting') {
-    const art = waitingArt(props.seed), pose = {paper: read('paper', 'y')[0]!, seal: read('seal', 'angle')[0]!, lights: read('light', 'opacity')};
-    return {back: art.back, moving: waitingAt(art, pose, clockOf(props, frame, durationInFrames)), front: art.front};
-  }
-  const art = storeArt(props.seed);
-  return {back: art.back, moving: storeAt(art, read('tag', 'angle'), read('belt', 'x')[0]!), front: art.front};
-};
+export const getCornerStoreLayers = (props: CornerStoreLoopProps, frame: number, durationInFrames: number): CornerStoreLayers =>
+  SCREENS[props.scene].layers(props, getCornerStoreScene(props, frame, durationInFrames), clockOf(props, frame, durationInFrames));

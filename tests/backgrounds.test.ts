@@ -63,6 +63,16 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
     seamExempt: (element, key) => element.type === 'seal' && key === 'angle',
   },
   {
+    id: 'CornerStoreLoop (break)',
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getCornerStoreScene(cornerStoreLoopSchema.parse({scene: 'break', ...(input as object)}), frame, length),
+  },
+  {
+    id: 'CornerStoreLoop (ending)',
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getCornerStoreScene(cornerStoreLoopSchema.parse({scene: 'ending', ...(input as object)}), frame, length),
+  },
+  {
     id: 'GradientLoop',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getGradientScene(gradientLoopSchema.parse(input), frame, length),
@@ -594,6 +604,8 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['TokyoFutureLoop', 'tokyo-after-rain.json'],
     ['CornerStoreLoop', 'corner-store-background.json'],
     ['CornerStoreLoop', 'corner-store-waiting.json'],
+    ['CornerStoreLoop', 'corner-store-break.json'],
+    ['CornerStoreLoop', 'corner-store-ending.json'],
   ];
   for (const entry of Object.values(backgroundCatalog)) {
     assert.deepEqual(entry.schema.parse(entry.defaultProps), entry.defaultProps);
