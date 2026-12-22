@@ -32,6 +32,14 @@ npm run render:mp4 -- GrooveLoop --props presets/groove-flowers-orange-teal.json
 npm run stills -- tests/determinism-groove.json
 ```
 
+## Pack
+
+`groove-backgrounds` (`packs/groove-backgrounds.json`) sells the two prints alone, each in the three colour sets (`orange-teal`, `green-mustard`, `tomato-pink`): six backgrounds, each as MP4, WebM and a PNG still, compressed with the `delivery` profile. It builds and ships like every pack ([Packs](../packs.md)):
+
+```sh
+npm run render:pack -- groove-backgrounds --dry-run
+```
+
 ## What not to undo
 
 - The outline is measured in pixels, by the slope of the field: with a fixed width in field units, the lines pooled into black blots wherever the field flattens.

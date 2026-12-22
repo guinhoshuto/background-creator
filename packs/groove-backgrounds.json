@@ -1,0 +1,68 @@
+{
+  "name": "groove-backgrounds",
+  "version": 1,
+  "archiveFolder": "Groove Backgrounds",
+  "profile": "delivery",
+  "items": [
+    {
+      "composition": "GrooveLoop",
+      "preset": "groove-bands-orange-teal",
+      "formats": [
+        "mp4",
+        "webm",
+        "png"
+      ],
+      "variant": "bands-orange-teal"
+    },
+    {
+      "composition": "GrooveLoop",
+      "preset": "groove-bands-green-mustard",
+      "formats": [
+        "mp4",
+        "webm",
+        "png"
+      ],
+      "variant": "bands-green-mustard"
+    },
+    {
+      "composition": "GrooveLoop",
+      "preset": "groove-bands-tomato-pink",
+      "formats": [
+        "mp4",
+        "webm",
+        "png"
+      ],
+      "variant": "bands-tomato-pink"
+    },
+    {
+      "composition": "GrooveLoop",
+      "preset": "groove-flowers-orange-teal",
+      "formats": [
+        "mp4",
+        "webm",
+        "png"
+      ],
+      "variant": "flowers-orange-teal"
+    },
+    {
+      "composition": "GrooveLoop",
+      "preset": "groove-flowers-green-mustard",
+      "formats": [
+        "mp4",
+        "webm",
+        "png"
+      ],
+      "variant": "flowers-green-mustard"
+    },
+    {
+      "composition": "GrooveLoop",
+      "preset": "groove-flowers-tomato-pink",
+      "formats": [
+        "mp4",
+        "webm",
+        "png"
+      ],
+      "variant": "flowers-tomato-pink"
+    }
+  ]
+}
