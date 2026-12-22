@@ -331,7 +331,7 @@ export const RemotionRoot = () => (
         id="ParcelTagLoop"
         component={parcelTag.component}
         schema={parcelTag.schema}
-        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"shape":"rectangle" as const,"tone":"paper" as const,"postmark":"heart" as const,"thread":true,"ornamentOpenSides":[],"glow":0,"halo":0,"depth":0}}
+        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"shape":"rectangle" as const,"tone":"paper" as const,"postmark":"heart" as const,"thread":true,"alert":false,"ornamentOpenSides":[],"glow":0,"halo":0,"depth":0}}
         {...getCompositionMetadata(parcelTag.defaultProps, parcelTag.getLayout(parcelTag.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof parcelTag.defaultProps}) => metadataFor(parcelTag.id, parcelTag.schema.parse(props))}
       />

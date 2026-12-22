@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {
-  MIN_TEXT, PAPER_REACH, ParcelTagLoop, TAG_POSTMARKS, TAG_TONES, getParcelTag, getParcelTagLayout, parcelTagLoopSchema, parcelTagMarkup, waxEdge,
+  MIN_TEXT, PAPER_REACH, ParcelTag, TAG_POSTMARKS, TAG_TONES, getParcelTag, getParcelTagLayout, parcelTagLoopSchema, parcelTagMarkup, waxEdge,
 } from '../src/overlays/post';
 import {canvasOf, getSize, sizeProps, sizesForKind} from '../src/sizes';
 import {GRID_REACH, STREAM_LAYOUT_16X9} from '../src/stream-grid';
@@ -287,7 +287,7 @@ test('a round tag is the approved wax ring with a smooth brick face', () => {
 
 test('it stands still, writes nothing, blends nothing and draws every tone with every postmark', () => {
   for (const tone of TAG_TONES) for (const postmark of TAG_POSTMARKS) {
-    const markup = renderToStaticMarkup(createElement(ParcelTagLoop, propsOf('label', {tone, postmark}))), look = LOOKS.find((one) => one.tone === tone)!, icon = LOOKS.find((one) => one.postmark === postmark);
+    const markup = renderToStaticMarkup(createElement(ParcelTag, {props: propsOf('label', {tone, postmark})})), look = LOOKS.find((one) => one.tone === tone)!, icon = LOOKS.find((one) => one.postmark === postmark);
     assert.doesNotMatch(markup, /<text|blend|<animate|NaN|undefined/, `${tone} ${postmark}`);
     const items = drawn(markup), stamp = items.filter((item) => item.filter === 'url(#ink)');
     assert.equal(items[3]!.fill, look.fill);

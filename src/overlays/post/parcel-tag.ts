@@ -6,6 +6,7 @@ import {inscribedRect, roundRect} from '../shared/geometry';
 import type {PanelShape} from '../shared/shape';
 import {C, SHADES, at, ell, grainDefs, line, liveGrain, num, path, type Box} from './art';
 import {waxEdge} from './stamp-frame';
+import {alertReach, type AlertPose} from './tag-alert';
 
 export const TAG_TONES = ['paper', 'gold', 'sky'] as const;
 export const TAG_POSTMARKS = ['heart', 'star', 'drop', 'none'] as const;
@@ -21,6 +22,8 @@ const TONES: Record<Tone, {fill: string; shade: string; tint: string}> = {
   gold: {fill: C.gold!, shade: SHADES.gold!, tint: C.brick!},
   sky: {fill: C.sky!, shade: SHADES.sky!, tint: C.night!},
 };
+
+const radians = (degrees: number) => degrees * Math.PI / 180;
 
 /** How far the paper passes the box on the right and at the bottom: what the layout grid keeps for a bar (GRID_REACH). */
 export const PAPER_REACH = 8;
@@ -116,12 +119,37 @@ export const getParcelTagLayout = (props: ParcelTagInput): AssetLayout => {
 export const postmarkMarkup = (icon: Icon, tint: string, {x, y, scale}: Postmark) => at(x, y, TILT[icon], scale, `<g filter="url(#ink)">${
   path(ell(0, 0, POSTMARK.ring), 'none', tint, POSTMARK.ringStroke) + path(ell(0, 0, POSTMARK.inner), 'none', tint, POSTMARK.innerStroke) + path(ICON[icon], tint)}</g>`);
 
+/** The strokes round the postmark on the step it hits the paper: from and to, in px of the postmark's own scale. */
+const RAYS = {count: 8, from: 55, to: 69, stroke: 5, turn: 22.5} as const;
+const raysMarkup = (tint: string, {x, y, scale}: Postmark) => at(x, y, 0, scale, line(Array.from({length: RAYS.count}, (_, i) => {
+  const a = radians(RAYS.turn + i * 360 / RAYS.count), [cos, sin] = [Math.cos(a), Math.sin(a)];
+  return `M${num(RAYS.from * cos)} ${num(RAYS.from * sin)}L${num(RAYS.to * cos)} ${num(RAYS.to * sin)}`;
+}).join(''), RAYS.stroke, tint));
+
+/** The postmark as the alert poses it: not there yet, coming down, or on the paper. */
+const posedPostmark = (icon: Icon, tint: string, spot: Postmark, mark: AlertPose['mark']) => {
+  if (!mark) return '';
+  const posed = {...spot, scale: num(spot.scale * mark.scale)}, drawn = postmarkMarkup(icon, tint, posed);
+  return (mark.ink < 1 ? `<g opacity="${mark.ink}">${drawn}</g>` : drawn) + (mark.rays ? raysMarkup(tint, spot) : '');
+};
+
+/** The largest px past the box that the alert takes the tag to, or null for a drawing with no postmark to slam. */
+export const getAlertOutset = (props: Omit<ParcelTagInput, 'tone'>) => {
+  const {box, paper, hanging, eyelet, postmark} = getParcelTag(props);
+  if (!eyelet || !postmark) return null;
+  const x = paper.x + eyelet.x, y = paper.y + eyelet.y, past = reachOf(props, hanging);
+  const reach = alertReach({
+    left: eyelet.x + past.left, top: eyelet.y + past.top, right: paper.width - eyelet.x + past.right, bottom: paper.height - eyelet.y + past.bottom,
+  });
+  return Math.max(box.x - (x - reach.left), box.y - (y - reach.top), x + reach.right - box.x - box.width, y + reach.bottom - box.y - box.height);
+};
+
 type Pair = readonly [number, number];
 /** The control points of a curve's first part, up to `t` (de Casteljau). */
 const startOfCurve = (points: readonly Pair[], t: number): Pair[] => (points.length === 0 ? [] : [points[0]!,
   ...startOfCurve(points.slice(1).map(([x, y], i) => [points[i]![0] + (x - points[i]![0]) * t, points[i]![1] + (y - points[i]![1]) * t]), t)]);
 
-const tagMarkup = (props: ParcelTagInput) => {
+const tagMarkup = (props: ParcelTagInput, pose?: AlertPose) => {
   const {paper, hanging, head, eyelet, postmark} = getParcelTag(props), {width: w, height: h} = paper, {fill, shade, tint} = TONES[props.tone];
   const cut = num((hanging ? CUT.hanging : CUT.lying) * head), start = num(RULE.start * head), inset = num(RULE.inset * head), r = CORNER;
   const edge = hanging ? `M${cut} 0H${w - cut}L${w} ${cut}V${h - r}Q${w} ${h} ${w - r} ${h}H${r}Q0 ${h} 0 ${h - r}V${cut}z`
@@ -134,16 +162,17 @@ const tagMarkup = (props: ParcelTagInput) => {
   // The first stretch of the tail, on the very same curve.
   const cover = curve(startOfCurve([THREAD.turn, ...THREAD.tail], THREAD.cover).slice(1));
   const hole = (radius: number, colour: string, stroke: number) => path(ell(eyelet!.x, eyelet!.y, num(radius * head)), colour, C.ink, num(stroke * head));
-  return grainDefs('gd', shade) + (postmark ? `<defs>${INK_FILTER}</defs>` : '') + at(paper.x, paper.y, 0, 1,
+  // The alert turns and scales the whole tag, its thread too, round the eyelet that holds it.
+  const posed = (body: string) => (pose ? at(eyelet!.x, eyelet!.y, pose.tag.turn, pose.tag.scale, at(-eyelet!.x, -eyelet!.y, 0, 1, body)) : body);
+  return grainDefs('gd', shade) + (postmark ? `<defs>${INK_FILTER}</defs>` : '') + at(paper.x, paper.y, 0, 1, posed(
     at(SHADOW.x, SHADOW.y, 0, 1, path(edge, C.bgDark, C.bgDark, SHADOW.stroke)) + (props.thread ? thread(curve(THREAD.tail)) : '')
     + path(edge, fill) + liveGrain(edge, shade, 'gd') + path(edge, 'none', C.ink, OUTLINE) + line(rule, RULE.stroke)
-    + (postmark && props.postmark !== 'none' ? postmarkMarkup(props.postmark, tint, postmark) : '')
+    + (postmark && props.postmark !== 'none' ? (pose ? posedPostmark(props.postmark, tint, postmark, pose.mark) : postmarkMarkup(props.postmark, tint, postmark)) : '')
     + hole(EYELET.radius, C.coral!, EYELET.stroke) + hole(EYELET.core, C.bgDark!, EYELET.coreStroke)
     // The front half goes over the paper; the last stroke covers the round ink cap where it meets the tail.
-    + (props.thread ? thread(curve(THREAD.front)) + line(cover, num(THREAD.paper * head), C.paper) : ''));
+    + (props.thread ? thread(curve(THREAD.front)) + line(cover, num(THREAD.paper * head), C.paper) : '')));
 };
 
-const radians = (degrees: number) => degrees * Math.PI / 180;
 const arc = (radius: number, from: number, to: number) => {
   const on = (degrees: number) => `${num(Math.cos(radians(degrees)) * radius)} ${num(Math.sin(radians(degrees)) * radius)}`;
   return `M${on(from)}A${radius} ${radius} 0 0 1 ${on(to)}`;
@@ -159,5 +188,5 @@ const sealMarkup = (props: ParcelTagInput) => {
       + line(arc(face + 20, -150, -118), 7, C.blush) + line(arc(face + 20, -110, -105), 7, C.blush));
 };
 
-/** The whole tag, in canvas px. */
-export const parcelTagMarkup = (props: ParcelTagInput) => (props.shape === 'circle' ? sealMarkup(props) : tagMarkup(props));
+/** The whole tag, in canvas px; with a pose, one step of its alert. */
+export const parcelTagMarkup = (props: ParcelTagInput, pose?: AlertPose) => (props.shape === 'circle' ? sealMarkup(props) : tagMarkup(props, pose));

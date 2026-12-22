@@ -1,5 +1,7 @@
 // The Pen Pal Post text box: a parcel tag with cut corners, an eyelet and a postmark, or a filled wax seal
-// on the round sizes. It stands still and carries no text; its postmark sits in a group of its own.
+// on the round sizes. It carries no text and stands still, but for the alert, which plays once: the tag
+// swings in from its eyelet and the postmark slams down on it (tag-alert.ts).
+import {useCurrentFrame, useVideoConfig} from 'remotion';
 import {z} from 'zod';
 import {kindPolicies} from '../../kinds';
 import {baseBackgroundSchema} from '../../settings';
@@ -9,9 +11,11 @@ import {overlayBaseFields} from '../shared/fields';
 import {minBleedFor} from '../shared/layout';
 import {ornamentFields} from '../shared/ornaments/fields';
 import {OverlayCanvas} from '../shared/render';
+import {alertSteps} from '../shared/alert-pop';
 import {refineShape, shapeField} from '../shared/shape';
 import {C} from './art';
-import {TAG_POSTMARKS, TAG_TONES, getParcelTag, getParcelTagLayout, parcelTagMarkup} from './parcel-tag';
+import {TAG_POSTMARKS, TAG_TONES, getAlertOutset, getParcelTag, getParcelTagLayout, parcelTagMarkup} from './parcel-tag';
+import {TAG_ALERT_MIN_SECONDS, alertPoseAt, alertStepAt} from './tag-alert';
 
 const SIZE = getSize(kindPolicies.block.defaultSizeId!);
 /** The smallest text area worth a tag: one short word. */
@@ -31,6 +35,9 @@ export const parcelTagLoopSchema = z.object({
   thread: z.boolean()
     .describe('Loop of thread tied through the eyelet; turn it off over a background that already draws the thread; ignored in the circle')
     .default(true),
+  alert: z.boolean()
+    .describe('Play once as an alert: empty on the first and last step, the tag swings in from its eyelet, the postmark slams down one second in, holds, and leaves (for an alerts widget; ship it as webm)')
+    .default(false),
   // Set by named sizes of src/sizes.ts for the other text boxes; they change nothing here.
   ornamentOpenSides: ornamentFields().ornamentOpenSides,
   glow: alwaysOff('glow'),
@@ -49,21 +56,36 @@ export const parcelTagLoopSchema = z.object({
   if (outset > props.bleed) {
     context.addIssue({code: 'custom', path: ['bleed'], message: `The tag goes past the margin: use bleed ≥ ${minBleedFor(outset)}, or 0 to draw it inside the box.`});
   }
+  if (!props.alert) return;
+  const reach = getAlertOutset(props);
+  if (reach === null) {
+    context.addIssue({code: 'custom', path: ['alert'], message: 'The alert slams a postmark and this tag has none: choose postmark heart, star or drop, on a rectangle at least 90 px tall, or turn alert off.'});
+  } else if (reach > props.bleed) {
+    context.addIssue({code: 'custom', path: ['alert'], message: `At its widest pose the alert reaches ${Math.ceil(reach)} px past the box and the bleed is ${props.bleed} px: use bleed ≥ ${minBleedFor(reach)}, or turn alert off.`});
+  }
+  if (props.durationSeconds < TAG_ALERT_MIN_SECONDS) {
+    context.addIssue({code: 'custom', path: ['durationSeconds'], message: `An alert needs at least ${TAG_ALERT_MIN_SECONDS} s for its entrance, its slam and its exit: use durationSeconds ${TAG_ALERT_MIN_SECONDS} or more.`});
+  }
 });
 
 export type ParcelTagLoopProps = z.infer<typeof parcelTagLoopSchema>;
 
-/** The picture, the same at every frame; pure, so the tests can render it to markup. */
-export const ParcelTag = ({props}: {props: ParcelTagLoopProps}) => {
-  const layout = getParcelTagLayout(props);
+/** The picture at a frame, the same at every one without the alert; pure, so the tests can render it to markup. */
+export const ParcelTag = ({props, frame = 0, durationInFrames = 1}: {props: ParcelTagLoopProps; frame?: number; durationInFrames?: number}) => {
+  const layout = getParcelTagLayout(props), step = props.alert ? alertStepAt(frame, durationInFrames, props.durationSeconds) : 0;
+  const pose = props.alert ? alertPoseAt(step, alertSteps(props.durationSeconds)) : undefined;
   return (
     <OverlayCanvas props={props} width={layout.canvas.width} height={layout.canvas.height} layout={layout} guides={props.guides} idPrefix="parcel-tag">
-      <g dangerouslySetInnerHTML={{__html: parcelTagMarkup(props)}} />
+      {/* A new group per step: Chrome may keep a filtered drawing across frames (README, Known pitfalls). */}
+      {pose === null ? null : <g key={step} dangerouslySetInnerHTML={{__html: parcelTagMarkup(props, pose)}} />}
     </OverlayCanvas>
   );
 };
 
-export const ParcelTagLoop = (props: ParcelTagLoopProps) => <ParcelTag props={props} />;
+export const ParcelTagLoop = (props: ParcelTagLoopProps) => {
+  const frame = useCurrentFrame(), {durationInFrames} = useVideoConfig();
+  return <ParcelTag props={props} frame={frame} durationInFrames={durationInFrames} />;
+};
 
 /** The catalog entry (kind 'block', Studio folder 'text-boxes'). */
 export const parcelTagCatalogEntry = {
