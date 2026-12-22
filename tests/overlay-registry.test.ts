@@ -20,8 +20,8 @@ import {OVERLAY_THEMES, expectedPresetFiles} from './helpers/themes';
 const overlays = Object.values(overlayCatalog);
 /** The kinds whose box comes from props; the vertical kind (fixed 1080×1920) has its own test below. */
 const sized = overlays.filter((entry) => kindPolicies[entry.kind].fixedSize === null);
-/** The three that draw every theme from its preset; the Pen Pal Post boxes have one look and no theme preset. */
-const ONE_LOOK: readonly string[] = ['StampFrameLoop', 'AirmailLoop'];
+/** The three that draw every theme from its preset; the Pen Pal Post pieces have one look and no theme preset. */
+const ONE_LOOK: readonly string[] = ['StampFrameLoop', 'AirmailLoop', 'ParcelTagLoop'];
 const themed = sized.filter((entry) => !ONE_LOOK.includes(entry.id));
 const verticals = overlays.filter((entry) => entry.kind === 'vertical');
 const stickers = overlays.filter((entry) => entry.kind === 'sticker');
@@ -42,7 +42,7 @@ const sizePatch = sizeProps;
 
 test('overlays: the catalog registers chat, block and border with a layout and the kind of each', () => {
   assert.deepEqual(overlays.map((entry) => [entry.id, entry.kind]), [
-    ['ChatLoop', 'chat'], ['BlockLoop', 'block'], ['BorderLoop', 'border'], ['StampFrameLoop', 'border'], ['AirmailLoop', 'chat'],
+    ['ChatLoop', 'chat'], ['BlockLoop', 'block'], ['BorderLoop', 'border'], ['StampFrameLoop', 'border'], ['AirmailLoop', 'chat'], ['ParcelTagLoop', 'block'],
     ['LiveFrameLoop', 'vertical'], ['PrismaticPopLoop', 'vertical'], ['SafeZoneGuide', 'vertical'], ['LiveUiMock', 'vertical'], ['FeedUiMock', 'vertical'],
     ['StickerLoop', 'sticker'],
   ]);
