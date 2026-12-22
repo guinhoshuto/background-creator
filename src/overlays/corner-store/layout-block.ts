@@ -4,11 +4,13 @@ import type {z} from 'zod';
 import {getSize} from '../../sizes';
 import type {Sides} from '../../stream-grid';
 import {
-  getBoxCanvas, minBleedFor, refineCanvas, refineShape, roundRect,
+  getBoxCanvas, minBleedFor, refineCanvas, refineShape, reportSpeed,
   type AssetLayout, type AssetMotion, type Rect,
 } from '../shared';
 import {ALERT_MAX_SCALE, ALERT_MIN_SECONDS} from '../shared/alert-pop';
-import {clamp, farthest, inFile, isGrid, lineMotion, maxSides, refineArea, refineReach, wholeSides} from './layout';
+import {clamp, farthest, inFile, isGrid, maxSides, refineArea, refineReach, wholeSides} from './layout';
+import {LINE_PERIOD, LINE_SPEED, travel} from './motion';
+import {pathLength, runningLine, tornEdge, type RunningLine, type Seal} from './parts';
 import {cornerStoreBlockFields, type CornerStoreBlockProps} from './schema';
 
 type BoxProps = Pick<CornerStoreBlockProps, 'width' | 'height' | 'shape'>;
@@ -19,6 +21,9 @@ export const blockPiece = ({width, height, shape}: BoxProps): BlockPiece => {
   if (shape === 'circle') return 'cap';
   return width >= 2 * height ? 'coupon' : 'pack';
 };
+
+/** A box's drawing, bottom to top: the still art, the line that runs on its outline, the seal that turns and what lies loose on it. */
+export type BlockArt = {still: string; line: RunningLine; seal: Seal | null; loose: string};
 
 /** The smallest text area that still holds a word or an icon. */
 export const MIN_BLOCK_TEXT = {width: 64, height: 40} as const;
@@ -55,10 +60,22 @@ export const couponGeometry = ({width, height, bleed}: {width: number; height: n
   const right = codeX === null ? Math.round(width - Math.max(notch + 12, width * 0.15)) : codeX - 22;
   const margin = small ? 10 : 17;
   return {
-    small, big, notch, sealRadius, sealX, perforationX, codeX,
+    small, big, line: small ? 5 : 6, notch, sealRadius, sealX, perforationX, codeX,
     text: {x: left, y: margin, width: right - left, height: height - 2 * margin},
   };
 };
+
+/** The coupon's outline, `inset` px inside the box, with a notch of this radius bitten into the middle of each end. */
+export const couponOutline = ({width, height}: {width: number; height: number}, inset: number, notch: number) => {
+  const side = (height - 2 * inset) / 2 - notch;
+  return `M${inset} ${inset}H${width - inset}v${side}a${notch} ${notch} 0 0 0 0 ${2 * notch}v${side}H${inset}v${-side}a${notch} ${notch} 0 0 0 0 ${-2 * notch}z`;
+};
+
+/** Where the coupon's candy lies: its middle, scale and tilt. On the grid it hangs from the bottom edge, which faces the scene's margin. */
+export const couponCandy = (props: {width: number; height: number}, big: boolean, grid: boolean) => ({
+  x: props.width - (big ? 62 : grid ? 34 : 31), y: grid ? props.height + 1 : 0,
+  scale: grid ? 0.52 : big ? (props.height > 200 ? 1 : 0.88) : 0.56, angle: grid ? 6 : -10,
+});
 
 /** The snack pack: crimped ends and a cream label panel, which holds the text. */
 export const packGeometry = ({width, height}: {width: number; height: number}) => {
@@ -66,6 +83,17 @@ export const packGeometry = ({width, height}: {width: number; height: number}) =
   return {panel, text: {x: panel.x + 18, y: panel.y + 16, width: panel.width - 42, height: panel.height - 32}};
 };
 
+/** The pack's seal, on its top right corner. */
+export const packSeal = ({width}: {width: number}) => ({x: width - 28, y: 32, radius: 38});
+/** How many teeth each crimped end has: about 15 px each. */
+export const packTeeth = (width: number) => Math.round((width - 6) / 15);
+/** The pack's outline: teeth that point out at both ends, and sides that bend in, as an air-filled bag's do. */
+export const packOutline = ({width, height}: {width: number; height: number}) => {
+  const end = width - 6, side = height - 24, bend = 13;
+  return `M3 12${tornEdge(packTeeth(width), end, -8)}q${-bend} ${side / 2} 0 ${side}${tornEdge(packTeeth(width), -end, 8)}q${bend} ${-side / 2} 0 ${-side}z`;
+};
+
+export const CAP_TEETH = 21;
 /** The bottle cap: 21 teeth round a cream disc; the text goes in the square inside the disc. */
 export const capGeometry = ({width}: {width: number}) => {
   const small = width < 200;
@@ -76,6 +104,31 @@ export const capGeometry = ({width}: {width: number}) => {
   const disc = rim * (small ? 0.8 : 0.79);
   const half = Math.floor((small ? disc - 4 : disc * 0.86) * Math.SQRT1_2) - 2;
   return {small, line, center, toothHeight, rim, disc, text: {x: center - half, y: center - half, width: 2 * half, height: 2 * half}};
+};
+
+/** The cap's outline: a circle whose radius waves once per tooth, in 252 straight steps. */
+export const capOutline = ({width}: {width: number}) => {
+  const {center, rim, toothHeight} = capGeometry({width});
+  const points = Array.from({length: 252}, (_, i) => {
+    const angle = (i / 252) * 2 * Math.PI, radius = rim + toothHeight * Math.cos(CAP_TEETH * angle);
+    return `${(center + Math.cos(angle) * radius).toFixed(1)} ${(center + Math.sin(angle) * radius).toFixed(1)}`;
+  });
+  return `M${points.join('L')}z`;
+};
+
+/** Where the cap's candy lies, on its lower right rim. */
+export const capCandy = ({width}: {width: number}) => {
+  const {center, rim} = capGeometry({width});
+  return {x: center + rim * 0.74, y: center + rim * 0.76, scale: width > 400 ? 1.05 : 0.8, angle: -28};
+};
+
+/** The outline each piece is drawn with. */
+export const blockOutline = (props: BoxProps & {bleed: number}): string => {
+  const piece = blockPiece(props);
+  if (piece === 'pack') return packOutline(props);
+  if (piece === 'cap') return capOutline(props);
+  const {line, notch} = couponGeometry(props);
+  return couponOutline(props, line / 2, notch);
 };
 
 export const blockText = (props: BoxProps & {bleed: number}): Rect =>
@@ -94,25 +147,23 @@ const couponReach = (props: ReachProps): Sides => {
   const paper = {left: 0, top: 0, right: shadow, bottom: shadow};
   if (small || props.ornaments === 'none') return paper;
   const grid = isGrid(props);
-  const scale = grid ? 0.52 : big ? (props.height > 200 ? 1 : 0.88) : 0.56;
-  const inset = big ? 62 : grid ? 34 : 31;
+  const {x, scale} = couponCandy(props, big, grid);
   const candy = grid ? CANDY_BELOW : CANDY_ON_TOP;
   const across = candy.across * scale + CANDY_LINE;
   return maxSides(paper, {
-    left: 0, right: candy.along * scale + CANDY_LINE + CANDY_SHADOW - inset,
-    // On the grid the candy hangs from the bottom edge, which faces the scene's margin; elsewhere it lies on the top one.
+    left: 0, right: candy.along * scale + CANDY_LINE + CANDY_SHADOW + x - props.width,
     top: grid ? 0 : across, bottom: grid ? across + CANDY_SHADOW + 1 : 0,
   });
 };
 
 const capReach = (props: ReachProps): Sides => {
-  const {small, center, rim} = capGeometry(props);
+  const {small} = capGeometry(props);
   const shadow = small ? 3.5 : 6;
   const cap = {left: 0, top: 0, right: shadow, bottom: shadow};
   if (small || props.ornaments === 'none') return cap;
-  const scale = props.width > 400 ? 1.05 : 0.8;
-  const loose = CANDY_LINE + CANDY_SHADOW - center;
-  return maxSides(cap, {left: 0, top: 0, right: rim * 0.74 + 69 * scale + loose, bottom: rim * 0.76 + 52 * scale + loose});
+  const {x, y, scale} = capCandy(props);
+  const loose = CANDY_LINE + CANDY_SHADOW - props.width;
+  return maxSides(cap, {left: 0, top: 0, right: x + 69 * scale + loose, bottom: y + 52 * scale + loose});
 };
 
 /** How far the box is drawn past itself, per side, at rest. */
@@ -169,8 +220,12 @@ export const getCornerStoreBlockLayout = (props: CornerStoreBlockProps): AssetLa
   outset: props.alert ? Math.ceil(alertReach(props)) : farthest(blockReach(props)),
 });
 
-export const getCornerStoreBlockMotion = (props: CornerStoreBlockProps): AssetMotion =>
-  lineMotion(roundRect({x: 0, y: 0, width: props.width, height: props.height}, props.shape === 'circle' ? props.width / 2 : 0), props.durationSeconds);
+/** The speed the line shows on the piece's real outline, notches and teeth included. */
+export const getCornerStoreBlockMotion = (props: CornerStoreBlockProps): AssetMotion => {
+  const outline = blockOutline(props);
+  const {speed} = travel({frame: 0, frames: 1, seconds: props.durationSeconds}, LINE_SPEED, LINE_PERIOD);
+  return {strokeSpeed: reportSpeed((speed * pathLength(outline)) / runningLine(outline, 0).length), fillSpeed: 0};
+};
 
 export const cornerStoreBlockSchema = cornerStoreBlockFields.superRefine((props, context) => {
   refineCanvas(props, context);

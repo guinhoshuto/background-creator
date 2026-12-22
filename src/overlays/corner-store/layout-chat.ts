@@ -1,8 +1,11 @@
 // The chat: a receipt that comes out of the cash register. Its geometry, in px from the box's corner,
 // and what the file has to hold.
 import type {Sides} from '../../stream-grid';
-import {getBoxCanvas, refineCanvas, roundRect, type AssetLayout, type AssetMotion} from '../shared';
-import {clamp, farthest, inFile, isGrid, lineMotion, maxSides, refineArea, refineReach, wholeSides} from './layout';
+import {getBoxCanvas, refineCanvas, reportSpeed, type AssetLayout, type AssetMotion} from '../shared';
+import {roundRectPath} from './ink';
+import {LINE_PERIOD, LINE_SPEED, clamp, farthest, inFile, isGrid, maxSides, refineArea, refineReach, wholeSides} from './layout';
+import {travel} from './motion';
+import {pathLength, runningLine} from './parts';
 import {cornerStoreChatFields, type CornerStoreChatProps} from './schema';
 
 /** How far the paper comes out of the slot in a line feed; the file has to hold the paper there too. */
@@ -33,11 +36,21 @@ export const receiptGeometry = ({width, height}: {width: number; height: number}
   };
 };
 
+/** The register's outline, the one closed contour of the piece: the line runs along it. */
+export const registerOutline = (box: {width: number; height: number}) =>
+  roundRectPath(-3, 3, box.width + 6, receiptGeometry(box).registerHeight - 6, 12);
+
+/** The middles and scales of the loose pieces: an orange at the foot of the paper and a candy on the register. They stay while the paper feeds. */
+export const chatOrnaments = (props: Pick<CornerStoreChatProps, 'width' | 'height'>) => ({
+  orange: {x: props.width - 22, y: props.height - 20, scale: props.width > 700 ? 0.62 : 0.46},
+  candy: {x: props.width > 700 ? 90 : 58, y: -12, scale: 0.6},
+});
+
 /** How far the receipt is drawn past its box: the register's edge and shadow, the fed paper, the orange and the candy. */
-export const chatReach = (props: Pick<CornerStoreChatProps, 'width' | 'ornaments' | 'ornamentOpenSides'>): Sides => {
+export const chatReach = (props: Pick<CornerStoreChatProps, 'width' | 'height' | 'ornaments' | 'ornamentOpenSides'>): Sides => {
   const receipt = {left: 6, top: 0, right: 12, bottom: PAPER_FEED - 4 + 7};
   if (props.ornaments === 'none') return receipt;
-  const orange = props.width > 700 ? 0.62 : 0.46;
+  const orange = chatOrnaments(props).orange.scale;
   return wholeSides(maxSides(receipt, {
     left: 0, top: isGrid(props) ? 0 : 30, right: 57 * orange + 9 - 22, bottom: 57 * orange + 9 - 20,
   }));
@@ -49,8 +62,11 @@ export const getCornerStoreChatLayout = (props: CornerStoreChatProps): AssetLayo
   outset: farthest(chatReach(props)),
 });
 
-export const getCornerStoreChatMotion = (props: CornerStoreChatProps): AssetMotion =>
-  lineMotion(roundRect({x: 0, y: 0, width: props.width, height: props.height}, 12), props.durationSeconds);
+/** The line is drawn in whole dashes on the register's outline, so its real speed is the asked one stretched to the outline's length. */
+export const getCornerStoreChatMotion = (props: CornerStoreChatProps): AssetMotion => {
+  const outline = registerOutline(props), {speed} = travel({frame: 0, frames: 1, seconds: props.durationSeconds}, LINE_SPEED, LINE_PERIOD);
+  return {strokeSpeed: reportSpeed((speed * pathLength(outline)) / runningLine(outline, 6).length), fillSpeed: 0};
+};
 
 export const cornerStoreChatSchema = cornerStoreChatFields.superRefine((props, context) => {
   refineCanvas(props, context);

@@ -4,10 +4,13 @@
 import type {z} from 'zod';
 import type {Sides} from '../../stream-grid';
 import {
-  getBoxCanvas, inscribedRect, refineCanvas, refineShape, roundRect, shapeRadius,
+  getBoxCanvas, inscribedRect, refineCanvas, refineShape, reportSpeed, roundRect, shapeRadius,
   type AssetLayout, type AssetMotion, type Rect, type RoundRect,
 } from '../shared';
-import {farthest, inFile, isGrid, lineMotion, maxSides, refineArea, refineReach, wholeSides} from './layout';
+import {boxPath, circlePath, roundRectPath} from './ink';
+import {farthest, inFile, isGrid, maxSides, refineArea, refineReach, wholeSides} from './layout';
+import {LINE_PERIOD, LINE_SPEED, travel} from './motion';
+import {pathLength, runningLine} from './parts';
 import {cornerStoreFrameFields, type CornerStoreFrameProps} from './schema';
 
 type PieceProps = Pick<CornerStoreFrameProps, 'width' | 'height' | 'fit' | 'shape' | 'look'>;
@@ -49,9 +52,8 @@ export const ARM_CEILING_TOP = -82;
 const ARM_LINE = {flange: 2, ceiling: 2.5};
 
 /** The width of each frame's body per side, outline included, before its shadow and what is on it. */
-export const frameBody = (props: ReachProps): Sides => {
-  const grid = isGrid(props);
-  switch (framePiece(props)) {
+export const bodySides = (piece: FramePiece, grid: boolean): Sides => {
+  switch (piece) {
     case 'screen': return {left: 0, top: 0, right: 0, bottom: 0};
     case 'door': return {left: 12, top: 42, right: 22, bottom: 22};
     case 'monitor': return grid ? {left: 18, top: 31, right: 18, bottom: 16} : {left: 27, top: 28, right: 27, bottom: 32};
@@ -61,15 +63,40 @@ export const frameBody = (props: ReachProps): Sides => {
   }
 };
 
+export const frameBody = (props: ReachProps) => bodySides(framePiece(props), isGrid(props));
+
+/** The outline of a camera's frame, and how far its flat shadow falls: both thinner on the grid. */
+export const cameraContour = (grid: boolean) => (grid ? 5 : 6);
+export const cameraShadow = (grid: boolean) => (grid ? 6 : 9);
+export const DOOR_SHADOW = 12;
+
+/**
+ * The closed outline the second blue runs along, to the middle of its stroke: a camera frame's own
+ * outline, or the thin light line drawn inside the door and the full screen, which have none.
+ */
+export const linePath = (piece: FramePiece, grid: boolean, width: number, height: number): string => {
+  const {left, top, right, bottom} = bodySides(piece, grid);
+  const half = cameraContour(grid) / 2;
+  const outer = [half - left, half - top, width + left + right - 2 * half, height + top + bottom - 2 * half] as const;
+  switch (piece) {
+    case 'screen': return roundRectPath(8, 8, width - 16, height - 16, 12);
+    case 'door': return roundRectPath(-6, -22, width + 20, height + 36, 14);
+    case 'monitor': return roundRectPath(...outer, grid ? 20 : 26);
+    case 'checker': return boxPath(...outer);
+    case 'mirror': case 'round-checker': return circlePath(width / 2, width / 2, width / 2 + left - 3);
+  }
+};
+
 /** The body plus its flat shadow, which has no outline and falls right and down. */
 const shadedBody = (props: ReachProps): Sides => {
   const body = frameBody(props);
   const piece = framePiece(props);
   if (piece === 'screen') return body;
   // The door's outline is its body, and its handle stands 40 px out with its own shadow.
-  if (piece === 'door') return {...body, right: 40, bottom: body.bottom + 12};
+  if (piece === 'door') return {...body, right: 40, bottom: body.bottom + DOOR_SHADOW};
   if (piece === 'mirror' || piece === 'round-checker') return {...body, right: body.right + 9, bottom: body.bottom + 9};
-  const shadow = isGrid(props) ? 6 - 2.5 : 9 - 3;
+  const grid = isGrid(props);
+  const shadow = cameraShadow(grid) - cameraContour(grid) / 2;
   return {...body, right: body.right + shadow, bottom: body.bottom + shadow};
 };
 
@@ -114,7 +141,7 @@ const heldReach = (props: ReachProps): Sides => {
 
 /** The full screen's frame, drawn inwards. */
 export const SCREEN_BAND = 28;
-const WINDOW_CORNER = 8;
+export const WINDOW_CORNER = 8;
 
 /** The window: the box, or on a full screen what its frame leaves. Only the door and the screen round its corners. */
 export const frameWindow = (props: PieceProps): RoundRect => {
@@ -170,9 +197,11 @@ export const getCornerStoreMask = (props: CornerStoreFrameProps): Record<string,
 
 export const getCornerStoreFrameMotion = (props: CornerStoreFrameProps): AssetMotion => {
   if (props.mask) return {strokeSpeed: 0, fillSpeed: 0};
-  const {left, top, right, bottom} = frameBody(props);
-  const radius = props.shape === 'circle' ? props.width / 2 + left : 20;
-  return lineMotion(roundRect({x: -left, y: -top, width: props.width + left + right, height: props.height + top + bottom}, radius), props.durationSeconds);
+  const outline = linePath(framePiece(props), isGrid(props), props.width, props.height);
+  // The line counts whole dashes: its px are the outline's, stretched by the share the rounding took.
+  const stretch = pathLength(outline) / runningLine(outline, 1).length;
+  const {speed} = travel({frame: 0, frames: 1, seconds: props.durationSeconds}, LINE_SPEED, LINE_PERIOD);
+  return {strokeSpeed: reportSpeed(speed * stretch), fillSpeed: 0};
 };
 
 /** The smallest window each frame can go round: below it, the handle, the vents or the arm's flange would not fit its side. */

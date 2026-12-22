@@ -1,8 +1,9 @@
+import {memo} from 'react';
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import {z} from 'zod';
 import {DEFAULT_SIZE, baseBackgroundSchema} from '../settings';
 import {Canvas} from './Canvas';
-import {getCornerStoreScene} from './corner-store/scene';
+import {getCornerStoreLayers} from './corner-store/scene';
 
 export const CORNER_STORE_SCENES = ['store', 'waiting'] as const;
 
@@ -20,19 +21,33 @@ export const cornerStoreLoopSchema = z.object({
 
 export type CornerStoreLoopProps = z.infer<typeof cornerStoreLoopSchema>;
 
-/** One frame of the shop; pure, so the tests can render it with renderToStaticMarkup. Placeholder drawing: the shelves. */
+const LAYER = {
+  width: DEFAULT_SIZE.width, height: DEFAULT_SIZE.height, viewBox: `0 0 ${DEFAULT_SIZE.width} ${DEFAULT_SIZE.height}`, 'aria-hidden': true,
+} as const;
+
+/**
+ * A still drawing, mounted once for the whole render: it holds nearly all the dots. On a compositor layer
+ * of its own, so the moving layer never makes Chrome repaint a part of it; measured on 2026-12-21, every
+ * frame is identical to a fresh still.
+ */
+const StillLayer = memo(({svg}: {svg: string}) => (
+  <svg {...LAYER} style={{position: 'absolute', left: 0, top: 0, willChange: 'transform'}} dangerouslySetInnerHTML={{__html: svg}} />
+));
+StillLayer.displayName = 'StillLayer';
+
+/** One frame of the shop; pure, so the tests can render it with renderToStaticMarkup. */
 export const CornerStoreLoopFrame = ({props, frame, durationInFrames}: {
   props: CornerStoreLoopProps; frame: number; durationInFrames: number;
-}) => (
-  <Canvas {...props}>
-    <svg key={frame} width={DEFAULT_SIZE.width} height={DEFAULT_SIZE.height} viewBox={`0 0 ${DEFAULT_SIZE.width} ${DEFAULT_SIZE.height}`}
-      aria-hidden="true" style={{display: 'block'}}>
-      {getCornerStoreScene(props, frame, durationInFrames).filter((element) => element.type === 'shelf').map((shelf) => (
-        <rect key={shelf.y} x={shelf.x} y={shelf.y} width={2000} height={18} fill="#FFF4D9" stroke="#1D37A6" strokeWidth={5} />
-      ))}
-    </svg>
-  </Canvas>
-);
+}) => {
+  const {back, moving, front} = getCornerStoreLayers(props, frame, durationInFrames);
+  return (
+    <Canvas {...props}>
+      <StillLayer key="back" svg={back} />
+      <svg key={frame} {...LAYER} style={{position: 'absolute', left: 0, top: 0}} dangerouslySetInnerHTML={{__html: moving}} />
+      <StillLayer key="front" svg={front} />
+    </Canvas>
+  );
+};
 
 export const CornerStoreLoop = (props: CornerStoreLoopProps) => {
   const frame = useCurrentFrame();

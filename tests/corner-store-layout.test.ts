@@ -281,14 +281,14 @@ test('corner store blocks: the alert is measured per axis against the bleed', ()
 });
 
 test('corner store: the line runs whole periods, near 48 px/s, at every duration', () => {
-  // 12 whole periods of 48.3 px in 12 s, on an outline of 41 of them.
-  assert.equal(getCornerStoreChatMotion(chat()).strokeSpeed, 48.3);
+  // 12 whole periods of 49.1 px in 12 s, on an outline of 18 of them: the line runs on the register.
+  assert.equal(getCornerStoreChatMotion(chat()).strokeSpeed, 49.1);
   for (const size of sizesForKind('border')) {
     const {strokeSpeed} = getCornerStoreFrameMotion(frame(sizeProps(size)));
     assert.ok(Math.abs(strokeSpeed - 48) < 1.5, `${size.id}: ${strokeSpeed}`);
   }
-  // At least one period, however short the file: 48.3 px in 0.4 s.
-  assert.equal(getCornerStoreChatMotion(chat({durationSeconds: 0.4})).strokeSpeed, 120.7);
+  // At least one period, however short the file: 49.1 px in 0.4 s.
+  assert.equal(getCornerStoreChatMotion(chat({durationSeconds: 0.4})).strokeSpeed, 122.7);
 });
 
 test('corner store: the catalog entries report the speed of their line', () => {

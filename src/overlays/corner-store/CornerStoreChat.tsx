@@ -1,15 +1,21 @@
 import {useCurrentFrame, useVideoConfig} from 'remotion';
-import {OverlayCanvas, roundRect, roundRectPath} from '../shared';
+import {OverlayCanvas} from '../shared';
+import {isGrid} from './layout';
 import {cornerStoreChatSchema, getCornerStoreChatLayout, getCornerStoreChatMotion} from './layout-chat';
+import {receiptAt} from './receipt';
 import type {CornerStoreChatProps} from './schema';
 
-/** One frame of the chat; pure, so the tests can render it with renderToStaticMarkup. Placeholder drawing: the box's outline. */
-export const CornerStoreChatFrame = ({props, frame}: {props: CornerStoreChatProps; frame: number; durationInFrames: number}) => {
+/** One frame of the chat; pure, so the tests can render it with renderToStaticMarkup. */
+export const CornerStoreChatFrame = ({props, frame, durationInFrames}: {props: CornerStoreChatProps; frame: number; durationInFrames: number}) => {
   const layout = getCornerStoreChatLayout(props);
+  const drawing = receiptAt(
+    {width: props.width, height: props.height, ornaments: props.ornaments === 'store', grid: isGrid(props)},
+    {frame, frames: durationInFrames, seconds: props.durationSeconds},
+  );
   return (
     <OverlayCanvas key={frame} props={props} width={layout.canvas.width} height={layout.canvas.height} layout={layout}
       guides={props.guides} idPrefix="corner-store-chat">
-      <path d={roundRectPath(roundRect(layout.box, 12))} fill="#FFF4D9" stroke="#1D37A6" strokeWidth={6} />
+      <g transform={`translate(${layout.box.x} ${layout.box.y})`} dangerouslySetInnerHTML={{__html: drawing}} />
     </OverlayCanvas>
   );
 };
