@@ -183,20 +183,26 @@ export type StreamScene = {out: string; layers: SceneLayer[]};
 const at = (size: keyof typeof LAYOUT_SIZES, slot: GridSlot, variant?: string): SceneLayer =>
   ({size, ...(variant === undefined ? {} : {variant}), x: slot.box.x, y: slot.box.y});
 
+/** The pack variants a scene uses for the pieces around its big window: the side column's, then each bar's. */
+type SceneVariants = {side?: string; bars: readonly (string | undefined)[]};
+const PLAIN: SceneVariants = {side: 'plain', bars: ['plain', 'plain', 'plain']};
+
 /**
  * The qa:kit scenes on a grid, its cam and the chat under it by their sizes. One piece keeps its
  * ornaments, the big window (the game, or the camera of a Just Chatting stream), whose star faces
  * the margin at full size, and the others are plain, so a scene never stacks ornaments on every
  * frame.
  */
-const gridScenes = (layout: StreamGrid, camSize: keyof typeof LAYOUT_SIZES, chatSize: keyof typeof LAYOUT_SIZES): StreamScene[] => [
+const gridScenes = (
+  layout: StreamGrid, camSize: keyof typeof LAYOUT_SIZES, chatSize: keyof typeof LAYOUT_SIZES, {side, bars} = PLAIN,
+): StreamScene[] => [
   {out: 'mock-chatting', layers: [
-    at('layout-game', layout.game), at('layout-chat-tall', layout.chatTall, 'plain'),
-    ...layout.bars.map((bar) => at('layout-bar', bar, 'plain')),
+    at('layout-game', layout.game), at('layout-chat-tall', layout.chatTall, side),
+    ...layout.bars.map((bar, i) => at('layout-bar', bar, bars[i])),
   ]},
   {out: 'mock-gameplay', layers: [
-    at('layout-game', layout.game), at(camSize, layout.cam, 'plain'), at(chatSize, layout.chat, 'plain'),
-    ...layout.bars.map((bar) => at('layout-bar', bar, 'plain')),
+    at('layout-game', layout.game), at(camSize, layout.cam, side), at(chatSize, layout.chat, side),
+    ...layout.bars.map((bar, i) => at('layout-bar', bar, bars[i])),
   ]},
 ];
 
@@ -205,3 +211,6 @@ export const GRID_SCENES = gridScenes(STREAM_LAYOUT, 'layout-cam', 'layout-chat'
 
 /** The scenes of every new kit, with the 16:9 cam. */
 export const GRID_SCENES_16X9 = gridScenes(STREAM_LAYOUT_16X9, 'layout-cam-16x9', 'layout-chat-lg');
+
+/** The same scenes for a kit drawn in one look, without plain twins: its bars in the three papers of Pen Pal Post. */
+export const ONE_LOOK_SCENES = gridScenes(STREAM_LAYOUT_16X9, 'layout-cam-16x9', 'layout-chat-lg', {bars: [undefined, 'gold', 'sky']});

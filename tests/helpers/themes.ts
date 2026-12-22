@@ -188,5 +188,10 @@ export const BACKGROUND_PACK_KITS: Readonly<Record<string, readonly KitTheme[]>>
  */
 /** Portrait packs have their own layout matrix and never enter the landscape ornament harness. */
 export const VERTICAL_PACKS = ['prismatic-pop-vertical'] as const;
+/**
+ * Kits drawn in one look by compositions of their own, with no theme presets, ornament set or plain twins of
+ * every piece: each has a test of its own (tests/pen-pal-pack.test.ts) in place of the theme packs' matrix.
+ */
+export const ONE_LOOK_PACKS = ['pen-pal-post'] as const;
 export const expectedPackFiles = (files: readonly string[]): string[] =>
-  [...new Set([...OVERLAY_THEMES.map((name) => `${name}.json`), ...VERTICAL_PACKS.map((name) => `${name}.json`), ...files.filter((file) => BACKGROUND_PACK_FILE.test(file))])].sort();
+  [...new Set([...[...OVERLAY_THEMES, ...VERTICAL_PACKS, ...ONE_LOOK_PACKS].map((name) => `${name}.json`), ...files.filter((file) => BACKGROUND_PACK_FILE.test(file))])].sort();

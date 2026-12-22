@@ -6,6 +6,7 @@ import {z} from 'zod';
 import {kindPolicies} from '../../kinds';
 import {baseBackgroundSchema} from '../../settings';
 import {getSize} from '../../sizes';
+import {borderCatalogEntry, getBorderMask} from '../border';
 import {refineCanvas} from '../shared/box';
 import {overlayBaseFields} from '../shared/fields';
 import {FRAME_FITS, minBleedFor} from '../shared/layout';
@@ -65,6 +66,13 @@ export const StampFrame = ({props}: {props: StampFrameLoopProps}) => {
 
 export const StampFrameLoop = (props: StampFrameLoopProps) => <StampFrame props={props} />;
 
+/**
+ * The OBS mask of a round camera is the white disc every kit ships, so BorderLoop draws it; a rectangular window
+ * has square corners and needs none.
+ */
+const getStampFrameMask = ({width, height, fit, shape}: StampFrameLoopProps) =>
+  getBorderMask({...borderCatalogEntry.defaultProps, width, height, fit, shape, radius: 0});
+
 /** The catalog entry (kind 'border', Studio folder 'borders'). */
 export const stampFrameCatalogEntry = {
   id: 'StampFrameLoop',
@@ -73,4 +81,6 @@ export const stampFrameCatalogEntry = {
   schema: stampFrameLoopSchema,
   defaultProps: stampFrameLoopSchema.parse({}),
   getLayout: getStampFrameLayout,
+  getMask: getStampFrameMask,
+  maskComposition: 'BorderLoop',
 } as const;

@@ -218,6 +218,8 @@ export type CatalogEntry = {
   getMotion?(props: never): AssetMotion;
   /** The props of the still mask that goes with a file (a window border's OBS mask), or null. */
   getMask?(props: never): Record<string, unknown> | null;
+  /** The composition that draws that mask, when it is not this one: a frame drawn on its own borrows BorderLoop's. */
+  maskComposition?: 'BorderLoop';
   /** A QA aid (an app interface mock), never a product: the pack planner refuses it. */
   qaOnly?: true;
 };
@@ -270,6 +272,9 @@ export const getMotionOf = (asset: CatalogEntry): ((props: Record<string, unknow
 /** The mask props that go with a composition's file (see CatalogEntry.getMask); null when it has none. */
 export const getMaskOf = (asset: CatalogEntry): ((props: Record<string, unknown>) => Record<string, unknown> | null) | null =>
   asset.getMask ? (asset.getMask as (props: Record<string, unknown>) => Record<string, unknown> | null) : null;
+
+/** The composition that draws that mask, when it is not the frame's own (see CatalogEntry.maskComposition). */
+export const getMaskCompositionOf = (asset: CatalogEntry): string | undefined => asset.maskComposition;
 
 /** Whether a composition is a QA aid that never ships (see CatalogEntry.qaOnly). */
 export const isQaOnly = (asset: CatalogEntry): boolean => asset.qaOnly === true;

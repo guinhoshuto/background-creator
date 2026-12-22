@@ -16,7 +16,7 @@ import {getBoxCanvas} from '../src/overlays/shared/box';
 import type {AssetKind} from '../src/kinds';
 import {sizesForKind} from '../src/sizes';
 import {maskGroupsOf} from './helpers/masks';
-import {BACKGROUND_PACK_KITS, KIT_ALERTS, KIT_BACKGROUND_VARIANTS, KIT_BOX_STYLES, KIT_SETS, KIT_STICKERS, KIT_THEMES, OVERLAY_THEMES, VERTICAL_PACKS, backgroundPacksIn, boxStylesOf, droppedWebms, expectedPackFiles, isStaticOnly, layoutSizeCount, packSizesForKind, themePresetNames, type KitTheme} from './helpers/themes';
+import {BACKGROUND_PACK_KITS, KIT_ALERTS, KIT_BACKGROUND_VARIANTS, KIT_BOX_STYLES, KIT_SETS, KIT_STICKERS, KIT_THEMES, ONE_LOOK_PACKS, OVERLAY_THEMES, VERTICAL_PACKS, backgroundPacksIn, boxStylesOf, droppedWebms, expectedPackFiles, isStaticOnly, layoutSizeCount, packSizesForKind, themePresetNames, type KitTheme} from './helpers/themes';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -974,7 +974,7 @@ test('packs: every backgrounds-only pack carries only backgrounds, at 1920×1080
 });
 
 test('packs: a new backgrounds-only pack (background-*, series-*) passes without being added to any list', () => {
-  const files = [...OVERLAY_THEMES.map((name) => `${name}.json`), ...VERTICAL_PACKS.map((name) => `${name}.json`), 'background-flow.json', 'series-pastel-webgl.json', 'halloween-backgrounds.json'].sort();
+  const files = [...[...OVERLAY_THEMES, ...VERTICAL_PACKS, ...ONE_LOOK_PACKS].map((name) => `${name}.json`), 'background-flow.json', 'series-pastel-webgl.json', 'halloween-backgrounds.json'].sort();
   assert.deepEqual(expectedPackFiles(files), files);
   assert.deepEqual(backgroundPacksIn(files), ['background-flow', 'halloween-backgrounds', 'series-pastel-webgl']);
   // Any other name is unexpected, and every theme's pack stays mandatory.
@@ -988,7 +988,7 @@ test('packs: a new backgrounds-only pack (background-*, series-*) passes without
 
 test('packs: every real manifest has a version, and zip and ship refuse one without it', () => {
   // The version names the delivery zip (<pack>-overlay-pack-v<N>.zip), decided 2026-10-07.
-  for (const name of [...PACKS, ...BACKGROUND_PACKS]) {
+  for (const name of [...PACKS, ...ONE_LOOK_PACKS, ...BACKGROUND_PACKS]) {
     const version = deliveryVersion(parsePackManifest(readPack(name)));
     assert.ok(Number.isInteger(version) && version >= 1, name);
   }
@@ -998,7 +998,7 @@ test('packs: every real manifest has a version, and zip and ship refuse one with
 });
 
 test('packs: each file exports every prop of the schema, without inheriting the defaults saved in the Studio', () => {
-  for (const name of [...PACKS, ...BACKGROUND_PACKS]) {
+  for (const name of [...PACKS, ...ONE_LOOK_PACKS, ...BACKGROUND_PACKS]) {
     for (const file of planPack(parsePackManifest(readPack(name)), realPackDeps)) {
       // Optional props with no default (the checkerboard outline style) are exported when the preset sets them.
       const keys = [...new Set([
@@ -1139,7 +1139,7 @@ test('packs: OBS stretches the mask, so only the shape in proportion decides who
 test('every real pack plans only buyer-rule names', () => {
   const folders = new Set(['backgrounds', 'chat', 'text-boxes', 'twitch-panels', 'borders', 'stickers', 'masks']);
   let longest = '';
-  for (const name of PACKS) {
+  for (const name of [...PACKS, ...ONE_LOOK_PACKS]) {
     const plan = planPack(parsePackManifest(readPack(name)), realPackDeps);
     const basenames = new Set<string>();
     for (const file of plan) {
