@@ -18,7 +18,7 @@ import {getAsset} from '../src/catalog';
 import {BlockFrame} from '../src/overlays/block';
 import {BorderFrame} from '../src/overlays/border';
 import {ChatFrame} from '../src/overlays/chat';
-import {Airmail, ParcelTag, StampFrame, airmailLoopSchema, parcelTagLoopSchema, stampFrameLoopSchema} from '../src/overlays/post';
+import {Airmail, LooseStamp, ParcelTag, STAMP_NAMES, StampFrame, airmailLoopSchema, looseStampLoopSchema, parcelTagLoopSchema, stampFrameLoopSchema} from '../src/overlays/post';
 import {
   FeedUiMockFrame, LiveFrameFrame, LiveUiMockFrame, SafeZoneGuideFrame, feedUiMockSchema, layoutModes, liveFrameLoopSchema,
   liveUiMockSchema, safeZoneGuideSchema, PrismaticPopFrame,
@@ -37,6 +37,7 @@ import {sizeProps, sizesForKind} from '../src/sizes';
  *   - the Pen Pal Post frame at every border size;
  *   - the Pen Pal Post letter at every chat size, with and without its extras;
  *   - the Pen Pal Post tag at every block size;
+ *   - the eight loose Pen Pal Post stamps;
  *   - every file of every pack in packs/ (what the buyer gets): its markup at frames 0 and 123
  *     (one format per file name, masks at frame 0), with the props the pack plan exports.
  *
@@ -173,7 +174,7 @@ for (const background of HALLOWEEN_BACKGROUNDS) {
 }
 
 const OVERLAY_FRAMES: Record<string, ComponentType<{props: never; frame: number; durationInFrames: number}>> = {
-  ChatLoop: ChatFrame, BlockLoop: BlockFrame, BorderLoop: BorderFrame, StampFrameLoop: StampFrame, AirmailLoop: Airmail, ParcelTagLoop: ParcelTag,
+  ChatLoop: ChatFrame, BlockLoop: BlockFrame, BorderLoop: BorderFrame, StampFrameLoop: StampFrame, AirmailLoop: Airmail, ParcelTagLoop: ParcelTag, LooseStampLoop: LooseStamp,
   LiveFrameLoop: LiveFrameFrame, PrismaticPopLoop: PrismaticPopFrame,
 };
 
@@ -213,6 +214,11 @@ test('markup snapshot: the Pen Pal Post letter at every chat size, with and with
 test('markup snapshot: the Pen Pal Post tag at every block size', () => {
   check(sizesForKind('block').map((size) => [`post ParcelTagLoop ${size.id}`,
     () => renderToStaticMarkup(createElement(ParcelTag, {props: parcelTagLoopSchema.parse(sizeProps(size))}))]));
+});
+
+test('markup snapshot: the loose Pen Pal Post stamps', () => {
+  check(STAMP_NAMES.map((name) => [`post LooseStampLoop ${name}`,
+    () => renderToStaticMarkup(createElement(LooseStamp, {props: looseStampLoopSchema.parse({stamp: name})}))]));
 });
 
 /** One drawing of a pack file: overlays through their pure Frame, backgrounds through their hook component. */

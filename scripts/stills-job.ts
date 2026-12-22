@@ -7,7 +7,7 @@ import {z} from 'zod';
 import {outputFormatSchema, type OutputFormat} from '../src/settings';
 import type {PlannedFile} from './pack-plan';
 import {MAX_CROP, backdropColor, boxProblem, cropImage, regionStats, type RegionStats} from './pixel-stats';
-import {GRID_SCENES, GRID_SCENES_16X9, type StreamScene} from '../src/stream-grid';
+import {GRID_SCENES, GRID_SCENES_16X9, ONE_LOOK_SCENES, type StreamScene} from '../src/stream-grid';
 
 /** Sheets and mockups are for people and for agents that read images: never wider than this. */
 export const MAX_SHEET_WIDTH = 1600;
@@ -345,14 +345,17 @@ export const LEGACY_MOCK_LAYOUTS: StreamScene[] = [
  */
 export const MOCK_LAYOUTS: StreamScene[] = [...GRID_SCENES_16X9, LEGACY_MOCK_LAYOUTS.find((layout) => layout.out === 'mock-screen')!];
 
+/** The screen scene of a one-look kit (ONE_LOOK_SCENES has the other two), told from the older packs' by its gold bar. */
+const ONE_LOOK_SCREEN: StreamScene = {out: 'mock-screen', layers: [{size: 'fullscreen', x: 0, y: 0}, {size: 'layout-bar', variant: 'gold', x: 80, y: 880}]};
+
 /**
  * The scenes for a pack: for each name, the first scene whose every piece the pack has (`has`: size
- * and variant), from the 16:9 cam to the 4:3 one and the legacy scenes, so a new kit gets the 16:9
- * cam and a pack sold with the 4:3 cam, or before the grid, keeps its scenes. With no scene whole,
- * the legacy one.
+ * and variant), from the 16:9 cam to the 4:3 one, the one-look kits' and the legacy scenes, so a new
+ * kit gets the 16:9 cam and a pack sold with the 4:3 cam, or before the grid, keeps its scenes. With
+ * no scene whole, the legacy one.
  */
 export const mockLayoutsFor = (has: (size: string, variant: string | undefined) => boolean): StreamScene[] =>
-  MOCK_LAYOUTS.map((layout) => [layout, ...GRID_SCENES.filter((scene) => scene.out === layout.out)]
+  MOCK_LAYOUTS.map((layout) => [layout, ...[...GRID_SCENES, ...ONE_LOOK_SCENES, ONE_LOOK_SCREEN].filter((scene) => scene.out === layout.out)]
     .find((scene) => scene.layers.every((layer) => has(layer.size, layer.variant)))
     ?? LEGACY_MOCK_LAYOUTS.find((legacy) => legacy.out === layout.out) ?? layout);
 

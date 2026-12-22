@@ -12,6 +12,7 @@ import {CheckerboardLoop, checkerboardLoopSchema} from './backgrounds/Checkerboa
 import {TerminalGridLoop, terminalGridLoopSchema} from './backgrounds/TerminalGridLoop';
 import {SunburstLoop, sunburstLoopSchema} from './backgrounds/SunburstLoop';
 import {PenPalCrowdLoop, penPalCrowdLoopSchema} from './backgrounds/PenPalCrowdLoop';
+import {PenPalMapLoop, penPalMapLoopSchema} from './backgrounds/PenPalMapLoop';
 import {StickerStageLoop, stickerStageLoopSchema} from './backgrounds/StickerStageLoop';
 import {VaporwaveLoop, vaporwaveLoopSchema} from './backgrounds/VaporwaveLoop';
 import {WebGLLoop, webglLoopSchema} from './backgrounds/WebGLLoop';
@@ -24,7 +25,7 @@ import type {AssetKind} from './kinds';
 import {blockCatalogEntry} from './overlays/block';
 import {borderCatalogEntry} from './overlays/border';
 import {chatCatalogEntry} from './overlays/chat';
-import {airmailCatalogEntry, parcelTagCatalogEntry, stampFrameCatalogEntry} from './overlays/post';
+import {airmailCatalogEntry, looseStampCatalogEntry, parcelTagCatalogEntry, stampFrameCatalogEntry} from './overlays/post';
 import type {AssetLayout} from './overlays/shared/box';
 import type {AssetMotion} from './overlays/shared/motion';
 import {stickerCatalogEntry} from './overlays/stickers';
@@ -105,6 +106,13 @@ export const backgroundCatalog = {
     component: PenPalCrowdLoop,
     schema: penPalCrowdLoopSchema,
     defaultProps: penPalCrowdLoopSchema.parse({}),
+  },
+  PenPalMapLoop: {
+    id: 'PenPalMapLoop',
+    kind: 'background',
+    component: PenPalMapLoop,
+    schema: penPalMapLoopSchema,
+    defaultProps: penPalMapLoopSchema.parse({}),
   },
   VaporwaveLoop: {
     id: 'VaporwaveLoop',
@@ -218,6 +226,8 @@ export type CatalogEntry = {
   getMotion?(props: never): AssetMotion;
   /** The props of the still mask that goes with a file (a window border's OBS mask), or null. */
   getMask?(props: never): Record<string, unknown> | null;
+  /** The composition that draws that mask, when it is not this one: a frame drawn on its own borrows BorderLoop's. */
+  maskComposition?: 'BorderLoop';
   /** A QA aid (an app interface mock), never a product: the pack planner refuses it. */
   qaOnly?: true;
 };
@@ -244,6 +254,7 @@ export const overlayCatalog = {
   LiveUiMock: liveUiMockCatalogEntry,
   FeedUiMock: feedUiMockCatalogEntry,
   StickerLoop: stickerCatalogEntry,
+  LooseStampLoop: looseStampCatalogEntry,
 } as const satisfies Record<string, CatalogEntry>;
 
 /** Every composition of every kind: the backgrounds, then the overlays. */
@@ -269,6 +280,9 @@ export const getMotionOf = (asset: CatalogEntry): ((props: Record<string, unknow
 /** The mask props that go with a composition's file (see CatalogEntry.getMask); null when it has none. */
 export const getMaskOf = (asset: CatalogEntry): ((props: Record<string, unknown>) => Record<string, unknown> | null) | null =>
   asset.getMask ? (asset.getMask as (props: Record<string, unknown>) => Record<string, unknown> | null) : null;
+
+/** The composition that draws that mask, when it is not the frame's own (see CatalogEntry.maskComposition). */
+export const getMaskCompositionOf = (asset: CatalogEntry): string | undefined => asset.maskComposition;
 
 /** Whether a composition is a QA aid that never ships (see CatalogEntry.qaOnly). */
 export const isQaOnly = (asset: CatalogEntry): boolean => asset.qaOnly === true;

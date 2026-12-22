@@ -83,7 +83,7 @@ const cornerStamp = ({x, y}: {x: number; y: number}, id: string) => {
 
 const WAX = 'M0 -40C16 -46 24 -34 34 -26C48 -16 38 0 42 12C44 30 24 32 14 40C0 48 -14 40 -26 34C-42 30 -38 12 -42 0C-46 -16 -30 -22 -22 -32C-16 -42 -8 -38 0 -40z';
 const STAR = 'M0 -24L7 -8L24 -6L11 6L15 23L0 14L-15 23L-11 6L-24 -6L-7 -8z';
-const waxSeal = ({x, y}: {x: number; y: number}) => at(x, y, SEAL.tilt, 1,
+export const waxSeal = ({x, y}: {x: number; y: number}) => at(x, y, SEAL.tilt, 1,
   at(5, 7, 0, 1, path(WAX, C.bgDark)) + path(WAX, C.coral, C.ink, 5)
   + path(ell(0, 0, 25), C.brick, C.ink, 4) + at(0, 1, 0, 0.72, path(STAR, C.blush, C.ink, 5)));
 

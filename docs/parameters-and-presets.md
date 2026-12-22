@@ -23,6 +23,8 @@ Backgrounds (`backgrounds` folder) fill the whole screen:
 | `TerminalGridLoop` | A sand terminal screen: radial sand gradient, a 1 px line grid fading towards the edges, scanlines, grain, vignette, drifting dust and a few seeded shakes with corrupted bands | `colors` (centre, middle, edge), `inkColor`, `gridSize` (8–160 px), `gridOpacity`, `scanlines`, `grain`, `vignette` (0–2), `dustCount` (0–240), `glitches` (0–6) |
 | `CheckerboardLoop` | Two-tone checkerboard, straight or tilted, scrolling endlessly in one of eight directions | `direction` (8 directions), `angle` (−45–45°), `squareColor`, `squareSize` (16–480 px), `speed` (0–960 px/s), `style` (`fill` or `outline`, a line grid), `lineWidth` (1–24 px, outline only) |
 | `StickerStageLoop` | Sticker Pop's stickers (stars, sparkles and bolts in an ink line) scattered round a free centre, posed on steps eight times a second, over a still three-stop pink gradient or the kit's paper sunburst | `colors` (stage gradient, top, middle and bottom), `stageMid` (0.2–0.8), `stickerColors` (5 fills), `accent` (paints the layout's three accent stickers in `accentColor`), `accentColor`, `ink`, `rim` (0–8 px, integer; 0 draws none), `backdrop` (`stage` or `paper`; paper draws the [Sticker Pop](themes/sticker-pop.md) sunburst, ignoring `colors` and `stageMid`; a transparent export draws neither) |
+| `PenPalCrowdLoop` | The still crowd of stamps of the [Pen Pal Post](themes/pen-pal-post.md) kit, for the game scene | `thread` (on or off) |
+| `PenPalMapLoop` | The Pen Pal Post waiting screens: a map of islands with the stamps on it and an envelope for the title, with light motion | `screen` (`starting`, `brb` or `ending`) |
 | `WebGLLoop` | WebGL shader experiments: aurora, lava, silk, sea floor (caustics), cells, contour lines, nebula, the pastel series (wave, sphere, neon fold, layers, dusk and eclipse), watercolor and mesh gradient | `experiment` (see [WebGL](themes/webgl.md)), `speed` (0–3), `scale` (0.5–2), `intensity` (0–2), `centerFade` (0–1) |
 | `GradientLoop` | Gradient blobs with organic motion | `scale` (0.25–3), `intensity` (0–2) |
 | `ParticleLoop` | Particles on periodic paths | `count` (1–600), `size` (0.5–24), `distribution` (`uniform` or `center`) |
@@ -36,7 +38,7 @@ The overlays live in the other three folders, with one parametric composition ea
 | `BlockLoop` | `text-boxes` | Panel for text: labels, name bars, screen titles, cards, lists and Twitch panels |
 | `BorderLoop` | `borders` | Frame around a transparent window (camera, game) or around the whole screen |
 
-The overlay controls are in [Overlays](overlays.md) and the ready-made styles in [Themes](overlays.md#themes).
+The [Pen Pal Post](themes/pen-pal-post.md) kit adds a composition of its own to each of those folders (`AirmailLoop`, `ParcelTagLoop`, `StampFrameLoop`). The overlay controls are in [Overlays](overlays.md) and the ready-made styles in [Themes](overlays.md#themes).
 
 ## Parameters
 

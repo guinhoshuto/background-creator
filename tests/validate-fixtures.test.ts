@@ -7,6 +7,8 @@ import {VALIDATE_HELP_TEXT, parseValidateArgs} from '../scripts/validate-args';
 import {
   catalogFixtureAssets, fixtureProps, opaqueProfiles, planFixtures, profilesFor, shippedPresetPairs, type FixtureAsset, type PresetPair,
 } from '../scripts/validate-fixtures';
+import {ASSET_KINDS} from '../src/kinds';
+import {sizeProps} from '../src/sizes';
 
 // What validate:exports would render, read without rendering: fake compositions, literal presets.
 
@@ -155,6 +157,18 @@ test('the real catalog: an opaque scene is sampled opaque in every format, the o
     () => planFixtures({assets: catalogFixtureAssets(), kinds: ['background'], composition: 'DotGridLoop', props: {label: 'mine', props: {sped: 5}}, presets: false, pairs: [], durationSeconds: 0.4}),
     /^Error: DotGridLoop refuses mine: Unrecognized key: "sped"$/,
   );
+});
+
+// Found on 2026-12-22: the sample set seed 17 on StampFrameLoop, which has none, and the run died after its bundle.
+test('the real catalog: every composition takes the props of its own samples, the ones without a seed included', () => {
+  const fixtures = planFixtures({assets: catalogFixtureAssets(), kinds: ASSET_KINDS, presets: false, pairs: [], durationSeconds: 0.4});
+  assert.deepEqual([...new Set(fixtures.map((fixture) => fixture.asset.id))].sort(), catalogFixtureAssets().map((asset) => asset.id).sort());
+  for (const fixture of fixtures) {
+    const props = fixtureProps(fixture, sizeProps);
+    assert.doesNotThrow(() => fixture.asset.parse(props), fixture.file);
+    assert.equal(props.seed, 'seed' in fixture.asset.defaultProps ? 17 : undefined, fixture.file);
+  }
+  assert(fixtures.some((fixture) => !('seed' in fixture.asset.defaultProps)), 'a composition without a seed is among them');
 });
 
 test('refuses before rendering: a key the schema rejects, an unknown composition, presets that select nothing', () => {

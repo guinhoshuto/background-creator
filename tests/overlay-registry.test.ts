@@ -44,7 +44,7 @@ test('overlays: the catalog registers chat, block and border with a layout and t
   assert.deepEqual(overlays.map((entry) => [entry.id, entry.kind]), [
     ['ChatLoop', 'chat'], ['BlockLoop', 'block'], ['BorderLoop', 'border'], ['StampFrameLoop', 'border'], ['AirmailLoop', 'chat'], ['ParcelTagLoop', 'block'],
     ['LiveFrameLoop', 'vertical'], ['PrismaticPopLoop', 'vertical'], ['SafeZoneGuide', 'vertical'], ['LiveUiMock', 'vertical'], ['FeedUiMock', 'vertical'],
-    ['StickerLoop', 'sticker'],
+    ['StickerLoop', 'sticker'], ['LooseStampLoop', 'sticker'],
   ]);
   for (const entry of sized) {
     assert.ok(getLayoutOf(entry), `${entry.id}: without getLayout the export does not publish the position JSON`);
@@ -142,7 +142,7 @@ test('overlays: the vertical kind opens at 1080×1920, without a box layout, nam
 // Dies with: F1-11 (the StickerLoop entry claims the vertical kind, so it opens at 1080×1920).
 test('overlays: the sticker kind opens at 304×304, without a box layout, named sticker, and refuses --size and --seed', () => {
   const root = RemotionRoot();
-  assert.deepEqual(stickers.map((entry) => entry.id), ['StickerLoop']);
+  assert.deepEqual(stickers.map((entry) => entry.id), ['StickerLoop', 'LooseStampLoop']);
   for (const entry of stickers) {
     assert.equal(getLayoutOf(entry), null, `${entry.id}: the canvas is the kind's, not a box's`);
     assert.deepEqual(entry.schema.parse({}), entry.defaultProps, entry.id);
