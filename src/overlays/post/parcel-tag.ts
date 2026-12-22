@@ -5,7 +5,7 @@ import {getBoxCanvas, type AssetLayout} from '../shared/box';
 import {inscribedRect, roundRect} from '../shared/geometry';
 import type {PanelShape} from '../shared/shape';
 import {C, SHADES, at, ell, grainDefs, line, liveGrain, num, path, type Box} from './art';
-import {waxEdge} from './stamp-frame';
+import {waxEdge, waxGlints} from './stamp-frame';
 import {alertReach, type AlertPose} from './tag-alert';
 
 export const TAG_TONES = ['paper', 'gold', 'sky'] as const;
@@ -173,19 +173,13 @@ const tagMarkup = (props: ParcelTagInput, pose?: AlertPose) => {
     + (props.thread ? thread(curve(THREAD.front)) + line(cover, num(THREAD.paper * head), C.paper) : '')));
 };
 
-const arc = (radius: number, from: number, to: number) => {
-  const on = (degrees: number) => `${num(Math.cos(radians(degrees)) * radius)} ${num(Math.sin(radians(degrees)) * radius)}`;
-  return `M${on(from)}A${radius} ${radius} 0 0 1 ${on(to)}`;
-};
-
 /** The approved wax ring with its face filled: smooth brick, for an icon, an avatar or a number. */
 const sealMarkup = (props: ParcelTagInput) => {
   const {x, y, face} = getParcelTag(props).seal!, edge = waxEdge(face);
   const ring = (offset: number, width: number) => path(ell(0, 0, face + offset), 'none', C.ink, width);
   return grainDefs('gd', C.brick!) + at(x + SEAL.shadowX, y + SEAL.shadowY, 0, 1, path(edge, C.bgDark))
     + at(x, y, 0, 1, path(edge, C.coral) + liveGrain(edge, C.brick!, 'gd') + path(edge, 'none', C.ink, SEAL.outline)
-      + path(ell(0, 0, face + 9.5), C.brick) + ring(10, 3.5) + ring(1, 4)
-      + line(arc(face + 20, -150, -118), 7, C.blush) + line(arc(face + 20, -110, -105), 7, C.blush));
+      + path(ell(0, 0, face + 9.5), C.brick) + ring(10, 3.5) + ring(1, 4) + waxGlints(face));
 };
 
 /** The whole tag, in canvas px; with a pose, one step of its alert. */

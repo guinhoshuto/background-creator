@@ -8,11 +8,12 @@ import {
 } from '../src/overlays/post';
 import {canvasOf, getSize, sizeProps, sizesForKind} from '../src/sizes';
 import {GRID_REACH, STREAM_LAYOUT_16X9} from '../src/stream-grid';
+import {assertWaxGlints} from './helpers/wax-glints';
 
 // The Pen Pal Post parcel tag (src/overlays/post): the port of the labels of the approved scene PP-01 and of
 // the wax seal RD-03, measured on the drawn paths against the numbers of those sources, written out here.
 
-const INK = '#123B52', PAPER = '#FBF7EE', DARK = '#092C2E', CORAL = '#F2674A', GOLD = '#F6AE2D', SKY = '#6EC1E4', BRICK = '#C9432F', NIGHT = '#1B4E8C', BLUSH = '#FA9A7C';
+const INK = '#123B52', PAPER = '#FBF7EE', DARK = '#092C2E', CORAL = '#F2674A', GOLD = '#F6AE2D', SKY = '#6EC1E4', BRICK = '#C9432F', NIGHT = '#1B4E8C';
 const sizes = sizesForKind('block'), ROUND = ['circle-sm', 'circle', 'circle-lg'];
 const propsOf = (id: string, extra: object = {}) => parcelTagLoopSchema.parse({...sizeProps(getSize(id)), ...extra});
 const free = (width: number, height: number, extra: object = {}) => parcelTagLoopSchema.parse({width, height, ...extra});
@@ -264,19 +265,13 @@ test('a round tag is the approved wax ring with a smooth brick face', () => {
     const props = propsOf(id), items = drawn(parcelTagMarkup(props)), face = props.width / 2 - 27, middle = props.bleed + props.width / 2, edge = waxEdge(face);
     assert.equal(hash(edge), approved[id], id);
     const at = [middle, middle, 0, 1];
-    const glint = (from: number, to: number) => { const r = face + 20, on = (deg: number) => [Math.cos(deg * Math.PI / 180) * r, Math.sin(deg * Math.PI / 180) * r]; return [...on(from), ...on(to)]; };
     assert.deepEqual(items.slice(0, 7).map(facts), [
       [edge, DARK, 'none', 0, middle + 9, middle + 11, 0, 1, null], [edge, CORAL, 'none', 0, ...at, null], [edge, 'url(#gd)', 'none', 0, ...at, 'url(#grain-C9432F)'], [edge, 'none', INK, 6, ...at, null],
       // RD-03: the brick band from 0.5 to 9.5 px out, now filled, and its two ink lines.
       [circle(0, 0, face + 9.5), BRICK, 'none', 0, ...at, null], [circle(0, 0, face + 10), 'none', INK, 3.5, ...at, null], [circle(0, 0, face + 1), 'none', INK, 4, ...at, null],
     ], id);
     assert.equal(items.length, 9, id);
-    [[-150, -118], [-110, -105]].forEach(([from, to], i) => {
-      const {points, stroke, width} = items[7 + i]!, want = glint(from!, to!);
-      assert.deepEqual([stroke, width], [BLUSH, 7], id);
-      [points[0]![0], points[0]![1], points.at(-1)![0], points.at(-1)![1]].forEach((value, k) => near(value - middle, want[k]!, `${id}: glint ${i}`));
-      const [hx, hy] = points[12]!; near(Math.hypot(hx - middle, hy - middle), face + 20, `${id}: glint ${i} bends with the ring`);
-    });
+    assertWaxGlints(items.slice(7), items[3]!.points, [middle, middle], face, id);
     const {content} = getParcelTagLayout(props);
     near(content.x + content.width / 2, middle, `${id}: the text is centred`); near(content.y + content.height / 2, middle, `${id}: the text is centred`);
     assert.ok(Math.hypot(content.width, content.height) / 2 <= face - 4, `${id}: the text area is inside the face`);

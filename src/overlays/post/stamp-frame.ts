@@ -33,6 +33,8 @@ const CANCEL = {waves: 330, width: 176, bow: 7, bows: 6, rows: [-8, 0, 8], strok
 
 /** The wax ring: how far its edge stands from the window, and the two waves that bend it ([px, turns, degrees]). */
 const WAX = {reach: 27, waves: [[4, 7, 20], [2.5, 4, 80]], outline: 6} as const;
+/** The light on the wax: two strokes that run inside the ink edge, `gap` px off it, wherever the waves take it. */
+const GLINT = {width: 5, gap: 1, spans: [[-150, -118], [-110, -105]]} as const;
 const WAX_REACH = WAX.reach + WAX.waves[0][0] + WAX.waves[1][0];
 
 /** The canvas, the window the camera shows through and, around a rectangular one, the paper. */
@@ -79,16 +81,21 @@ const paperMarkup = (props: StampFrameInput, id: string) => {
 const cents = (value: number) => Number(value.toFixed(2));
 const radians = (degrees: number) => degrees * Math.PI / 180;
 const onCircle = (radius: number, degrees: number) => `${cents(Math.cos(radians(degrees)) * radius)} ${cents(Math.sin(radians(degrees)) * radius)}`;
+/** The waves' push outwards (or inwards, below 0) at this angle, in px. */
+const waxBend = (degrees: number) => WAX.waves.reduce((sum, [size, turns, shift]) => sum + size * Math.sin(radians(degrees * turns + shift)), 0);
 /** The edge of the wax around a window of this radius, centred on 0 0: a circle bent by two waves of whole turns. */
 export const waxEdge = (radius: number) => {
   let d = '';
-  for (let degrees = 0; degrees < 360; degrees += 2) {
-    const bend = WAX.waves.reduce((sum, [size, turns, shift]) => sum + size * Math.sin(radians(degrees * turns + shift)), 0);
-    d += (degrees ? 'L' : 'M') + onCircle(radius + WAX.reach + bend, degrees);
-  }
+  for (let degrees = 0; degrees < 360; degrees += 2) d += (degrees ? 'L' : 'M') + onCircle(radius + WAX.reach + waxBend(degrees), degrees);
   return d + 'z';
 };
-const shortArc = (radius: number, from: number, to: number) => `M${onCircle(radius, from)}A${radius} ${radius} 0 0 1 ${onCircle(radius, to)}`;
+/** The light on that wax. It follows the edge: on a plain circle it covered the ink where the edge dips between two bumps. */
+export const waxGlints = (radius: number) => GLINT.spans.map(([from, to]) => {
+  const middle = radius + WAX.reach - WAX.outline / 2 - GLINT.gap - GLINT.width / 2;
+  let d = '';
+  for (let degrees = from; degrees <= to; degrees++) d += (d ? 'L' : 'M') + onCircle(middle + waxBend(degrees), degrees);
+  return line(d, GLINT.width, C.blush);
+}).join('');
 
 const waxMarkup = (props: StampFrameInput, id: string) => {
   const {canvas, window} = getStampFrame(props), radius = window.width / 2, cx = window.x + radius, cy = window.y + radius;
@@ -98,8 +105,7 @@ const waxMarkup = (props: StampFrameInput, id: string) => {
     + outsideOf(id, canvas, ell(cx, cy, radius), at(cx + SHADOW.x, cy + SHADOW.y, 0, 1, path(edge, C.bgDark)))
     + at(cx, cy, 0, 1, hollow(edge, hole, C.coral!) + `<g fill-rule="evenodd">${liveGrain(`${edge}${hole}`, C.brick!, 'gd')}</g>` + path(edge, 'none', C.ink, WAX.outline)
       // The innermost ink line is the approved one minus the 1 px it laid over the window.
-      + ring(5, C.brick!, 9) + ring(10, C.ink!, 3.5) + ring(1.5, C.ink!, 3)
-      + line(shortArc(radius + 20, -150, -118), 7, C.blush) + line(shortArc(radius + 20, -110, -105), 7, C.blush));
+      + ring(5, C.brick!, 9) + ring(10, C.ink!, 3.5) + ring(1.5, C.ink!, 3) + waxGlints(radius));
 };
 
 /** The whole frame, in canvas px. `id` names its clip path: two frames in one document need their own. */

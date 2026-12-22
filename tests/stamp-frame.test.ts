@@ -8,6 +8,7 @@ import {
 } from '../src/overlays/post';
 import {canvasOf, getSize, sizeProps, sizesForKind} from '../src/sizes';
 import {GRID_REACH, STREAM_LAYOUT_16X9} from '../src/stream-grid';
+import {assertWaxGlints} from './helpers/wax-glints';
 
 // The Pen Pal Post frame (src/overlays/post): the port of the approved scene PP-01 (rectangular windows) and
 // of the wax seal RD-03 (round ones), measured on the drawn paths, not on the constants that made them.
@@ -249,19 +250,14 @@ test('the wax seal is the approved ring at the three round sizes', () => {
     assert.equal(createHash('sha256').update(waxEdge(radius)).digest('hex').slice(0, 16), approved[id], id);
     // Shadow, coral, grain, ink edge, the pressed lines, the two glints.
     assert.deepEqual(items.map(paint), [
-      [DARK, 'none', 0], [CORAL, 'none', 0], ['url(#gd)', 'none', 0], ['none', INK, 6], ['none', BRICK, 9], ['none', INK, 3.5], ['none', INK, 3], ['none', BLUSH, 7], ['none', BLUSH, 7],
+      [DARK, 'none', 0], [CORAL, 'none', 0], ['url(#gd)', 'none', 0], ['none', INK, 6], ['none', BRICK, 9], ['none', INK, 3.5], ['none', INK, 3], ['none', BLUSH, 5], ['none', BLUSH, 5],
     ], id);
     assert.deepEqual(items.map(({origin}) => origin), [[centre + 9, centre + 11], ...Array.from({length: 8}, () => [centre, centre])], id);
     for (const item of items.slice(0, 4)) assert.ok(item.d.startsWith(waxEdge(radius)), id);
     assert.deepEqual(items.slice(4, 7).map((item) => Number((circleOf(item).r - radius).toFixed(3))), [5, 10, 1.5], id);
     // The approved inner line ran from 1 px inside the window to 3 px outside: this one keeps the outside.
     near(circleOf(items[6]!).r - items[6]!.width / 2, radius, `${id}: the ink starts at the window`);
-    const angle = ([x, y]: Point) => Math.atan2(y - centre, x - centre) * 180 / Math.PI;
-    for (const [item, from, to] of [[items[7]!, -150, -118], [items[8]!, -110, -105]] as const) {
-      const points = item.parts[0]!;
-      near(angle(points[0]!), from, `${id}: glint start`, 0.05); near(angle(points.at(-1)!), to, `${id}: glint end`, 0.05);
-      for (const [x, y] of points) near(Math.hypot(x - centre, y - centre), radius + 20, `${id}: glint radius`, 0.02);
-    }
+    assertWaxGlints(items.slice(7).map((item) => ({...item, points: item.parts[0]!})), items[3]!.parts[0]!, [centre, centre], radius, id);
   }
 });
 
