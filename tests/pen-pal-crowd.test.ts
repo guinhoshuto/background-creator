@@ -2,18 +2,15 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {test} from 'node:test';
 import {penPalCrowdLoopSchema, penPalMarkup} from '../src/backgrounds/PenPalCrowdLoop';
-import {BACK, FRONT, HOLES, LEFT, OVER, SWAY, UNDER, getCrowd, threadDrift} from '../src/backgrounds/pen-pal/crowd';
-import manifest from '../src/backgrounds/pen-pal/plates.json';
-import {plateKey} from '../src/backgrounds/pen-pal/plates';
-import {REST, WAVE_PERIOD, poseAt, type Pose} from '../src/backgrounds/pen-pal/pose';
+import {BACK, CROWD_MARKUP, FRONT, HOLES, LEFT, MIDDLE, OVER, THREAD_MARKUP, UNDER} from '../src/backgrounds/pen-pal/crowd';
+import {WAVE_PERIOD, poseAt, type Pose} from '../src/backgrounds/pen-pal/pose';
 import {STAMPS, liveGrain, stamp, type StampName} from '../src/backgrounds/pen-pal/stamps';
 import {TAU} from '../src/loop';
 
-// The Pen Pal Post crowd (src/backgrounds/PenPalCrowdLoop.tsx), phase 0: the port of the approved drawing,
-// the loop and the plates. Mutations are phase 1's.
+// The Pen Pal Post crowd (src/backgrounds/PenPalCrowdLoop.tsx), a still, and the stamps' gestures
+// (src/backgrounds/pen-pal/pose.ts), which the waiting screens use: N is the length of their loop.
 
 const N = 720;
-const props = (input: object = {}) => penPalCrowdLoopSchema.parse(input);
 const names = Object.keys(STAMPS) as StampName[];
 const sha = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16);
 
@@ -25,25 +22,46 @@ test('at rest every stamp is the approved drawing, byte for byte', () => {
   });
 });
 
-test('the crowd stands where the approved scene puts it', () => {
-  assert.deepEqual([BACK.length, FRONT.length], [21, 23]);
+/** The numbers of a `translate(x y) rotate(r) scale(s)`, in order, for every stamp of the crowd. */
+const placements = [...CROWD_MARKUP.matchAll(/<g transform="translate\((\S+) (\S+)\) rotate\((\S+)\) scale\((\S+)\)"><g transform="translate\((\S+) (\S+)\)">/g)]
+  .map((match) => match.slice(1).map(Number));
+
+test('the crowd stands where the approved scene puts it, the back row first and darkened', () => {
+  assert.deepEqual([BACK.length, FRONT.length, MIDDLE.length], [21, 23, 31]);
   assert.equal(sha(JSON.stringify([BACK, FRONT, UNDER, OVER, LEFT])), 'ea805efe1639a6d9');
-  for (const [i, item] of getCrowd(12, 100, N).entries()) {
-    const [name, x, y, width, rotation] = [...BACK, ...FRONT][i]!;
-    assert.deepEqual([item.name, item.x, item.y, item.width], [name, x, y, width]);
-    assert.ok(Math.abs(item.rotation - rotation) <= (i < BACK.length ? 0 : SWAY));
+  assert.deepEqual(placements, [...BACK, ...FRONT, ...MIDDLE].map(([name, x, y, width, rotation]) =>
+    [x, y, rotation, width / STAMPS[name].w, -STAMPS[name].w / 2, -STAMPS[name].h / 2]));
+  const dims = [...CROWD_MARKUP.matchAll(/fill="#092C2E" stroke="none" stroke-width="0" stroke-linejoin="round" stroke-linecap="round" opacity="\.5"/g)];
+  assert.equal(dims.length, BACK.length);
+  assert.ok(dims.at(-1)!.index < CROWD_MARKUP.indexOf(`id="pen-pal-${BACK.length + 1}"`), 'only the back row');
+});
+
+/** The game's, the camera's and the letter's paper in the approved scene: x, y, width, height. */
+const PIECES = [[40, 40, 1442, 856], [1506, 40, 374, 256], [1506, 320, 374, 720]] as const;
+
+test('the middle stays behind the game, the camera and the letter, so the visible strips are the approved ones', () => {
+  for (const [name, x, y, width, rotation] of MIDDLE) {
+    const {w, h} = STAMPS[name], scale = width / w, angle = rotation / 360 * TAU;
+    const points = [[0, 0], [12, 16]].flatMap(([dx, dy]) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
+      // Half of the 7 px ink line falls outside the paper; the shadow is the same shape, 12 and 16 px away.
+      const px = (sx! * (w / 2 + 3.5) + dx!) * scale, py = (sy! * (h / 2 + 3.5) + dy!) * scale;
+      return [x + px * Math.cos(angle) - py * Math.sin(angle), y + px * Math.sin(angle) + py * Math.cos(angle)] as const;
+    }));
+    assert.ok(PIECES.some(([left, top, wide, tall]) => points.every(([px, py]) => px >= left && px <= left + wide && py >= top && py <= top + tall)),
+      `${name} at ${x},${y} shows outside the pieces`);
   }
 });
 
-test('frame N draws frame 0, the frame before 0 draws N-1, and a frame draws the same twice', () => {
-  for (const grain of ['plates', 'live'] as const) {
-    const p = props({grain});
-    assert.equal(penPalMarkup(p, N, N), penPalMarkup(p, 0, N));
-    assert.equal(penPalMarkup(p, -1, N), penPalMarkup(p, N - 1, N));
-    assert.equal(penPalMarkup(p, 333, N), penPalMarkup(p, 333, N));
-  }
-  assert.notEqual(penPalMarkup(props(), 0, N), penPalMarkup(props(), N / 2, N));
-  assert.notEqual(penPalMarkup(props({seed: 13}), 0, N), penPalMarkup(props(), 0, N));
+test('the thread lies over the crowd, tied at the three holes, and the switch takes it out whole', () => {
+  const tied = penPalMarkup(penPalCrowdLoopSchema.parse({})), plain = penPalMarkup(penPalCrowdLoopSchema.parse({thread: false}));
+  assert.equal(tied, plain + THREAD_MARKUP);
+  assert.ok(plain.endsWith(CROWD_MARKUP));
+  for (const [x, y] of HOLES) assert.ok(OVER.some((d) => d.endsWith(` ${x} ${y}`)), `a length ends at the hole ${x},${y}`);
+  assert.ok(LEFT.startsWith(`M${HOLES[0]!.join(' ')}C`));
+  // Each length is a 13 px ink line under a 6 px paper one, and three short strokes cover the caps.
+  const strokes = [...THREAD_MARKUP.matchAll(/stroke="(#\w+)" stroke-width="(\d+)"/g)].map((match) => `${match[1]} ${match[2]}`);
+  const cord = ['#123B52 13', '#FBF7EE 6'];
+  assert.deepEqual(strokes, [...Array(1 + OVER.length).fill(cord).flat(), ...HOLES.map(() => cord[1]), ...cord]);
 });
 
 /** A pose as plain numbers on a circle where the drawing itself wraps, so a fold of the drift is no jump. */
@@ -85,31 +103,10 @@ test('gestures stay inside their limits', () => {
   }
 });
 
-test('the thread never leaves its holes and drifts a few px elsewhere', () => {
-  let widest = 0;
-  for (let i = 0; i < 48; i++) {
-    const drift = threadDrift(i / 48 * TAU);
-    for (const [x, y] of HOLES) for (const [px, py] of [[x, y], [x + 66, 1062]]) assert.deepEqual(drift(px!, py!), [px, py]);
-    assert.deepEqual(drift(1862, 384), [1862, 384]);
-    const [x, y] = drift(18, 650);
-    widest = Math.max(widest, Math.hypot(x - 18, y - 650));
-  }
-  assert.ok(widest > 1 && widest <= 3 * Math.SQRT2 + 0.01, `${widest}`);
-});
-
-test('every grained part has its plate in both rows, whatever the pose, and no plate is left over', () => {
-  const keys = new Set<string>();
-  for (const name of names) for (const pose of [REST, poseAt(name, 1), poseAt(name, 4)]) {
-    stamp(name, {id: 'x', pose, grain: (d, shade, gradient) => { keys.add(plateKey(d, shade, gradient)); return ''; }});
-  }
-  assert.deepEqual(Object.keys(manifest.back).sort(), [...keys].sort());
-  assert.deepEqual(Object.keys(manifest.front).sort(), [...keys].sort());
-  const live = penPalMarkup(props({grain: 'live'}), 0, N).match(/filter="url\(#grain/g)!.length;
-  assert.equal(penPalMarkup(props(), 0, N).match(/<image /g)!.length, live);
-  console.log(`# ${live} grained parts per frame, ${keys.size} different`);
-});
-
-test('no blend mode, CSS animation or live filter in the plates mode', () => {
-  const markup = penPalMarkup(props(), 77, N).replace(/<defs>.*?<\/defs>/, '');
-  assert.doesNotMatch(markup, /filter=|mix-blend|animat|style=|NaN|undefined/);
+test('the still uses no blend mode, animation or randomness, and every grain has its filter', () => {
+  const markup = penPalMarkup({thread: true});
+  assert.doesNotMatch(markup, /mix-blend|animat|style=|NaN|undefined/);
+  const used = new Set([...markup.matchAll(/filter="url\(#(grain-\w+)\)"/g)].map((match) => match[1]));
+  for (const id of used) assert.ok(markup.includes(`<filter id="${id}"`), id);
+  assert.equal(markup.match(/filter="url\(#grain/g)!.length, 696);
 });

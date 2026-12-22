@@ -1,10 +1,7 @@
 // The crowd of stamps behind the Pen Pal Post frames, and the thread that ties the kit together: the
 // approved layout (PP-01), as tables. Back row darkened for depth; front row in full colour, on the strips
 // the frames leave visible.
-import {TAU, createSeededRandom, loopPhase, randomBetween} from '../../loop';
-import {C, STAMPS, at, defs, line, liveGrain, num, path, perforated, shadow, stamp, warp, type StampName} from './stamps';
-import {plateGrain, type PlateRow} from './plates';
-import {poseAt, type Pose} from './pose';
+import {C, STAMPS, at, line, liveGrain, num, path, perforated, shadow, stamp, type StampName} from './stamps';
 
 /** Stamp, centre x and y, width, rotation in degrees. */
 export type CrowdEntry = readonly [StampName, number, number, number, number];
@@ -26,54 +23,37 @@ export const FRONT: readonly CrowdEntry[] = [
   ['bloom', 1700, 1066, 200, -84], ['peak', 500, 898, 260, -3], ['radio', 1000, 900, 260, 4],
 ];
 
+/**
+ * The middle of the crowd, on top of both rows: the approved scene hides it behind the game, the camera and
+ * the letter, and any other layout shows it. Every stamp stays inside those three pieces, shadow included,
+ * so the scene's visible strips are the approved ones.
+ */
+export const MIDDLE: readonly CrowdEntry[] = [
+  ['yarn', 290, 774, 270, 4], ['bloom', 505, 750, 190, -5], ['fruit', 735, 772, 270, -5], ['comet', 960, 772, 270, 5],
+  ['light', 1190, 740, 190, 6], ['peak', 1343, 776, 250, -4], ['light', 1765, 470, 180, 6], ['yarn', 1735, 930, 230, -6],
+  ['bloom', 250, 250, 210, -7], ['comet', 420, 215, 300, 6], ['cactus', 690, 235, 210, -5], ['radio', 880, 240, 300, 5],
+  ['light', 1110, 245, 210, 8], ['peak', 1290, 215, 300, -6],
+  ['yarn', 215, 440, 300, -8], ['light', 440, 425, 210, 6], ['peak', 620, 455, 310, -4], ['fruit', 850, 440, 300, 7],
+  ['bloom', 1065, 450, 210, -6], ['comet', 1270, 425, 300, 5],
+  ['cactus', 185, 660, 210, 5], ['fruit', 375, 640, 300, -5], ['radio', 600, 665, 290, 8], ['light', 800, 655, 210, -8],
+  ['yarn', 985, 655, 300, 4], ['cactus', 1190, 650, 210, -4], ['radio', 1325, 640, 270, 6],
+  ['cactus', 1640, 470, 200, -7], ['comet', 1690, 640, 280, 6], ['bloom', 1650, 790, 200, 5], ['peak', 1690, 165, 290, -4],
+];
+
 /** Where the thread is tied, at the hole of each label. */
 export const HOLES = [40, 529, 1018].map((x) => [x + 32, 980] as const);
-/** Largest sway of a front stamp, in degrees. */
-export const SWAY = 1.2;
 
-export type CrowdStamp = {
-  row: PlateRow; name: StampName; x: number; y: number; width: number; rotation: number; pose: Pose;
+/** One stamp in its place. The back row is darkened for depth, its perforation included. */
+const placed = ([name, x, y, width, rotation]: CrowdEntry, id: string, dimmed: boolean) => {
+  const {w, h} = STAMPS[name];
+  const dim = dimmed ? path(perforated(w, h, 17, 28), C.bgDark, 'none', 0, 'opacity=".5"') : '';
+  return at(x, y, num(rotation), width / w, `<g transform="translate(${-w / 2} ${-h / 2})">${shadow(name)}${stamp(name, {grain: liveGrain, id})}${dim}</g>`);
 };
 
-/** Every stamp at a frame. The seed draws each one's phase, sway phase and sway pace: always three draws, so no stamp shifts another. */
-export const getCrowd = (seed: number, frame: number, durationInFrames: number): CrowdStamp[] => {
-  const random = createSeededRandom(seed);
-  const phase = loopPhase(frame, durationInFrames);
-  const row = (name: PlateRow, entries: readonly CrowdEntry[]) => entries.map(([stampName, x, y, width, rotation]): CrowdStamp => {
-    const start = randomBetween(random, 0, TAU);
-    const swayStart = randomBetween(random, 0, TAU);
-    const swayTurns = random() < 0.5 ? 1 : 2;
-    return {
-      row: name, name: stampName, x, y, width,
-      rotation: rotation + (name === 'front' ? SWAY * Math.sin(swayTurns * phase + swayStart) : 0),
-      pose: poseAt(stampName, phase + start),
-    };
-  });
-  return [...row('back', BACK), ...row('front', FRONT)];
-};
-
-export type GrainMode = 'plates' | 'live';
-
-export const crowdMarkup = (crowd: readonly CrowdStamp[], grain: GrainMode) => {
-  const grains = {back: grain === 'live' ? liveGrain : plateGrain('back'), front: grain === 'live' ? liveGrain : plateGrain('front')};
-  return crowd.map(({row, name, x, y, width, rotation, pose}, index) => {
-    const {w, h} = STAMPS[name];
-    const dim = row === 'back' ? path(perforated(w, h, 17, 28), C.bgDark, 'none', 0, 'opacity=".5"') : '';
-    return at(x, y, num(rotation), width / w, `<g transform="translate(${-w / 2} ${-h / 2})">${shadow(name)}${stamp(name, {grain: grains[row], pose, id: `pen-pal-${index}`})}${dim}</g>`);
-  }).join('');
-};
+/** The back row, the front row and the middle, in that order. */
+export const CROWD_MARKUP = [...BACK, ...FRONT, ...MIDDLE].map((entry, i) => placed(entry, `pen-pal-${i}`, i < BACK.length)).join('');
 
 const cord = (d: string) => line(d, 13) + line(d, 6, C.paper);
-const TIED = [[1862, 384], ...HOLES.flatMap(([x, y]) => [[x, y], [x + 66, 1062]])] as const;
-
-/** The thread's drift: up to 3 px, none at the holes, where two lengths meet and where it leaves the letter's stamp. */
-export const threadDrift = (phase: number) => (x: number, y: number): readonly [number, number] => {
-  const near = Math.min(...TIED.map(([tx, ty]) => Math.hypot(x - tx!, y - ty!)));
-  const free = Math.min(1, Math.max(0, (near - 45) / 110));
-  const reach = 3 * free * free * (3 - 2 * free);
-  return [x + reach * Math.sin(2 * phase + y / 120), y + reach * Math.sin(2 * phase + x / 120)];
-};
-
 const [first, second, third] = HOLES as [readonly [number, number], readonly [number, number], readonly [number, number]];
 /** The length that runs under the frames: out of the letter's stamp, down the right margin, along the bottom. */
 export const UNDER = `M1862 384C1902 392 1912 430 1902 480C1890 540 1912 590 1904 660C1896 730 1908 790 1900 860C1894 930 1914 980 1900 1030C1890 1066 1840 1062 1780 1060C1660 1056 1560 1068 1440 1060C1330 1054 1230 1062 ${third[0] + 66} 1062`;
@@ -88,13 +68,8 @@ export const OVER = [
 ];
 export const LEFT = `M${first[0]} ${first[1]}C46 990 24 960 20 910C14 820 30 740 18 650C10 560 30 480 20 390C12 300 28 220 20 150C14 90 16 30 70 20C180 6 300 30 420 20C520 12 600 26 660 16C720 6 716 -20 690 -30`;
 
-export const threadUnder = (phase: number) => cord(warp(UNDER, threadDrift(phase)));
-export const threadOver = (phase: number) => {
-  const drift = threadDrift(phase);
-  return OVER.map((d) => cord(warp(d, drift))).join('')
-    // Covers the round ink caps where two lengths meet.
-    + HOLES.map(([x]) => line(`M${x + 54} 1062h24`, 6, C.paper)).join('')
-    + cord(warp(LEFT, drift));
-};
-
-export {defs};
+/** The whole thread. Over a stream the frames and the labels cover its middle; a label draws its own loop. */
+export const THREAD_MARKUP = [UNDER, ...OVER].map(cord).join('')
+  // Covers the round ink caps where two lengths meet.
+  + HOLES.map(([x]) => line(`M${x + 54} 1062h24`, 6, C.paper)).join('')
+  + cord(LEFT);

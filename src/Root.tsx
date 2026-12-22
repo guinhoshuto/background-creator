@@ -217,7 +217,7 @@ export const RemotionRoot = () => (
         id="PenPalCrowdLoop"
         component={penPalCrowd.component}
         schema={penPalCrowd.schema}
-        defaultProps={{"durationSeconds":12,"seed":12,"transparent":false,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"grain":"plates" as const,"pieces":false}}
+        defaultProps={{"durationSeconds":12,"transparent":false,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"thread":true}}
         {...getCompositionMetadata(penPalCrowd.defaultProps)}
         calculateMetadata={({props}: {props: typeof penPalCrowd.defaultProps}) => metadataFor(penPalCrowd.id, penPalCrowd.schema.parse(props))}
       />
