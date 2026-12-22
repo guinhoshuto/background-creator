@@ -26,7 +26,7 @@ const DRAWS: Record<SheetId, (s: Sketch, w: number, h: number, lift: number) => 
 
 /** One page of the zine, and where its top left corner lies. */
 const PAGE = {x: 330, y: 128, width: 630, height: 824} as const;
-/** The strip for the words: it lies crooked, torn at its right end. */
+/** The strip for the words: it lies crooked, torn at both ends. */
 const STRIP = {x: 392, y: 426, width: 1140, height: 226, turn: -1.1} as const;
 /** Where words fit on the strip, in the screen's px. */
 export const WAITING_TEXT = {x: 430, y: 440, width: 1070, height: 184} as const;

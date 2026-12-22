@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {CutPasteZineLoopFrame, cutPasteZineLoopSchema} from '../src/backgrounds/CutPasteZineLoop';
@@ -35,6 +36,28 @@ test('waiting: the pages change print four times a second, and the loop closes',
   assert.equal(prints.filter((id, i) => id !== prints[(i + 95) % 96]).length, 32);
   assert.equal(new Set(prints).size, 4);
   assert.deepEqual(sceneAt(96), sceneAt(0));
+  // At another length the order is that length's.
+  for (const [seconds, steps] of [[3.7, 44], [12.25, 147]]) {
+    const at = Array.from({length: steps}, (_, step) => getCutPasteZineScene(parse({durationSeconds: seconds}), step, steps).find(({kind}) => kind === 'zine')!.id);
+    assert.deepEqual(at, Array.from({length: steps}, (_, step) => `zine-${copyAt(60, step, 4, seconds)}`), `${seconds} s`);
+  }
+});
+
+test('waiting: the three other prints are the ones the snapshot of the files looks at', () => {
+  assert.deepEqual([0, 15, 45, 60].map((frame) => getCutPasteZineScene(parse(), frame, FRAMES).find(({kind}) => kind === 'zine')!.id).sort(), ['zine-0', 'zine-1', 'zine-2', 'zine-3']);
+});
+
+test('waiting: another seed cuts the mat anew and moves the loose sheets where the scene says', () => {
+  const loose = (seed: number) => sceneAt(0, {seed}).filter(({kind}) => kind === 'loose'), ground = (seed: number, sheets = loose(seed)) => drawWaiting(seed, sheets).ground.body;
+  const marks = (body: string) => body.slice(0, body.indexOf('<g transform='));
+  assert.notEqual(marks(ground(2)), marks(ground(1)));
+  const body = ground(2);
+  for (const {x, y, turn, id} of loose(2)) assert.ok(body.includes(`<g transform="translate(${Math.round(x * 10) / 10} ${Math.round(y * 10) / 10}) rotate(${turn})">`), id);
+});
+
+test('waiting: the preset is the waiting screen, and its words go where the guide says', () => {
+  assert.equal(JSON.parse(readFileSync(new URL('../presets/cut-paste-zine-waiting.json', import.meta.url), 'utf8')).scene, 'waiting');
+  assert.deepEqual(WAITING_TEXT, {x: 430, y: 440, width: 1070, height: 184});
 });
 
 test('waiting: a frame shows the mat, the zine in its print and every pile sheet at its pose, for the seed it is given', () => {

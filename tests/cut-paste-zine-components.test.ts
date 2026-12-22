@@ -115,7 +115,9 @@ const ALL: [string, (frame: number) => string][] = [
     return [`alert ${alert} ${at}`, (frame) => show(frame || 80)];
   })),
   ['table', table()], ['table step 7', table()], ['table seed 2', table({seed: 2})],
-  ['waiting', table({scene: 'waiting'})], ['waiting step 7', table({scene: 'waiting'})],
+  ['waiting', table({scene: 'waiting'})], ['waiting step 7', table({scene: 'waiting'})], ['waiting seed 2', table({scene: 'waiting', seed: 2})],
+  // The other three prints of the zine, by the first frame that shows each.
+  ...[15, 45, 60].map((frame): [string, (frame: number) => string] => [`waiting frame ${frame}`, () => table({scene: 'waiting'})(frame)]),
 ];
 const markupOf = ([name, show]: [string, (frame: number) => string]) => show(name.endsWith('step 7') ? 35 : 0);
 
