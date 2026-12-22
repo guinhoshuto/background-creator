@@ -16,6 +16,7 @@ import {
 import type {CatalogEntry} from '../src/catalog';
 import {getCompositionMetadata} from '../src/settings';
 import {getSize, matchNamedSize, sizeProps, sizesForKind} from '../src/sizes';
+import {pathPoints} from './helpers/path-points';
 import {
   assertDeterministic, assertPeriodic, assertSeamVelocity, assertValidElements, type Sampler, type Scene, type SceneInput,
 } from './helpers/scene-scans';
@@ -24,6 +25,8 @@ import {rootDefaultProps} from './helpers/find-composition';
 import {RemotionRoot} from '../src/Root';
 
 const parse = (input: object): BorderLoopProps => borderLoopSchema.parse(input);
+/** The trembling line needs a wider band than the default (strokeBandOf). */
+const bandFor = (strokeMotion: string) => (strokeMotion === 'tremble' ? {thickness: 13} : {});
 const BORDER_SIZES = sizesForKind('border');
 const THEMES = OVERLAY_THEMES;
 const presetOf = (theme: string): Record<string, unknown> =>
@@ -218,6 +221,8 @@ test('Border: on a screen the box is the file, so a bleed other than 0 is refuse
 /** Points along everything a stroke element paints, and its half width. */
 const strokeSamples = (element: StrokeElement, track: RoundRect) => {
   switch (element.type) {
+    case 'tremble':
+      return pathPoints(element.line);
     case 'outline':
       return samplePerimeter(track, 0, perimeterLength(track), 4);
     case 'dash':
@@ -296,7 +301,7 @@ test('Border: nothing enters the hole and nothing leaves the bleed, at every nam
       for (const lines of [1, 2]) {
         for (const strokeMotion of STROKE_MOTIONS) {
           const corners = CORNER_STYLES[(STROKE_MOTIONS.indexOf(strokeMotion) + lines) % CORNER_STYLES.length]!;
-          const props = parse({...sizeProps(size), radius, lines, strokeMotion, corners, strokePulses: 2, cornerPulses: 2});
+          const props = parse({...sizeProps(size), radius, lines, strokeMotion, corners, strokePulses: 2, cornerPulses: 2, ...bandFor(strokeMotion)});
           for (const frame of [0, 173]) assertHoleAndBleed(props, frame, `${size.id} r${radius} ${lines} line(s) ${strokeMotion}`);
         }
       }
@@ -373,7 +378,7 @@ test('Border: the hole mask covers everything drawn, at every size and motion', 
     for (const strokeMotion of STROKE_MOTIONS) {
       for (const radius of [0, 200]) {
         // With a halo too: it spreads outwards, still inside the masked group.
-        const props = parse({...sizeProps(size), strokeMotion, radius, fill: 'sparkles', corners: radius ? 'jewels' : 'brackets', halo: 16});
+        const props = parse({...sizeProps(size), strokeMotion, radius, fill: 'sparkles', corners: radius ? 'jewels' : 'brackets', halo: 16, ...bandFor(strokeMotion)});
         const {layout, band} = getBorderGeometry(props);
         const markup = render(props, 211);
         const svg = /<svg width="(\d+)" height="(\d+)" viewBox="0 0 \d+ \d+"[^>]*>([\s\S]*)<\/svg>/.exec(markup);
@@ -612,7 +617,7 @@ const CASES: Case[] = [
   ...THEMES.map((theme) => ({id: `preset ${theme} at fullscreen`, input: {...presetOf(theme), ...sizeProps(getSize('fullscreen'))}})),
   {id: 'round webcam-square with gems', input: {...sizeProps(getSize('webcam-square')), radius: 200, corners: 'jewels'}},
   {id: 'fullscreen-vertical with brackets', input: {...sizeProps(getSize('fullscreen-vertical')), corners: 'brackets', lines: 2}},
-  ...STROKE_MOTIONS.map((strokeMotion) => ({id: `motion ${strokeMotion}`, input: {strokeMotion, lines: 2, strokePulses: 3}})),
+  ...STROKE_MOTIONS.map((strokeMotion) => ({id: `motion ${strokeMotion}`, input: {strokeMotion, lines: 2, strokePulses: 3, ...bandFor(strokeMotion)}})),
   {id: '3-colour marching ants, no corners', input: {strokeMotion: 'dashes', corners: 'none', lines: 1, strokeSpeed: 300}},
   {id: 'gradient on both lines', input: {strokeMotion: 'gradient', corners: 'none', lines: 2, glowPulses: 2}},
   {id: 'stripes on the thick band', input: {fill: 'stripes', fillColors: ['#0B0620', '#22D3EE'], thickness: 24, glow: 8}},

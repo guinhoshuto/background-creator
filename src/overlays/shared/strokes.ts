@@ -11,7 +11,9 @@ import {glowSigma} from './layout';
 import {RIM_WIDTH} from './legibility';
 import {cycleOf, framesOf, placeTravel, refineTravel, wrapIndex} from './motion';
 import {fitPeriod, lapsFor, perimeterLength} from './perimeter';
+import {stepAt, stepsPerLoop} from './ornaments/sets/sticker-steps';
 import {GLOW_GAIN} from './render';
+import {trembleAlong} from './tremble';
 
 /** The stroke props (see `strokeFields`) plus the loop's own. */
 export type StrokeStyle = {
@@ -205,7 +207,8 @@ const underTrack = (style: StrokeStyle, common: Common, options: StrokeOptions):
  * - pulse: the same, breathing `strokePulses` whole times per cycle (opacity, optionally width);
  * - dashes: `n` dashes of one global period P/n, colours alternating, travelling whole periods;
  * - comets: heads about cometSpacing apart (P/m, m whole) with fading tails, in the palette's colour where they are;
- * - gradient: the palette flowing along the track by arc length.
+ * - gradient: the palette flowing along the track by arc length;
+ * - tremble: a pen line in the first colour, one of six drawings at each of the loop's steps (tremble.ts).
  * Pure: the frame, the props and the seed decide it all. An empty list when strokeWidth is 0.
  */
 export const buildStrokeScene = (
@@ -256,6 +259,10 @@ export const buildStrokeScene = (
         };
       });
       return [...underTrack(style, common, options), ...comets];
+    }
+    case 'tremble': {
+      const drawing = stepAt(frame, durationInFrames, stepsPerLoop(style.durationSeconds));
+      return [{type: 'tremble', ...common, ...trembleAlong(track, {seed: style.seed, drawing, width}), color: colors[0]!}];
     }
   }
 };

@@ -46,3 +46,4 @@ export * from './shape';
 export * from './side';
 export * from './strokes';
 export * from './title-buttons';
+export * from './tremble';

@@ -97,6 +97,15 @@ export type ArcElement = {
   color: string; opacity: number;
 };
 
+/**
+ * One drawing of the trembling pen line (tremble.ts): the firm stroke and its thinner second pass, as
+ * finished closed paths. They are strings on purpose: the line changes by whole drawings, so no number
+ * here may pass for a motion the seam scan could follow.
+ */
+export type TrembleElement = {
+  type: 'tremble'; track: number; line: string; second: string; width: number; secondWidth: number; color: string; opacity: number;
+};
+
 /** The whole closed track stroked. */
 export type OutlineElement = {type: 'outline'; track: number; width: number; color: string; opacity: number};
 
@@ -131,5 +140,5 @@ export type HaloElement = {type: 'halo'; blur: number; color: string; opacity: n
 export type FillElement =
   | RectElement | GradientElement | DotElement | SparkElement | BandElement | SheenElement | ShadeElement | ArcElement
   | FogElement | DamaskElement;
-export type StrokeElement = OutlineElement | DashElement | SegmentElement | CometElement;
+export type StrokeElement = OutlineElement | DashElement | SegmentElement | CometElement | TrembleElement;
 export type OverlayElement = FillElement | StrokeElement | GlowElement | HaloElement | RimElement;

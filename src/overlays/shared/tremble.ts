@@ -1,4 +1,3 @@
-import type {Rect} from './box';
 import {clampRadius, offsetRoundRect, svgNumber, type RoundRect} from './geometry';
 import {pointAt} from './perimeter';
 
@@ -19,11 +18,13 @@ export const TREMBLE_DRAWINGS = 6;
 /** The pen: the firm stroke and the thinner second pass beside it, in px. */
 export const TREMBLE_WIDTH = 5;
 export const TREMBLE_SECOND_WIDTH = 2;
+/** How far outside the firm stroke the second pass runs, in px. Both scale with the width. */
+export const TREMBLE_SECOND_OFFSET = 0.8;
 
 /** Px between two points of the line: well under the shortest wave (25 px). */
 const STEP = 4;
 
-/** Paper kept clear between the window's edge and the line's closest approach, against antialiasing. */
+/** Px kept clear between the band's edge and the line's closest approach, against antialiasing. */
 const EDGE = 0.25;
 
 /**
@@ -166,35 +167,23 @@ const stops = (track: RoundRect) => {
 const closedPath = (points: readonly Point[]) =>
   `${points.map(({x, y}, index) => `${index === 0 ? 'M' : 'L'}${svgNumber(x)} ${svgNumber(y)}`).join('')}Z`;
 
-export type TrembleLine = {
-  /** The firm stroke's path, closed. */
-  line: string;
-  /** The second pass's path, closed: a separate hand, never closer to the window than the firm stroke may come. */
-  second: string;
-  /** The outline the firm stroke wanders about: fill between it and the window with paper. */
-  track: RoundRect;
-};
+/** The band the line needs, centred on its track: nothing of any drawing leaves it, on either side. */
+export const trembleBand = (width = TREMBLE_WIDTH) => width + 2 * (TREMBLE_LIMIT + EDGE);
 
-/** The distance from the window's edge to the line's centre at rest: nothing of the line crosses the edge. */
-export const trembleClearance = (width = TREMBLE_WIDTH) => width / 2 + TREMBLE_LIMIT + EDGE;
-
-/** How far the drawn line reaches beyond the window at most: what a bleed has to hold. */
-export const trembleReach = (width = TREMBLE_WIDTH) => trembleClearance(width) + TREMBLE_LIMIT + width / 2;
+/** The width an outline takes from a panel's edge: the trembling line needs its whole band, any other its own width. */
+export const strokeBandOf = ({strokeMotion, strokeWidth}: {strokeMotion: string; strokeWidth: number}) =>
+  (strokeMotion === 'tremble' && strokeWidth > 0 ? trembleBand(strokeWidth) : strokeWidth);
 
 /**
- * One drawing of the line round a window (or a filled box): `window` is the edge that stays clean,
- * `drawing` any whole number (it turns through the six). A circle is a square with a full radius.
+ * One drawing of the line along a track, as closed paths: the firm stroke, and the second pass by
+ * another hand just outside it. `drawing` counts on without end; it turns through the six.
  */
-export const trembleLine = (
-  window: Rect & {radius?: number}, {seed = 0, drawing = 0, width = TREMBLE_WIDTH}: {seed?: number; drawing?: number; width?: number} = {},
-): TrembleLine => {
-  const pose = ((drawing % TREMBLE_DRAWINGS) + TREMBLE_DRAWINGS) % TREMBLE_DRAWINGS;
-  const shape: RoundRect = {...window, radius: clampRadius(window.radius ?? 0, window.width, window.height)};
-  const track = offsetRoundRect(shape, trembleClearance(width));
+export const trembleAlong = (track: RoundRect, {seed, drawing, width}: {seed: number; drawing: number; width: number}) => {
+  const scale = width / TREMBLE_WIDTH;
   const pass = (outline: RoundRect, hand: number) => closedPath(stops(outline).map((s) => {
     const point = pointAt(outline, s);
-    const offset = trembleOffset(point, seed + hand, pose);
+    const offset = trembleOffset(point, seed + hand, drawing % TREMBLE_DRAWINGS);
     return {x: point.x + offset.x, y: point.y + offset.y};
   }));
-  return {line: pass(track, 0), second: pass(offsetRoundRect(track, 0.8), 1), track};
+  return {line: pass(track, 0), second: pass(offsetRoundRect(track, TREMBLE_SECOND_OFFSET * scale), 1), secondWidth: TREMBLE_SECOND_WIDTH * scale};
 };

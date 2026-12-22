@@ -7,7 +7,7 @@ import {getSize} from '../../sizes';
 import {refineCanvas, type Rect} from '../shared/box';
 import type {ArcElement, FillElement, GlowElement, HaloElement, RectElement, RimElement, SheenElement, StrokeElement} from '../shared/elements';
 import {
-  depthFields, fillFields, glowFields, haloFields, overlayBaseFields, radiusField, refineStrokeMargin, rimLightField, strokeFields, strokeMarginFields, strokeSidesField,
+  depthFields, fillFields, glowFields, haloFields, overlayBaseFields, radiusField, refineStrokeMargin, refineTremble, rimLightField, strokeFields, strokeMarginFields, strokeSidesField,
   titleButtonFields, trackOpacityField,
 } from '../shared/fields';
 import {buildFillScene, getFillMotion, refineFill, type FillOptions} from '../shared/fills';
@@ -17,7 +17,7 @@ import {alertScaleAt, refineAlert} from '../shared/alert-pop';
 import {arcBandPath, offsetRoundRect, roundRectPath, svgNumber} from '../shared/geometry';
 import {refineRim} from '../shared/legibility';
 import {
-  FillLayer, HaloLayer, MarginLayer, OverlayCanvas, RimLayer, SideLayer, StrokeLayer, buildMarginScene, type ClipShape, type MarginElement,
+  FillLayer, fillClipOf, HaloLayer, MarginLayer, OverlayCanvas, RimLayer, SideLayer, StrokeLayer, buildMarginScene, type ClipShape, type MarginElement,
 } from '../shared/render';
 import {buildSideScene, refineSideFill, refineSideOutset, sideOutset, type SideElement} from '../shared/side';
 import {buildGlowScene, buildHaloScene, buildRimScene, buildStrokeScene, getStrokeMotion, refineStroke} from '../shared/strokes';
@@ -27,6 +27,7 @@ import {
 } from '../shared/title-buttons';
 import {fitCircleContent, fitClearContent} from '../shared/content';
 import {refineShape, shapeField} from '../shared/shape';
+import {strokeBandOf} from '../shared/tremble';
 import {
   FLASH_PANEL_PEAK, FlashLayer, OrnamentLayer, buildFlashScene, buildOrnamentScene, layoutOrnaments, layoutOutset, ornamentFields, panelOrnamentFrame,
   refineLightning, refineOrnaments, type FlashElement, type OrnamentElement, type OrnamentLayout,
@@ -113,7 +114,7 @@ const blockFields = z.object({
 export type BlockLoopProps = z.infer<typeof blockFields>;
 
 type LayoutProps = Pick<BlockLoopProps,
-  'width' | 'height' | 'bleed' | 'shape' | 'radius' | 'strokeWidth' | 'strokeMargin' | 'paddingX' | 'paddingY' | 'glow' | 'halo' | 'depth' | 'accent' | 'accentSize'
+  'width' | 'height' | 'bleed' | 'shape' | 'radius' | 'strokeMotion' | 'strokeWidth' | 'strokeMargin' | 'paddingX' | 'paddingY' | 'glow' | 'halo' | 'depth' | 'accent' | 'accentSize'
   | 'accentLineWidth' | 'titleButtonSize' | 'titleButtonGap' | 'titleButtonInset' | 'ornaments' | 'ornamentSize' | 'ornamentScale'>;
 
 /**
@@ -180,6 +181,7 @@ const getPanelLayout = (props: LayoutProps): Omit<BlockLayout, 'ornamentLayout'>
     shape: props.shape,
     strokeWidth: props.strokeWidth,
     strokeMargin: props.strokeMargin,
+    strokeBand: strokeBandOf(props),
     padding: {x: props.paddingX, y: props.paddingY},
     glow: props.glow,
     halo: props.halo,
@@ -247,6 +249,7 @@ export const blockLoopSchema = blockFields.superRefine((props, context) => {
   if (!refineShape(props, ROUND_SIZES, context)) return;
   refineSideFill(props, context);
   refineStrokeMargin(props, context);
+  refineTremble(props, context);
   const layout = getBlockLayout(props);
   // A side past the bleed is told as the side: the shared message speaks of the glow.
   if (refineSideOutset(props, context)) refineOutset(props, layout.outset, context);
@@ -425,7 +428,7 @@ export const BlockFrame = ({props, frame, durationInFrames}: {
       <HaloLayer elements={layers.halo} shape={layout.shape} />
       <SideLayer elements={layers.side} outline={layout.shape} />
       <OrnamentLayer elements={layers.ornamentBack} layout={layout.ornamentLayout} style={props} layer="back" />
-      <FillLayer elements={layers.fill} clip={layout.shape} />
+      <FillLayer elements={layers.fill} clip={fillClipOf(layers.stroke, layout.shape)} />
       {layers.accent.length > 0 ? <FillLayer elements={layers.accent} clip={accentClip(layout)} name="accent" /> : null}
       <TitleButtonLayer bars={layers.accentLine} buttons={layers.titleButtons} clip={roundRectPath(layout.inner)} />
       <MarginLayer elements={layers.margin} layout={layout} />
