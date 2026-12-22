@@ -19,6 +19,7 @@ const christmas = backgroundCatalog.ChristmasLoop;
 const sunburst = backgroundCatalog.SunburstLoop;
 const stickerStage = backgroundCatalog.StickerStageLoop;
 const penPalCrowd = backgroundCatalog.PenPalCrowdLoop;
+const penPalMap = backgroundCatalog.PenPalMapLoop;
 const vaporwave = backgroundCatalog.VaporwaveLoop;
 const dotGrid = backgroundCatalog.DotGridLoop;
 const checkerboard = backgroundCatalog.CheckerboardLoop;
@@ -223,6 +224,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":12,"transparent":false,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"thread":true}}
         {...getCompositionMetadata(penPalCrowd.defaultProps)}
         calculateMetadata={({props}: {props: typeof penPalCrowd.defaultProps}) => metadataFor(penPalCrowd.id, penPalCrowd.schema.parse(props))}
+      />
+      <Composition
+        id="PenPalMapLoop"
+        component={penPalMap.component}
+        schema={penPalMap.schema}
+        defaultProps={{"durationSeconds":12,"transparent":false,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"screen":"starting" as const}}
+        {...getCompositionMetadata(penPalMap.defaultProps)}
+        calculateMetadata={({props}: {props: typeof penPalMap.defaultProps}) => metadataFor(penPalMap.id, penPalMap.schema.parse(props))}
       />
       <Composition
         id="VaporwaveLoop"

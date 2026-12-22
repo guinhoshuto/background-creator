@@ -38,16 +38,16 @@ const RULE = {start: 60, inset: 14, stroke: 3} as const;
 /** What the text area keeps from the eyelet's end, from the other edges and from the postmark. */
 const TEXT = {start: 66, inset: 22, postmark: 8} as const;
 /** `inset`: from its centre to the edges it sits by; `air`: from its ring to the frame line, above and below. */
-const POSTMARK = {scale: 0.92, inset: 58, air: 1.5, minScale: 0.6, ring: 44, ringStroke: 5, inner: 34, innerStroke: 2.5} as const;
+export const POSTMARK = {scale: 0.92, inset: 58, air: 1.5, minScale: 0.6, ring: 44, ringStroke: 5, inner: 34, innerStroke: 2.5} as const;
 const POSTMARK_RADIUS = POSTMARK.ring + POSTMARK.ringStroke / 2;
 const TILT: Record<Icon, number> = {heart: -12, star: 8, drop: -12};
-const ICON: Record<Icon, string> = {
+export const ICON: Record<Icon, string> = {
   heart: 'M0 20C-30 0 -26 -22 -11 -22C-4 -22 0 -16 0 -12C0 -16 4 -22 11 -22C26 -22 30 0 0 20z',
   star: 'M0 -24L7 -8L24 -6L11 6L15 23L0 14L-15 23L-11 6L-24 -6L-7 -8z',
   drop: 'M0 -26C14 -8 19 0 19 8A19 19 0 0 1 -19 8C-19 0 -14 -8 0 -26z',
 };
 /** The worn ink of a postmark: a shaky edge and a few bald specks. */
-const INK_FILTER = '<filter id="ink" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="8" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="2"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4 0 0 0 2.75" result="h"/><feComposite in="d" in2="h" operator="in"/></filter>';
+export const INK_FILTER = '<filter id="ink" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="8" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="2"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4 0 0 0 2.75" result="h"/><feComposite in="d" in2="h" operator="in"/></filter>';
 
 /**
  * The loop of thread, from the eyelet's centre: first px towards the tag's cut end (negative) or away

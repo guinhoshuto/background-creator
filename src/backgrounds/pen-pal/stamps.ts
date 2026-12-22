@@ -15,9 +15,9 @@ export const line = (d: string, w = W, c = C.ink!) => path(d, 'none', c, w);
 export const ell = (cx: number, cy: number, rx: number, ry = rx) => `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0z`;
 export const at = (x: number, y: number, rot: number, s: number, body: string) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">${body}</g>`;
 // The three moves of a gesture; each returns the body untouched at rest, so the markup is the approved one.
-const turn = (deg: number, cx: number, cy: number, body: string) => (deg === 0 ? body : `<g transform="rotate(${num(deg)} ${cx} ${cy})">${body}</g>`);
+export const turn = (deg: number, cx: number, cy: number, body: string) => (deg === 0 ? body : `<g transform="rotate(${num(deg)} ${cx} ${cy})">${body}</g>`);
 const grow = (s: number, cx: number, cy: number, body: string) => (s === 1 ? body : `<g transform="translate(${cx} ${cy}) scale(${num(s)}) translate(${-cx} ${-cy})">${body}</g>`);
-const shift = (dx: number, body: string) => (dx === 0 ? body : `<g transform="translate(${num(dx)} 0)">${body}</g>`);
+export const shift = (dx: number, body: string) => (dx === 0 ? body : `<g transform="translate(${num(dx)} 0)">${body}</g>`);
 /** Moves every point of a path whose coordinates are all absolute pairs (M, L, C, Q). */
 export const warp = (d: string, move: (x: number, y: number) => readonly [number, number]) =>
   d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x: string, y: string) => move(Number(x), Number(y)).map(num).join(' '));
@@ -36,7 +36,7 @@ export const defs = `<linearGradient id="gv" x2="0" y2="1"><stop offset=".25" st
 
 // A drawn part: flat fill, optional grain in a darker tone of the same fill, ink outline on top.
 export const liveGrain: Grain = (d, shade, g) => path(d, `url(#${g})`, 'none', 0, `filter="url(#${grainId(shade)})"`);
-const part = (grain: Grain | null): Part => (d, tone, {g = 'gd', w = W, stroke = C.ink!} = {}) =>
+export const part = (grain: Grain | null): Part => (d, tone, {g = 'gd', w = W, stroke = C.ink!} = {}) =>
   path(d, C[tone] ?? tone) + (grain && SHADES[tone] && g ? grain(d, SHADES[tone]!, g) : '') + (w ? path(d, 'none', stroke, w) : '');
 
 export const perforated = (w: number, h: number, r: number, gap: number) => {
@@ -130,7 +130,7 @@ const cactus = (P: Part, pose: Pose) => P('M0 0H308V448H0z', 'coral', {g: 'gv', 
   + [-60, -20, 20, 60].map((a) => at(154, 120, num(a * pose.petals), 1, P('M0 0C-14 -12 -12 -32 0 -36C12 -32 14 -12 0 0z', 'blush', {g: 0, w: 6}))).join('')
   + P('M-20 380C40 350 110 366 160 376C220 386 270 366 330 356V470H-20z', 'paper', {g: 'gv'}) + line('M28 396q24 -10 48 0M196 410q26 10 54 -2M96 424q20 -8 40 0', 5);
 
-const pine = (P: Part, x: number, y: number, s: number) => at(x, y, 0, s, P('M-5 0V14H5V0z', 'brick', {g: 0, w: W / s}) + P('M0 -62L20 -28H12L27 2H-27L-12 -28H-20z', 'leaf', {g: 'gh', w: W / s}));
+export const pine = (P: Part, x: number, y: number, s: number) => at(x, y, 0, s, P('M-5 0V14H5V0z', 'brick', {g: 0, w: W / s}) + P('M0 -62L20 -28H12L27 2H-27L-12 -28H-20z', 'leaf', {g: 'gh', w: W / s}));
 /** The pennant between its pole and its tip; at rest the curves are the approved straight edges. */
 const pennant = (bow: number, tip: number) => (bow === 0 && tip === 0 ? 'M228 10L256 19L228 29z'
   : `M228 10Q242 ${num(14.5 + tip / 2 + bow)} 256 ${num(19 + tip)}Q242 ${num(24 + tip / 2 + bow)} 228 29z`);
