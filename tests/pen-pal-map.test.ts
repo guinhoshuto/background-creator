@@ -223,6 +223,13 @@ test('every stamp plays its own gesture, each from its own place in the loop', (
   assert.ok(markup.includes(stamp('cactus', {grain: liveGrain, id: 'pen-pal-starting-glued'})), 'the glued stamp stands still');
 });
 
+test('the comet\'s sparks dim one at a time, each in its own third of a round', () => {
+  for (let k = 0; k < 360; k++) {
+    const round = (k + 0.5) / 360 * 2 % 1, {sparks} = poseAt('comet', (k + 0.5) / 360 * TAU);
+    sparks.forEach((size, i) => assert.equal(size < 1, i === Math.floor(round * 3), `spark ${i} at ${round.toFixed(3)} of a round`));
+  }
+});
+
 test('the gestures and the moving screens are the reviewed ones', () => {
   // An intended change of a gesture (pose.ts, stamps.ts) or of the motion brings new hashes with it.
   const moments = [0.13, 0.37].map((turns) => turns * TAU);

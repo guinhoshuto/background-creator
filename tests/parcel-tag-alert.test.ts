@@ -95,12 +95,15 @@ test('the postmark is not there, comes down faint and large, hits with rays, and
     const angle = (Math.atan2(y1, x1) * 180 / Math.PI + 360) % 360;
     assert.ok(Math.abs(angle - (22.5 + 45 * i)) < 0.05 && Math.abs(x1 * y2 - x2 * y1) < 2, 'each points away from the centre');
   });
+  assert.match(at(HIT_STEP), /<g transform="translate\(406 60\) rotate\(0\) scale\(0\.92\)"><path d="M\S+ \S+L/, 'round the postmark, at its own scale');
   assert.deepEqual([HIT_STEP - 1, HIT_STEP + 1, 20].map(raysAt), [null, null, null]);
 });
 
 test('the bar fits its own file at every pose, and an alert that cannot play is refused with the way out', () => {
   const reach = getAlertOutset(propsOf())!;
-  assert.ok(reach > 30 && reach <= 32, `${reach}`);
+  // The swing at 1.025 takes the right end furthest: 432 px of paper and 10.5 of shadow from the eyelet, 63 up to the ink, in a box that ends 424 px from it.
+  const a = Math.PI / 180;
+  assert.ok(Math.abs(reach - (1.025 * (442.5 * Math.cos(a) + 63 * Math.sin(a)) - 424)) < 0.01 && reach <= 32, `${reach}`);
   const issue = (patch: Record<string, unknown>) => parcelTagLoopSchema.safeParse({...bar, durationSeconds: SECONDS, alert: true, ...patch}).error?.issues.map(({message}) => message).join(' ') ?? '';
   assert.match(issue({bleed: 24}), /reaches 31 px past the box and the bleed is 24 px: use bleed ≥ 32/);
   assert.match(issue({postmark: 'none'}), /this tag has none: choose postmark heart, star or drop/);

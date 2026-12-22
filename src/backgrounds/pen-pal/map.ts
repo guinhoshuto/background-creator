@@ -73,14 +73,15 @@ const placed = (name: StampName, [x, y, width, rotation]: Place, id: string, pos
 };
 
 type Point = readonly [number, number];
-/** The thread from place to place, behind the stamps: one cubic a leg. */
-const LEGS: readonly (readonly [Point, Point, Point, Point])[] = [
-  [[806, 1010], [890, 1066], [960, 900], [1130, 952]], [[1130, 952], [1300, 1010], [1400, 820], [1690, 800]],
-  [[1690, 800], [1900, 640], [1560, 560], [1770, 330]], [[1770, 330], [1640, 120], [1600, 300], [1440, 176]],
-  [[1440, 176], [1300, 60], [1260, 250], [1080, 130]], [[1080, 130], [900, 30], [860, 300], [600, 158]],
-  [[600, 158], [380, 60], [420, 420], [176, 330]],
+/** The thread from place to place, behind the stamps: one cubic a leg, each from the end of the one before. */
+const START: Point = [806, 1010];
+const BENDS: readonly (readonly [Point, Point, Point])[] = [
+  [[890, 1066], [960, 900], [1130, 952]], [[1300, 1010], [1400, 820], [1690, 800]], [[1900, 640], [1560, 560], [1770, 330]],
+  [[1640, 120], [1600, 300], [1440, 176]], [[1300, 60], [1260, 250], [1080, 130]], [[900, 30], [860, 300], [600, 158]],
+  [[380, 60], [420, 420], [176, 330]],
 ];
-export const ROUTE = `M${LEGS[0]![0].join(' ')}` + LEGS.map(([, a, b, c]) => `C${a.join(' ')} ${b.join(' ')} ${c.join(' ')}`).join('');
+const LEGS = BENDS.map((bend, i) => [BENDS[i - 1]?.[2] ?? START, ...bend] as const);
+export const ROUTE = `M${START.join(' ')}` + BENDS.map(([a, b, c]) => `C${a.join(' ')} ${b.join(' ')} ${c.join(' ')}`).join('');
 const ROUTE_MARKUP = line(ROUTE, 18) + line(ROUTE, 8, C.paper);
 
 /** Where the plane is on each screen: the leg of the route, and how far into it. */
