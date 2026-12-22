@@ -41,7 +41,7 @@ const penSource = (x: number, y: number): Pt => {
   return [x + fine + slow, y + fine + slow];
 };
 
-/** The other way round: where a drawn point lands on the sheet (two rounds of the fixed point are under 0.1 px off). */
+/** The other way round: where a drawn point lands on the sheet (three rounds of the fixed point, already under 0.1 px off after two). */
 const penPlace = (x: number, y: number): Pt => {
   let at: Pt = [x, y];
   for (let round = 0; round < 3; round++) {

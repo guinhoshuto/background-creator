@@ -37,7 +37,7 @@ A set never imports `registry.ts`, `render.tsx` or an `index.ts` (import cycle; 
   - `tests/helpers/ornament-harness.ts:registerOrnamentHarness` runs the presets of `kitThemeOf(set)`;
   - `tests/ornaments-scale.test.ts:inputOf` reads the `kitThemeOf(set)` presets for every id in `ORNAMENT_SET_IDS`, so every set needs its kit;
   - `tests/pack.test.ts` ("halloween-backgrounds carries the background of each Halloween kit…") expects `packs/halloween-backgrounds.json` to hold the backgrounds of `BACKGROUND_PACK_KITS['halloween-backgrounds']`, with variant = theme minus `halloween-`; a new kit's background joins no background pack unless one is planned.
-  A new kit adds its theme to `KIT_THEMES` and its set to `KIT_SETS` (the type makes the second mandatory).
+  A new kit adds its theme to `KIT_THEMES` and its set to `KIT_SETS` (the type makes the second mandatory, except for a kit without ornaments, named in `BARE_KITS`).
 - No set id may start with another set's id plus `-` (`tests/test-kit.test.ts`): `test:kit` globs `tests/ornaments-harness-<set>*.test.ts`.
 
 ## 3. Files of a kit (names as of 2026-10-08)
@@ -58,7 +58,7 @@ Kit side (theme `<theme>`):
 - `presets/chat-<theme>.json`, `presets/block-<theme>.json`, `presets/border-<theme>.json`.
 - The background preset the pack's background item names (the kits use `presets/<theme>.json`, e.g. `halloween-cobweb.json`; the tests require it to exist and parse, not its name).
 - `packs/<theme>.json`.
-- `tests/helpers/themes.ts:KIT_THEMES` and `KIT_SETS` (and `STATIC_ONLY` if a composition ships PNG only).
+- `tests/helpers/themes.ts:KIT_THEMES` and `KIT_SETS` (and `STATIC_ONLY` if a composition ships PNG only, `BARE_KITS` in place of `KIT_SETS` for a kit without ornaments, `KIT_BAR_COLOURS` for extra layout bar colours).
 - `tests/__snapshots__/markup.json`, regenerated (`docs/development.md`; README pitfall "A change to `packs/*.json`…").
 
 A new set adds an enum value, not a field: the `Root.tsx` literals and `ROOT_DEFAULT_PROPS` copies change only when a field is added.

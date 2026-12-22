@@ -248,15 +248,17 @@ export const rimLightField = (defaultValue = 0) => z.number().finite().min(0).ma
 
 /**
  * Refuses, on a panel, what is drawn straight along the box's edge: next to a line that trembles it
- * would show as a second, ruled edge.
+ * would show as a second, ruled edge (the halo, as a clear gap between its start and the ink).
  */
 export const refineTremble = (
-  props: {strokeMotion: StrokeMotionName; strokeMargin: number; strokeSides: StrokeSides; depth: number; lightning: number}, context: z.RefinementCtx,
+  props: {strokeMotion: StrokeMotionName; strokeMargin: number; strokeSides: StrokeSides; depth: number; lightning: number; rimLight: number; halo: number},
+  context: z.RefinementCtx,
 ) => {
   if (props.strokeMotion !== 'tremble') return;
   const straight = [
     ['strokeMargin', props.strokeMargin > 0, 'strokeMargin 0'], ['strokeSides', props.strokeSides !== 'all', 'strokeSides all'],
     ['depth', props.depth > 0, 'depth 0'], ['lightning', props.lightning > 0, 'lightning 0'],
+    ['rimLight', props.rimLight > 0, 'rimLight 0'], ['halo', props.halo > 0, 'halo 0'],
   ] as const;
   for (const [field, on, off] of straight) {
     if (on) context.addIssue({code: 'custom', path: [field], message: `The trembling line is the panel's whole edge: use ${off}, or another strokeMotion.`});

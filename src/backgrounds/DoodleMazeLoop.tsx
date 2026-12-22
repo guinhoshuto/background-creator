@@ -30,13 +30,13 @@ export const doodlePalette = ({colors, backgroundColor}: Pick<DoodleMazeLoopProp
   ink: colors[0]!, marker: colors[1]!, accent: colors[2]!, paper: backgroundColor,
 });
 
-/** The drawing a layer holds, as one SVG file. */
-export const plateOf = (layer: DoodleMazeLoopProps['layer'], palette: Palette) => (layer === 'maze' ? mazePlate(palette) : towersPlate(palette));
+/** The drawing these props ask for, as one SVG file. */
+export const plateOf = ({layer, ...props}: Pick<DoodleMazeLoopProps, 'layer' | 'colors' | 'backgroundColor'>) =>
+  (layer === 'maze' ? mazePlate : towersPlate)(doodlePalette(props));
 
 export const DoodleMazeLoop = (props: DoodleMazeLoopProps) => {
-  const {layer} = props;
-  const {ink, marker, accent, paper} = doodlePalette(props);
-  const plate = useMemo(() => plateUri(plateOf(layer, {ink, marker, accent, paper})), [layer, ink, marker, accent, paper]);
+  const {layer, colors, backgroundColor} = props;
+  const plate = useMemo(() => plateUri(plateOf({layer, colors, backgroundColor})), [layer, colors, backgroundColor]);
   return (
     <Canvas {...props}>
       <AbsoluteFill><Img src={plate} style={{width: '100%', height: '100%'}} /></AbsoluteFill>

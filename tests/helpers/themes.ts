@@ -184,7 +184,7 @@ export const KIT_BAR_COLOURS: Readonly<Partial<Record<KitTheme, readonly string[
 export const chatStrokeWidthFits = (width: number, exact?: number): boolean =>
   (exact === undefined ? width >= 2 && width <= 3 : width === exact);
 
-/** WebMs a kit drops for its static-only compositions: chat 5 + 5 sizes, borders 9 + 11 (with and without ornaments). */
+/** WebMs a kit drops for its static-only compositions: chat 5 + 5 sizes, borders 9 + 11 (with and without ornaments), the maze and its towers. */
 export const droppedWebms = (pack: string): number =>
   (STATIC_ONLY[pack as KitTheme] ?? []).reduce((sum, composition) => sum + ({ChatLoop: 5 + 5, BorderLoop: 9 + 11, DoodleMazeLoop: 2}[composition] ?? 0), 0);
 

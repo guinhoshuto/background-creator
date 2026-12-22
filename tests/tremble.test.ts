@@ -175,6 +175,8 @@ test('Tremble: without a width there is no line and no band', () => {
   const props = block('label-sm', {strokeWidth: 0});
   assert.deepEqual(getBlockLayers(props, 0, FRAMES).stroke, []);
   assert.deepEqual(getBlockLayout(props).inner, getBlockLayout(props).shape);
+  // Any width at all has the line, and with it the band.
+  assert.equal(strokeBandOf({strokeMotion: 'tremble', strokeWidth: 0.5}), trembleBand(0.5));
 });
 
 test('Tremble: the second line of a border stands still, ruled', () => {
@@ -219,6 +221,7 @@ test('Tremble: what is ruled along the edge is refused one by one, with the way 
   ];
   const ruled: [object, string][] = [
     [{strokeMargin: 4}, 'strokeMargin 0'], [{strokeSides: 'top-bottom'}, 'strokeSides all'], [{depth: 4}, 'depth 0'], [{lightning: 1}, 'lightning 0'],
+    [{rimLight: 0.5}, 'rimLight 0'], [{halo: 8}, 'halo 0'],
   ];
   for (const [kind, schema, props] of panels) for (const [change, off] of ruled) {
     const field = Object.keys(change)[0]!;

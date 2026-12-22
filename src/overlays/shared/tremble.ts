@@ -16,10 +16,10 @@ import {pointAt} from './perimeter';
 export const TREMBLE_DRAWINGS = 6;
 
 /** The pen: the firm stroke and the thinner second pass beside it, in px. */
-export const TREMBLE_WIDTH = 5;
-export const TREMBLE_SECOND_WIDTH = 2;
+const TREMBLE_WIDTH = 5;
+const TREMBLE_SECOND_WIDTH = 2;
 /** How far outside the firm stroke the second pass runs, in px. Both scale with the width. */
-export const TREMBLE_SECOND_OFFSET = 0.8;
+const TREMBLE_SECOND_OFFSET = 0.8;
 
 /** Px between two points of the line: well under the shortest wave (25 px). */
 const STEP = 4;
@@ -37,8 +37,8 @@ export const TREMBLE_LIMIT = 3.5;
 type Wobble = {frequency: number; octaves: number; reach: number};
 
 /** T-01's own fields: scale 7 and 9 of a displacement map, which moves by scale · (noise / 2). */
-export const TREMBLE_RUN: Wobble = {frequency: 0.02, octaves: 2, reach: 3.5};
-export const TREMBLE_SHAKE: Wobble = {frequency: 0.035, octaves: 1, reach: 4.5};
+const TREMBLE_RUN: Wobble = {frequency: 0.02, octaves: 2, reach: 3.5};
+const TREMBLE_SHAKE: Wobble = {frequency: 0.035, octaves: 1, reach: 4.5};
 
 /* ------------------------------------------------------------------ noise */
 

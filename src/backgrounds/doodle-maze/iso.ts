@@ -26,7 +26,7 @@ type P3 = readonly [number, number, number];
 
 export const cellKey = (i: number, j: number) => `${i},${j}`;
 /** Steps in one stair cell, and the height one cell of stair climbs. */
-export const STEPS = 4;
+const STEPS = 4;
 export const RISE = 2;
 
 export const project = ({x0, y0, a, u}: View, x: number, y: number, z: number): Pt =>

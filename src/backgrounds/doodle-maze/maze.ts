@@ -3,7 +3,7 @@
 import {createSeededRandom} from '../../loop';
 import {RISE, cellKey, type Cell, type Cells, type StairAxis, type View} from './iso';
 
-export const MAZE_SEED = 11;
+const MAZE_SEED = 11;
 export const MAZE_VIEW: View = {x0: 960, y0: -120, a: 40, u: 20};
 
 type Stair = {x: number; y: number; axis: StairAxis};

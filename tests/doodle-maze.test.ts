@@ -11,7 +11,7 @@ import {backgroundCatalog} from '../src/catalog';
 // The Back Page Doodles sheet (src/backgrounds/DoodleMazeLoop.tsx): one approved drawing. Its pen line
 // is tested in tests/tremble.test.ts.
 
-const plates = {maze: plateOf('maze', DOODLE_PALETTE), towers: plateOf('towers', DOODLE_PALETTE)};
+const plates = {maze: plateOf(doodleMazeLoopSchema.parse({})), towers: plateOf(doodleMazeLoopSchema.parse({layer: 'towers'}))};
 const count = (svg: string, fill: string) => svg.split(`fill="${fill}"`).length - 1;
 
 test('doodle maze: registered with the colours of the approved sheet', () => {
