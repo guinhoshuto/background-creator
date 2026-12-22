@@ -38,8 +38,8 @@ const count = (placements: readonly OrnamentPlacement[], motif: string) => place
 const build = (frame: OrnamentFrame, placements: readonly OrnamentPlacement[], props: OrnamentProps, f: number, n: number) =>
   midnight.build(frame, placements, props, f, n);
 
-test('[midnight] the moon (hero) is in all 32 sizes, at the back, and in front only on screen frames with no bleed', () => {
-  assert.equal(ORNAMENT_SIZES.length, 32);
+test('[midnight] the moon (hero) is in all 34 sizes, at the back, and in front only on screen frames with no bleed', () => {
+  assert.equal(ORNAMENT_SIZES.length, 34);
   for (const size of ORNAMENT_SIZES) {
     for (const ornamentSize of [12, 44, 256]) {
       const {frame, placements} = layoutAt(size, {ornamentSize});
