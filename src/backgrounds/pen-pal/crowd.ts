@@ -56,7 +56,7 @@ export const CROWD_MARKUP = [...BACK, ...FRONT, ...MIDDLE].map((entry, i) => pla
 const cord = (d: string) => line(d, 13) + line(d, 6, C.paper);
 const [first, second, third] = HOLES as [readonly [number, number], readonly [number, number], readonly [number, number]];
 /** The length that runs under the frames: out of the letter's stamp, down the right margin, along the bottom. */
-export const UNDER = `M1862 384C1902 392 1912 430 1902 480C1890 540 1912 590 1904 660C1896 730 1908 790 1900 860C1894 930 1914 980 1900 1030C1890 1066 1840 1062 1780 1060C1660 1056 1560 1068 1440 1060C1330 1054 1230 1062 ${third[0] + 66} 1062`;
+export const UNDER = `M1862 402C1902 410 1912 440 1902 480C1890 540 1912 590 1904 660C1896 730 1908 790 1900 860C1894 930 1914 980 1900 1030C1890 1066 1840 1062 1780 1060C1660 1056 1560 1068 1440 1060C1330 1054 1230 1062 ${third[0] + 66} 1062`;
 /** The lengths over the labels: a loop into each hole, then up the left margin and out over the top. */
 export const OVER = [
   ...HOLES.flatMap(([x, y], i) => {

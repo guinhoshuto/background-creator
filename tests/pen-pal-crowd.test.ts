@@ -28,7 +28,8 @@ const placements = placed.map((match) => match.slice(1).map(Number));
 
 test('the crowd stands where the approved scene puts it, the back row first and darkened', () => {
   assert.deepEqual([BACK.length, FRONT.length, MIDDLE.length], [21, 23, 31]);
-  assert.equal(sha(JSON.stringify([BACK, FRONT, UNDER, OVER, LEFT])), 'ea805efe1639a6d9');
+  // The approved tables, but for the thread's first point, 18 px lower: it follows the letter's corner stamp.
+  assert.equal(sha(JSON.stringify([BACK, FRONT, UNDER, OVER, LEFT])), '4aae5873f6e0319a');
   assert.deepEqual(placements, [...BACK, ...FRONT, ...MIDDLE].map(([name, x, y, width, rotation]) =>
     [x, y, rotation, width / STAMPS[name].w, -STAMPS[name].w / 2, -STAMPS[name].h / 2]));
   [...BACK, ...FRONT, ...MIDDLE].forEach(([name], i) =>
