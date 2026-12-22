@@ -42,6 +42,7 @@ const liveUiMock = overlayCatalog.LiveUiMock;
 const feedUiMock = overlayCatalog.FeedUiMock;
 const vertical = {...VERTICAL_CANVAS};
 const stickerLoop = overlayCatalog.StickerLoop;
+const looseStamp = overlayCatalog.LooseStampLoop;
 const stickerCanvas = {...STICKER_CANVAS};
 
 type MetadataProps = Pick<BaseBackgroundProps, 'durationSeconds' | 'outputFormat' | 'transparent'>
@@ -406,6 +407,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#0B0F19","outputFormat":"webm" as const,"motif":"star" as const,"fill":"#F4A66C","ink":"#4A3A69","rimColor":"#F6E2E4","rim":4,"peel":false}}
         {...getCompositionMetadata(stickerLoop.defaultProps, stickerCanvas)}
         calculateMetadata={({props}: {props: typeof stickerLoop.defaultProps}) => ({...metadataFor(stickerLoop.id, stickerLoop.schema.parse(props)), ...stickerCanvas})}
+      />
+      <Composition
+        id="LooseStampLoop"
+        component={looseStamp.component}
+        schema={looseStamp.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#0B0F19","outputFormat":"webm" as const,"stamp":"light" as const}}
+        {...getCompositionMetadata(looseStamp.defaultProps, stickerCanvas)}
+        calculateMetadata={({props}: {props: typeof looseStamp.defaultProps}) => ({...metadataFor(looseStamp.id, looseStamp.schema.parse(props)), ...stickerCanvas})}
       />
     </Folder>
   </>

@@ -24,7 +24,7 @@ import type {AssetKind} from './kinds';
 import {blockCatalogEntry} from './overlays/block';
 import {borderCatalogEntry} from './overlays/border';
 import {chatCatalogEntry} from './overlays/chat';
-import {airmailCatalogEntry, parcelTagCatalogEntry, stampFrameCatalogEntry} from './overlays/post';
+import {airmailCatalogEntry, looseStampCatalogEntry, parcelTagCatalogEntry, stampFrameCatalogEntry} from './overlays/post';
 import type {AssetLayout} from './overlays/shared/box';
 import type {AssetMotion} from './overlays/shared/motion';
 import {stickerCatalogEntry} from './overlays/stickers';
@@ -244,6 +244,7 @@ export const overlayCatalog = {
   LiveUiMock: liveUiMockCatalogEntry,
   FeedUiMock: feedUiMockCatalogEntry,
   StickerLoop: stickerCatalogEntry,
+  LooseStampLoop: looseStampCatalogEntry,
 } as const satisfies Record<string, CatalogEntry>;
 
 /** Every composition of every kind: the backgrounds, then the overlays. */
