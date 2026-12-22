@@ -11,9 +11,9 @@ const RECORD = {x: 188, y: 168, radius: 104} as const;
 const HUNG: Sleeve = {tone: 'cool', x: 1637, y: 66, size: 187, tilt: 6};
 
 /** The sideboard hides the sun's foot. `disc` is the blank face, to the middle of its contour. */
-const SUN = {x: 960, y: 520, radius: 512, band: 56, line: 8} as const;
+const SUN = {x: 960, y: 544, radius: 512, band: 56, line: 8} as const;
 const DISC = {radius: 292, line: 9} as const;
-const SUN_SHADOW = {x: 972, y: 534, radius: 520} as const;
+const SUN_SHADOW = {x: 972, y: 558, radius: 520} as const;
 
 /** Sleeves lying flat, from the sideboard up. */
 const STACK = [
@@ -31,8 +31,8 @@ const still = keepArt('ending', (scheme: Scheme) => ({
 }));
 
 export const ending: Screen = {
-  text: {x: 730, y: 385, width: 460, height: 270},
-  face: {x: 672.5, y: 232.5, width: 575, height: 575},
+  text: {x: 730, y: 409, width: 460, height: 270},
+  face: {x: 672.5, y: 256.5, width: 575, height: 575},
   scene: ({seed}, clock) => [...roomScene(clock), ...petalScene(seed, clock)],
   layers: (props, scene, clock) => {
     const {scheme} = props, room = readRoom(scene), {behind, ahead} = petalLayers(props, scene, ending.face);

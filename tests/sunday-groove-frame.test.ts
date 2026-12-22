@@ -263,6 +263,21 @@ test('the TV: cloth, three stripes, three knobs and a lamp, one row on the wood 
   }
 });
 
+test('green-mustard: the third stripe and the third knob are cream, with a warm light, and the other schemes keep their cool', () => {
+  const GREEN = {main: '#8A9A35', warm: '#E3A92B', cream: '#F7EBCB'};
+  for (const [id, y] of [['gameplay', [-31, -22, -13]], ['layout-game', [-31, -22, -13]], ['fullscreen', [5, 12, 19]], ['fullscreen-vertical', [5, 12, 19]]] as const) {
+    const props = frame(id, {ornaments: 'none', scheme: 'green-mustard'}), paint = picture(props), third = lightsOf(markup(props))[2]!;
+    assert.deepEqual(y.map((at) => paint(600, at)), [GREEN.main, GREEN.warm, GREEN.cream], id);
+    assert.equal(third.color, GREEN.warm, `${id}: white on cream would not show`);
+    if (id.startsWith('full')) continue;
+    const right = props.width + 22;
+    assert.deepEqual([230, 176, 122].map((x) => paint(right - x - 1, -14)), [GREEN.main, GREEN.warm, GREEN.cream], id);
+    assert.equal(paint(right - 122, -30), '#262310', 'its pointer');
+  }
+  const pink = picture(frame('gameplay', {ornaments: 'none', scheme: 'tomato-pink'}));
+  assert.deepEqual([pink(600, -13), pink(1339, -14)], ['#7E2B59', '#7E2B59']);
+});
+
 test('the plastic: a main shell with a warm lip, and a cool one with a cream lip when the camera is not wider than tall', () => {
   const rings = (id: string) => {
     const props = frame(id, {ornaments: 'none'}), paint = picture(props), {width, height} = props;
@@ -336,12 +351,43 @@ test('the flowers: their corner, their colours from the petals in, and the way e
       return [x < 0 ? 'left' : 'right', y < 0 ? 'top' : 'bottom', ...rings, turn, last[at]![2]! - turn!];
     });
   };
-  assert.deepEqual(looks('layout-game', {bleed: 84}), [['left', 'top', COOL, CREAM, MAIN, WARM, 8, 22.5], ['left', 'bottom', CREAM, MAIN, WARM, COOL, 12, -22.5]]);
-  assert.deepEqual(looks('gameplay', {bleed: 84}).map((look) => look.slice(0, 3)), [['left', 'top', COOL], ['left', 'bottom', CREAM]]);
+  assert.deepEqual(looks('layout-game', {bleed: 84}), [
+    ['left', 'top', COOL, CREAM, MAIN, WARM, 8, 22.5], ['right', 'top', WARM, CREAM, MAIN, COOL, 0, -22.5], ['left', 'bottom', CREAM, MAIN, WARM, COOL, 12, -22.5],
+  ]);
+  assert.deepEqual(looks('gameplay', {bleed: 84}).map((look) => look.slice(0, 3)), [['left', 'top', COOL], ['right', 'top', WARM], ['left', 'bottom', CREAM]]);
   assert.deepEqual(looks('webcam-16x9', {bleed: 84}), [['right', 'top', WARM, CREAM, MAIN, COOL, 0, 22.5], ['left', 'bottom', COOL, CREAM, WARM, MAIN, 10, -22.5]]);
   assert.deepEqual(looks('webcam-vertical', {bleed: 84}), [['right', 'top', MAIN, CREAM, WARM, '#A93A12', 8, 22.5], ['left', 'bottom', WARM, CREAM, MAIN, COOL, 10, -22.5]]);
   assert.deepEqual(looks('layout-cam-16x9', {bleed: 84}), [['right', 'top', WARM, CREAM, MAIN, COOL, 0, 22.5]], 'on the grid only the corner of the scene');
   assert.deepEqual(looks('webcam-round'), [['right', 'bottom', MAIN, CREAM, WARM, COOL, 0, 22.5]]);
+});
+
+test('each flower is a sticker: a cream edge out of its petals, 4 px on one up to 40 px of radius and 5 above, in a contour of its own', () => {
+  // Out along the middle of a petal that points away from the frame: the edge, its contour, and the air.
+  for (const [id, index, radius, petal, cream, ink, air] of [
+    ['gameplay', 0, 42, 210.5, [43.6, 45.4], [46.2, 47.8], 48.6], ['gameplay', 1, 34, -67.5, [35.5, 36.5], [37.2, 38.9], 39.6],
+    ['gameplay', 2, 26, 124.5, [27.5, 28.5], [29.2, 30.9], 31.6], ['webcam-16x9', 0, 44, -67.5, [45.6, 47.4], [48.2, 49.8], 50.6], ['webcam-round', 0, 44, 22.5, [45.6, 47.4], [48.2, 49.8], 50.6],
+  ] as const) {
+    const props = frame(id, {bleed: 84}), paint = picture(props), spot = frameFlowers(props)[index]!, turn = (petal * Math.PI) / 180;
+    const out = (at: number) => paint(spot.x + Math.cos(turn) * at, spot.y + Math.sin(turn) * at);
+    assert.equal(spot.radius, radius, id);
+    assert.deepEqual([...cream, ...ink, air].map(out), [CREAM, CREAM, INK, INK, null], `${id}, flower ${index}`);
+  }
+});
+
+test('the TV: three flowers, each smaller than the last, and none over a knob or the lamp', () => {
+  for (const id of ['gameplay', 'layout-game']) {
+    for (const bleed of [48, 64, 84]) {
+      const props = frame(id, {bleed}), plain = picture(frame(id, {bleed, ornaments: 'none'})), paint = picture(props), radii = frameFlowers(props).map(({radius}) => radius);
+      assert.equal(radii.length, 3, `${id} at ${bleed}`);
+      assert.ok(radii[0]! - radii[1]! >= 3 && radii[1]! - radii[2]! >= 3, `${id} at ${bleed}: ${radii}`);
+      for (const [from, reach] of [[230, 14.9], [176, 14.9], [122, 14.9], [72, 7.4]] as const) {
+        for (let turn = 0; turn < 24; turn++) {
+          const x = props.width + 22 - from + reach * Math.cos((turn * Math.PI) / 12), y = -22 + reach * Math.sin((turn * Math.PI) / 12);
+          assert.equal(paint(x, y), plain(x, y), `${id} at ${bleed}: ${x}, ${y}`);
+        }
+      }
+    }
+  }
 });
 
 test('a flower leans on its frame, never loose in the air', () => {

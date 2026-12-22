@@ -11,7 +11,7 @@ import {sundayGrooveBlockCatalogEntry, sundayGrooveChatCatalogEntry, sundayGroov
 import {SundayGrooveFrameArt} from '../src/overlays/sunday-groove/SundayGrooveFrame';
 import {NEIGHBOUR_REACH} from '../src/overlays/sunday-groove/geometry';
 import {alertGeometry, blockPiece, cardFlower, labelFlower, labelGeometry, sleeveGeometry} from '../src/overlays/sunday-groove/geometry-block';
-import {chatArcs, chatArt, chatFlower, chatRecord, chatText} from '../src/overlays/sunday-groove/geometry-chat';
+import {chatArcs, chatArt, chatFlower, chatRecord, chatText, bloomReach} from '../src/overlays/sunday-groove/geometry-chat';
 import {FRAME_LINE, bodySides, frameFlowers, framePiece, frameWindow, lightPaths} from '../src/overlays/sunday-groove/geometry-frame';
 import {pathLength, samplePath} from '../src/overlays/sunday-groove/ink';
 import {alertSides, blockSides, blockTone, getSundayGrooveBlockLayout, getSundayGrooveBlockMotion, sundayGrooveBlockSchema} from '../src/overlays/sunday-groove/layout-block';
@@ -153,9 +153,9 @@ test('sunday groove: how far each piece is drawn past its box', () => {
   assert.deepEqual(around('layout-cam-16x9', PLAIN), sides(16, 46, 36, 38));
   assert.deepEqual(around('webcam-16x9', PLAIN), sides(34, 34, 43, 45));
   assert.deepEqual(around('webcam-round', PLAIN), sides(44, 44, 44, 44));
-  assert.deepEqual(around('layout-game'), sides(48, 48, 36, 38));
+  assert.deepEqual(around('layout-game'), sides(48, 48, 38, 38));
   assert.deepEqual(around('layout-cam-16x9'), sides(16, 47, 48, 38));
-  assert.deepEqual(around('webcam-16x9'), sides(45, 47, 48, 48));
+  assert.deepEqual(around('webcam-16x9'), sides(48, 47, 48, 48));
   assert.deepEqual(around('webcam-round-sm'), sides(44, 44, 47, 44));
   assert.deepEqual(around('fullscreen'), sides(0, 0, 0, 0));
 });
@@ -177,8 +177,8 @@ test('sunday groove: nothing passes the bleed at any named size, and less bleed 
   assert.match(refusals(sundayGrooveChatSchema, {bleed: 8})[0]!.message, /up to 10 px .* use bleed 10 or more\.$/);
   assert.match(refusals(sundayGrooveBlockSchema, {bleed: 8})[0]!.message, /up to 10 px .* use bleed 10 or more\.$/);
   // The flowers never ask for bleed: they shrink to what the frame alone needs.
-  assert.deepEqual(frameFlowers(frame(named('webcam-round-sm'))).map(({radius}) => radius), [44]);
-  assert.deepEqual(frameFlowers(frame(named('webcam-round-sm', {bleed: 44}))).map(({radius}) => radius), [42]);
+  assert.deepEqual(frameFlowers(frame(named('webcam-round-sm'))).map(({radius}) => radius), [40]);
+  assert.deepEqual(frameFlowers(frame(named('webcam-round-sm', {bleed: 44}))).map(({radius}) => radius), [38]);
   assert.ok(sundayGrooveChatSchema.safeParse({bleed: 0}).success && sundayGrooveBlockSchema.safeParse({bleed: 0}).success, 'flat');
 });
 
@@ -188,9 +188,10 @@ test('sunday groove frames: a flower stays out of the window, and 12 px at the m
       if (size.props?.fit === 'screen') continue;
       const props = frame({...sizeProps(size), bleed}), {width, height, radius: corner} = frameWindow(props), piece = framePiece(props), open = props.ornamentOpenSides;
       const flowers = frameFlowers(props);
-      assert.equal(flowers.length, piece === 'record' || size.id.startsWith('layout-cam') ? 1 : 2, size.id);
+      assert.equal(flowers.length, piece === 'record' || size.id.startsWith('layout-cam') ? 1 : piece === 'tv' ? 3 : 2, size.id);
       for (const {x, y, radius} of flowers) {
-        const reach = flowerReach(radius);
+        // The cream edge counts: 4 px, or 5 on a flower over 40.
+        const reach = flowerReach(radius, radius > 40 ? 5 : 4);
         // From the flower's middle to the rounded window.
         const dx = Math.max(corner - x, x - (width - corner), 0), dy = Math.max(corner - y, y - (height - corner), 0);
         assert.ok(Math.hypot(dx, dy) - corner >= reach.left + 2, `${size.id} at ${bleed}: ${Math.hypot(dx, dy) - corner - reach.left} px off the window`);
@@ -205,18 +206,19 @@ test('sunday groove frames: a flower stays out of the window, and 12 px at the m
   assert.equal(NEIGHBOUR_REACH, 12);
   // Which corner, how big, and which way each one turns.
   const spots = (id: string, more: object = {}) => frameFlowers(frame(named(id, more))).map(({x, y, radius, direction}) => [x, y, radius, direction]);
-  assert.deepEqual(spots('layout-game'), [[-17, -17, 29, 1], [-18.8, 800.8, 25, -1]]);
-  assert.deepEqual(spots('layout-game', {bleed: 84}), [[-31.8, -31.8, 50, 1], [-31.4, 793, 32, -1]], 'more bleed, a bigger flower');
-  assert.deepEqual(spots('layout-cam-16x9'), [[355, -15.7, 30, 1]]);
-  assert.deepEqual(spots('webcam-16x9'), [[655, -15.7, 30, 1], [-14.6, 374.6, 29, -1]]);
-  assert.deepEqual(spots('webcam-round'), [[383, 369, 44, 1]]);
+  assert.deepEqual(spots('layout-game'), [[-17.7, -17.7, 25, 1], [1416.9, -20, 22, -1], [-14.1, 803.4, 19, -1]]);
+  assert.deepEqual(spots('layout-game', {bleed: 84}), [[-33.2, -33.2, 42, 1], [1404.2, -39.5, 34, -1], [-27.9, 795.6, 26, -1]], 'more bleed, a bigger flower, further out');
+  assert.deepEqual(spots('layout-cam-16x9'), [[355.2, -15.5, 26, 1]]);
+  assert.deepEqual(spots('layout-cam-16x9', {bleed: 84}), [[370.9, -30.9, 44, 1]]);
+  assert.deepEqual(spots('webcam-16x9'), [[655.2, -15.5, 26, 1], [-16.5, 374.2, 26, -1]]);
+  assert.deepEqual(spots('webcam-round'), [[387, 372, 44, 1]]);
   assert.deepEqual(spots('webcam-16x9', PLAIN), []);
   assert.deepEqual(spots('fullscreen'), [], 'a whole screen takes no flower');
 });
 
 test('sunday groove: no flower lies on a text area, at any bleed', () => {
   const clear = (text: {x: number; y: number; width: number; height: number}, {x, y, radius}: {x: number; y: number; radius: number}) =>
-    Math.hypot(Math.max(text.x - x, x - text.x - text.width, 0), Math.max(text.y - y, y - text.y - text.height, 0)) - flowerReach(radius).left;
+    Math.hypot(Math.max(text.x - x, x - text.x - text.width, 0), Math.max(text.y - y, y - text.y - text.height, 0)) - bloomReach(radius).left;
   for (const bleed of [10, 16, 32, 64]) {
     for (const size of [...sizesForKind('chat'), {width: 260, height: 300}]) {
       const props = chat({width: size.width, height: size.height, bleed}), spot = chatFlower(props);
@@ -301,23 +303,25 @@ test('sunday groove blocks: the alert plays in two sizes, in 3 s or more, inside
     assert.deepEqual(alert(id), [{path: 'alert', message: 'The alert is drawn for two sizes only: use --size lower-third or layout-bar, or turn alert off.'}], id);
   }
   assert.match(alert('layout-bar', {durationSeconds: 2.9})[0]!.message, /at least 3 s/);
-  assert.deepEqual([alertSides(getSize('layout-bar')), alertSides(getSize('lower-third'))], [sides(11, 16, 6, 24), sides(15, 23, 8, 31)]);
-  assert.match(alert('layout-bar', {bleed: 22})[0]!.message, /reaches 24 px .* use bleed 24 or more/);
-  assert.deepEqual(alert('layout-bar', {bleed: 24}), []);
+  assert.deepEqual([alertSides(getSize('layout-bar')), alertSides(getSize('lower-third'))], [sides(10, 10, 6, 18), sides(15, 23, 8, 31)]);
+  assert.match(alert('layout-bar', {bleed: 16})[0]!.message, /reaches 18 px .* use bleed 18 or more/);
+  assert.deepEqual(alert('layout-bar', {bleed: 18}), []);
   const props = block(named('layout-bar', {alert: true, durationSeconds: 5})), {banner, record, sleeve, text} = alertGeometry(props);
-  assert.deepEqual(getSundayGrooveBlockLayout(props).content, rect(32 + 221, 32 + 26, 213, 60));
-  assert.deepEqual([sleeve.side, record.radius, record.to, banner], [123, 54, 158, {x: 132, y: 14, width: 324, height: 84, radius: 22, line: 5, closed: 35}]);
+  assert.deepEqual(getSundayGrooveBlockLayout(props).content, rect(32 + 202, 32 + 26, 232, 60));
+  assert.deepEqual([sleeve.side, record.radius, record.to, banner], [112, 49, 144, {x: 120, y: 14, width: 336, height: 84, radius: 22, line: 5, closed: 23}]);
   assert.ok(text.x > record.to + recordReach(record.radius), 'the text starts after the record');
 });
 
-test('sunday groove: the light runs at one speed on every size, within 35% of 72 px/s', () => {
+test('sunday groove: the light runs at one speed wherever there is one, within 35% of 72 px/s', () => {
   const speeds = [
-    ...sizesForKind('chat').map((size) => [size.id, getSundayGrooveChatMotion(chat(sizeProps(size)))] as const),
-    ...sizesForKind('block').map((size) => [size.id, getSundayGrooveBlockMotion(block(sizeProps(size)))] as const),
+    ...['circle-sm', 'circle', 'circle-lg'].map((id) => [id, getSundayGrooveBlockMotion(block(named(id, PLAIN)))] as const),
+    ...['layout-bar', 'lower-third'].flatMap((id) => [3, 5, 12].map((durationSeconds) => [id, getSundayGrooveBlockMotion(block(named(id, {alert: true, durationSeconds})))] as const)),
     ...sizesForKind('border').map((size) => [size.id, getSundayGrooveFrameMotion(frame(sizeProps(size)))] as const),
   ];
   for (const [id, {strokeSpeed, fillSpeed}] of speeds) assert.ok(Math.abs(strokeSpeed - 72) <= 72 * 0.35 && fillSpeed === 0, `${id}: ${strokeSpeed}`);
-  assert.equal(getSundayGrooveChatMotion(chat()).strokeSpeed, 81.2);
+  // Whole turns of the stroke in the loop's own length.
+  const alert = (id: string, durationSeconds: number) => getSundayGrooveBlockMotion(block(named(id, {alert: true, durationSeconds}))).strokeSpeed;
+  assert.deepEqual([3, 5].map((seconds) => [alert('layout-bar', seconds), alert('lower-third', seconds)]), [[82.3, 79], [49.4, 94.8]]);
   // The three stripes of a TV carry it side by side, and none of them enters the window.
   for (const id of ['gameplay', 'layout-game']) {
     const stripes = lightPaths(frame(named(id)), false);
@@ -327,6 +331,27 @@ test('sunday groove: the light runs at one speed on every size, within 35% of 72
   }
   assert.deepEqual([sundayGrooveChatCatalogEntry.getMotion, sundayGrooveBlockCatalogEntry.getMotion, sundayGrooveFrameCatalogEntry.getMotion],
     [getSundayGrooveChatMotion, getSundayGrooveBlockMotion, getSundayGrooveFrameMotion]);
+});
+
+test('sunday groove: a chat and a box report what flows in them, in whole sets per loop', () => {
+  const flow = ({strokeSpeed, fillSpeed}: {strokeSpeed: number; fillSpeed: number}) => { assert.equal(strokeSpeed, 0); return fillSpeed; };
+  const box = (id: string, more: object = {}) => flow(getSundayGrooveBlockMotion(block(named(id, more))));
+  // The rainbow of a chat, 4 bands of 24 px stretched by 1.5, in 12 s.
+  assert.deepEqual(['chat-tall', 'chat-standard', 'chat-compact'].map((id) => flow(getSundayGrooveChatMotion(chat(named(id))))), [12, 10.3, 8.2]);
+  assert.equal(flow(getSundayGrooveChatMotion(chat(named('chat-tall', {durationSeconds: 5})))), 28.8, 'at least one set, so a short loop is faster');
+  // Arcs, rays and petals, by tone; then a card's arcs, the petals of a round box, and the small label's record and dots.
+  assert.deepEqual(['cool', 'main', 'warm'].map((tone) => box('lower-third', {tone})), [9.5, 12.6, 8]);
+  assert.deepEqual([box('card'), box('circle'), box('label-sm'), box('label-sm', PLAIN)], [8.5, 2.5, 35.5, 11.3]);
+  assert.equal(box('label-sm', {...PLAIN, durationSeconds: 7.5}), 12.1, '8 whole meshes in 7.5 s');
+});
+
+test('sunday groove: the file is told how far each chat, box and alert goes past its box', () => {
+  const past = (layout: {outset: number}) => layout.outset;
+  const chats = (more: object = {}) => ['chat-compact', 'chat-tall', 'layout-chat-lg'].map((id) => past(getSundayGrooveChatLayout(chat(named(id, more)))));
+  assert.deepEqual([chats(), chats(PLAIN), chats({...PLAIN, bleed: 0})], [[32, 32, 32], [10, 10, 10], [0, 0, 0]]);
+  const boxes = (ids: string[], more: object = {}) => ids.map((id) => past(getSundayGrooveBlockLayout(block(named(id, more)))));
+  assert.deepEqual(boxes(['label-sm', 'lower-third', 'card', 'circle-sm', 'circle']), [7, 10, 32, 7, 0]);
+  assert.deepEqual(boxes(['layout-bar', 'lower-third'], {alert: true, durationSeconds: 5}), [18, 31]);
 });
 
 test('sunday groove screens: opaque, over the Groove background itself in the same scheme and print', () => {
@@ -346,7 +371,7 @@ test('sunday groove screens: opaque, over the Groove background itself in the sa
 
 test('sunday groove screens: the text areas, and a still layer that never changes', () => {
   assert.deepEqual(Object.fromEntries(SUNDAY_GROOVE_SCENES.map((scene) => [scene, SCREENS[scene].text])), {
-    waiting: rect(606, 392, 560, 354), break: rect(560, 206, 640, 470), ending: rect(730, 385, 460, 270),
+    waiting: rect(612, 398, 548, 342), break: rect(560, 206, 640, 470), ending: rect(730, 409, 460, 270),
   });
   for (const scene of SUNDAY_GROOVE_SCENES) {
     const props = sundayGrooveLoopSchema.parse({scene}), first = getSundayGrooveLayers(props, 0, 720), later = getSundayGrooveLayers(props, 100, 720);

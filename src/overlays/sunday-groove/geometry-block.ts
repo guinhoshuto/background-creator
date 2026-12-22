@@ -3,10 +3,11 @@
  * the box's corner.
  */
 import {hasOrnaments, isFlat, roomOn, type FlowerSpot, type Room, type Sides} from './geometry';
+import {bloomReach} from './geometry-chat';
 import {circlePath, type Box} from './ink';
 import {ALERT_POP, ALERT_SWAY, ALERT_TILT} from './motion';
 import type {Tone} from './palette';
-import {SLEEVE_CORNER, boxOutline, boxShadow, flowerReach, lineFor, recordReach} from './parts';
+import {boxOutline, boxShadow, lineFor, recordReach} from './parts';
 
 export type BlockBox = {width: number; height: number; shape: 'rectangle' | 'circle'};
 export type BlockProps = BlockBox & Room;
@@ -72,7 +73,7 @@ export const cardFlower = (props: BlockProps): FlowerSpot | null => {
   if (!hasOrnaments(props)) return null;
   const {text} = cardGeometry(props), room = {right: roomOn(props, 'right'), top: roomOn(props, 'top')};
   for (let radius = 34; radius > 0; radius--) {
-    const reach = flowerReach(radius), x = Math.floor(props.width + room.right - reach.right), y = Math.ceil(reach.top - room.top);
+    const reach = bloomReach(radius), x = Math.floor(props.width + room.right - reach.right), y = Math.ceil(reach.top - room.top);
     if (x - reach.left >= text.x + text.width + 4 || y + reach.bottom + 4 <= text.y) return {x, y, radius};
   }
   return null;
@@ -87,30 +88,24 @@ export const labelGeometry = ({width}: {width: number}) => {
   const half = Math.floor((label - line / 2) * Math.SQRT1_2);
   return {line, center, radius, label, text: {x: center - half, y: center - half, width: 2 * half, height: 2 * half}};
 };
+/** The ring of the tone's colour round the label: the middle of its stroke, and its width in shares of the record's radius. */
+export const RING = 0.05;
+export const labelRing = (box: {width: number}) => {
+  const {line, center, label} = labelGeometry(box), width = Math.max(5, center * RING);
+  return {width, radius: label + (line + width) / 2};
+};
+/** The ring as path data; the light of a plain round box runs on it. */
+export const ringPath = (box: {width: number}) => circlePath(box.width / 2, box.width / 2, labelRing(box).radius);
 /** The flower on the record's lower right rim, off the label. */
 export const labelFlower = (props: BlockProps): FlowerSpot | null => {
   if (!hasOrnaments(props)) return null;
   const {center, label, line} = labelGeometry(props), radius = Math.round(Math.min(46, center * 0.24)), turn = (42.5 * Math.PI) / 180;
-  const out = label + line / 2 + flowerReach(radius).left + 2;
+  const out = label + line / 2 + bloomReach(radius).left + 2;
   return {x: Math.round(center + out * Math.cos(turn)), y: Math.round(center + out * Math.sin(turn)), radius};
 };
 
 // ---- any block
 
-/** The contour the light runs on: the sleeve's, the card's or the label's. */
-export const blockOutline = (props: BlockProps, tone: Tone): string => {
-  switch (blockPiece(props)) {
-    case 'sleeve': {
-      const {sleeve, line} = sleeveGeometry(props, tone);
-      return boxOutline(sleeve, SLEEVE_CORNER, line);
-    }
-    case 'card': return boxOutline({x: 0, y: 0, width: props.width, height: props.height}, CARD_CORNER, lineFor(props.height));
-    case 'label': {
-      const {center, label} = labelGeometry(props);
-      return circlePath(center, center, label);
-    }
-  }
-};
 export const blockText = (props: BlockProps, tone: Tone): Box => {
   const piece = blockPiece(props);
   if (piece === 'sleeve') return sleeveGeometry(props, tone).text;
@@ -127,7 +122,7 @@ export const blockReach = (props: BlockProps): Sides => {
   }
   const flower = piece === 'card' ? cardFlower(props) : labelFlower(props), body = piece === 'card' ? {...none, right: shadow.x, bottom: shadow.y} : none;
   if (!flower) return body;
-  const reach = flowerReach(flower.radius);
+  const reach = bloomReach(flower.radius);
   return {
     left: 0, top: Math.max(0, reach.top - flower.y),
     right: Math.max(body.right, flower.x + reach.right - props.width), bottom: Math.max(body.bottom, flower.y + reach.bottom - props.height),
@@ -136,13 +131,17 @@ export const blockReach = (props: BlockProps): Sides => {
 
 // ---- the alert
 
-/** The alert in shares of its square sleeve's side, which is 1.1 of the box's height. */
-const ALERT = {side: 1.1, banner: 1.071, record: 1.286, radius: 0.436, text: 1.8, height: 0.75} as const;
+/**
+ * The alert in shares of its square sleeve's side, which is 1.1 of the box's height; on the low box, a bar right under the game of
+ * the stream layout grid, the box's height itself: any more and the pop of the sleeve goes over the frame of the game.
+ */
+const ALERT = {side: 1.1, lowSide: 1, banner: 1.071, record: 1.286, radius: 0.436, text: 1.8, height: 0.75} as const;
 /** The square sleeve on the left, the record that comes out of it, and the banner it opens, which holds the text. `closed` is how far
  * right of the record's middle the banner ends before it opens. */
 export const alertGeometry = ({width, height}: {width: number; height: number}) => {
-  const side = Math.round(height * ALERT.side), left = Math.round(side * ALERT.banner), tall = Math.round(height * ALERT.height), top = Math.round((height - tall) / 2);
-  const text = Math.round(side * ALERT.text), radius = Math.round(side * ALERT.radius), line = lineFor(tall), corner = 22;
+  const tall = Math.round(height * ALERT.height), top = Math.round((height - tall) / 2), line = lineFor(tall), corner = 22;
+  const side = Math.round(height * (line < 7 ? ALERT.lowSide : ALERT.side)), left = Math.round(side * ALERT.banner);
+  const text = Math.round(side * ALERT.text), radius = Math.round(side * ALERT.radius);
   // The cream line inside the banner's contour, and the text inside that line.
   const [gap, thin, air] = line < 7 ? [2.5, 2.5, 2] : [5, 3, 3], pad = line + gap + thin + air;
   // Closed, the banner ends so close to the record's middle that its round corner and its shadow are still behind the record.
@@ -154,6 +153,11 @@ export const alertGeometry = ({width, height}: {width: number; height: number}) 
     rim: {inset: line + gap, width: thin},
     text: {x: text, y: top + pad, width: width - text - 22, height: tall - 2 * pad},
   };
+};
+/** The cream thread inside the banner's contour, which the light runs on. */
+export const alertThread = (box: {width: number; height: number}) => {
+  const {banner: {x, y, width, height, radius, line}, rim} = alertGeometry(box);
+  return boxOutline({x: x + rim.inset, y: y + rim.inset, width: width - 2 * rim.inset, height: height - 2 * rim.inset}, radius - rim.inset + line / 2, rim.width);
 };
 /** The square sleeve's shadow (parts.ts, squareSleeve). */
 const SQUARE_SHADOW = 7;

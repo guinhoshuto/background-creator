@@ -1,5 +1,6 @@
 /** The chat's geometry: the back cover of a record, with the record behind it. In px from the box's corner. */
 import {hasOrnaments, isFlat, roomOn, type FlowerSpot, type Room, type Sides} from './geometry';
+import {flowerSticker} from './geometry-frame';
 import {clamp} from './ink';
 import {COOL, CREAM, MAIN, WARM, type Tint} from './palette';
 import {boxOutline, flowerReach, recordReach} from './parts';
@@ -35,11 +36,13 @@ export const chatArcs = ({width, height}: {width: number; height: number}): read
   ];
 };
 
-/** The contour, which the light runs on. */
+/** The middle of the cover's contour. */
 export const chatOutline = ({width, height}: {width: number; height: number}) => boxOutline({x: 0, y: 0, width, height}, CHAT_CORNER, CHAT_LINE);
 
+/** How far a loose flower goes from its middle, with the cream edge that sets it off from a flowered wallpaper. */
+export const bloomReach = (radius: number) => flowerReach(radius, flowerSticker(radius));
 /** The biggest record behind a chat, and the biggest flower on it. */
-const RECORD_MAX = 212, FLOWER_MAX = 46;
+const RECORD_MAX = 212, FLOWER_MAX = 56;
 /** The record behind the cover: it comes out on the right as far as the file allows. */
 export const chatRecord = (props: ChatProps): FlowerSpot | null => {
   if (!hasOrnaments(props)) return null;
@@ -52,7 +55,7 @@ export const chatFlower = (props: ChatProps): FlowerSpot | null => {
   if (!hasOrnaments(props)) return null;
   const text = chatText(props), below = props.height - text.y - text.height, room = {right: roomOn(props, 'right'), bottom: roomOn(props, 'bottom')};
   for (let radius = FLOWER_MAX; radius > 0; radius--) {
-    const reach = flowerReach(radius);
+    const reach = bloomReach(radius);
     const y = Math.floor(props.height + room.bottom - reach.bottom);
     if (y - reach.top >= props.height - below + 4) return {x: Math.floor(props.width + room.right - reach.right), y, radius};
   }
@@ -66,8 +69,9 @@ export const chatReach = (props: ChatProps): Sides => {
   let right: number = CHAT_SHADOW.x, bottom: number = CHAT_SHADOW.y;
   if (record) right = Math.max(right, record.x + recordReach(record.radius) - props.width);
   if (flower) {
-    right = Math.max(right, flower.x + flowerReach(flower.radius).right - props.width);
-    bottom = Math.max(bottom, flower.y + flowerReach(flower.radius).bottom - props.height);
+    const reach = bloomReach(flower.radius);
+    right = Math.max(right, flower.x + reach.right - props.width);
+    bottom = Math.max(bottom, flower.y + reach.bottom - props.height);
   }
   return {left: 0, top: 0, right, bottom};
 };

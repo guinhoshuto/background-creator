@@ -38,8 +38,8 @@ const lightsAt = (lights: readonly RunningLight[], clock: Clock) => lights.map((
 
 const frameAt = (props: SundayGrooveFrameProps, clock: Clock) => {
   const {scheme, width, height, fit, shape} = props, {body, lights, ring, open, close} = stillOf(scheme, width, height, fit, shape, onGrid(props));
-  const flowers = frameFlowers(props).map(({x, y, radius, colors, angle, direction}) =>
-    flowerAt(flower(scheme, {radius, colors}), x, y, angle + flowerAngle(clock, direction))).join('');
+  const flowers = frameFlowers(props).map(({x, y, radius, sticker, colors, angle, direction}) =>
+    flowerAt(flower(scheme, {radius, sticker, colors}), x, y, angle + flowerAngle(clock, direction))).join('');
   return body + lightsAt(lights, clock) + ring + (flowers && open + flowers + close);
 };
 

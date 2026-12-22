@@ -7,7 +7,7 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {SundayGrooveChatFrame} from '../src/overlays/sunday-groove/SundayGrooveChat';
 import {CHAT_FLOWER_TILT, backCoverAt, chatAt} from '../src/overlays/sunday-groove/back-cover';
-import {chatArcs, chatRecord, chatText, type ChatProps} from '../src/overlays/sunday-groove/geometry-chat';
+import {chatArcs, chatFlower, chatRecord, chatText, type ChatProps} from '../src/overlays/sunday-groove/geometry-chat';
 import {chatSides, getSundayGrooveChatLayout, sundayGrooveChatSchema} from '../src/overlays/sunday-groove/layout-chat';
 import type {Clock} from '../src/overlays/sunday-groove/motion';
 import {SCHEMES, type Scheme} from '../src/overlays/sunday-groove/palette';
@@ -96,11 +96,27 @@ test('sunday groove chat: the flower leans 12 degrees on the corner under the te
   assert.equal(turn(6), 34.5);
 });
 
+test('sunday groove chat: the flower has a cream edge 5 px wide, 4 on a radius of 40 or less, with the contour outside it', () => {
+  const edge = (height: number, bleed: number) => {
+    const piece = props({width: 400, height, bleed}), {radius} = chatFlower(piece)!, body = chatAt(piece, at(0)).split('</g></g>').at(-1)!;
+    const [cream, petals] = [...body.matchAll(/<path d="M([\d.]+) 0A[^"]*z" fill="(#[0-9A-F]{6})" stroke="#33170C"/g)].map(([, reach, fill]) => ({tip: Number(reach) * (Math.cos(Math.PI / 8) + Math.sin(Math.PI / 8)), fill}));
+    return [radius, cream!.fill, petals!.fill, Number((cream!.tip - petals!.tip).toFixed(1))];
+  };
+  assert.deepEqual(edge(800, 32), [56, '#FBE6BE', '#1E8C86', 5]);
+  assert.deepEqual(edge(400, 30), [40, '#FBE6BE', '#1E8C86', 4]);
+});
+
+test('sunday groove chat: no light runs on the contour', () => {
+  for (const {size} of SIZES) for (const ornaments of ['groove', 'none']) assert.doesNotMatch(chatAt(props(size, {ornaments}), at(3)), /dasharray/);
+});
+
 test('sunday groove chat: the loop closes, whatever its length, and no frame uses text, filters or blends', () => {
   for (const clock of [{frames: 720, seconds: 12}, {frames: 24, seconds: 0.4}, {frames: 438, seconds: 7.3}]) {
-    const piece = props({}), frame = (n: number) => chatAt(piece, {...clock, frame: n});
-    assert.equal(frame(clock.frames), frame(0));
-    assert.notEqual(frame(1), frame(0));
+    for (const ornaments of ['groove', 'none']) {
+      const piece = props({}, {ornaments}), frame = (n: number) => chatAt(piece, {...clock, frame: n});
+      assert.equal(frame(clock.frames), frame(0));
+      assert.notEqual(frame(1), frame(0));
+    }
   }
   for (const scheme of SCHEMES) assert.doesNotMatch(chatAt(props({}, {scheme}), at(3)), /<text|filter|blend|NaN|undefined/);
 });

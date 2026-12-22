@@ -8,7 +8,8 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {SundayGrooveBlockFrame} from '../src/overlays/sunday-groove/SundayGrooveBlock';
 import {ALERT_LOOK, alertAt, alertPosed, alertSlide} from '../src/overlays/sunday-groove/alert';
 import {cardAt} from '../src/overlays/sunday-groove/card';
-import {alertGeometry, blockPiece, blockText, labelGeometry, sleeveGeometry} from '../src/overlays/sunday-groove/geometry-block';
+import {alertGeometry, alertThread, blockPiece, blockText, labelGeometry, ringPath, sleeveGeometry} from '../src/overlays/sunday-groove/geometry-block';
+import {frameSides, sundayGrooveFrameSchema} from '../src/overlays/sunday-groove/layout-frame';
 import {colorOf, contrast, inkOf as inkColor, recordBlack, shadeOf} from '../src/overlays/sunday-groove/ink';
 import {labelAt} from '../src/overlays/sunday-groove/label';
 import {
@@ -20,6 +21,7 @@ import {recordReach} from '../src/overlays/sunday-groove/parts';
 import type {SundayGrooveBlockProps} from '../src/overlays/sunday-groove/schema';
 import {longSleeveAt, paperTextColor, sleeveAt, toneTextColor} from '../src/overlays/sunday-groove/sleeve';
 import {getSize, sizeProps, sizesForKind} from '../src/sizes';
+import {STREAM_LAYOUT_16X9} from '../src/stream-grid';
 import {inkOf} from './helpers/ink';
 
 /**
@@ -66,7 +68,7 @@ const SLEEVES = ['label-sm', 'label', 'lower-third', 'title', 'layout-bar', 'twi
 test('sunday groove sleeves: the record is drawn first, and the sleeve and its shadow go over it', () => {
   for (const id of SLEEVES.slice(0, 5)) {
     const props = named(id), tone = blockTone(props), {sleeve: body, record} = sleeveGeometry(props, tone), all = drawn(props, at(1));
-    const alone = longSleeveAt({scheme: OT, tone, width: body.width, height: props.height}, at(1));
+    const alone = longSleeveAt({scheme: OT, tone, width: body.width, height: props.height, hasRecord: true}, at(1));
     assert.ok(all.endsWith(alone) && all.length > alone.length, id);
     assert.ok(all.startsWith(`<g transform="translate(${record!.x} ${record!.y})`), id);
     assert.equal(drawn(named(id, {ornaments: 'none'}), at(1)), longSleeveAt({scheme: OT, tone, width: props.width, height: props.height}, at(1)), `${id} plain`);
@@ -108,12 +110,51 @@ test('sunday groove sleeves: the dots cover the lowest 22%, in the shade of the 
   }
 });
 
+test('sunday groove sleeves: the dots run only on the plain small label, where nothing else moves: 12 meshes to the right per loop', () => {
+  const foot = (seconds: number, clock = at(seconds)) => drawn(named('label-sm', {ornaments: 'none'}), clock).match(/<g transform="translate\(([\d.]+) 0\)">((?:<path d="[^"]*h\.01"[^>]*\/>){3})<\/g><\/g>/)!;
+  assert.deepEqual([0, 0.25, 0.75, 1, 1.5].map((seconds) => Number(foot(seconds)[1])), [0, 2.8284, 8.4853, 0, 5.6569], 'a mesh of 11.3 px per second');
+  assert.equal(Number(foot(0, {frame: 15, frames: 300, seconds: 5})[1]), 2.8284, 'at the same speed in a loop of 5 s');
+  assert.equal(foot(0)[2], foot(0.5)[2]);
+  // From a mesh before the sleeve to its end: no gap opens on the left as the dots move.
+  for (const [, d] of foot(0)[2]!.matchAll(/d="([^"]+)"/g)) {
+    const xs = [...d!.matchAll(/M([-\d.]+) /g)].map(([, x]) => Number(x));
+    assert.ok(Math.min(...xs) <= -5 && Math.max(...xs) >= 320 - 11.4, `${Math.min(...xs)} ${Math.max(...xs)}`);
+  }
+  for (const {id} of sizesForKind('block')) {
+    for (const ornaments of ['groove', 'none']) {
+      if (id === 'label-sm' && ornaments === 'none') continue;
+      assert.doesNotMatch(drawn(named(id, {ornaments}), at(1.25)), /<g transform="translate\([\d.]+ 0\)">/, `${id} ${ornaments}`);
+    }
+  }
+});
+
+test('sunday groove blocks: something moves in every size, and a light runs on nothing but a plain round box\'s ring', () => {
+  for (const {id} of sizesForKind('block')) {
+    for (const ornaments of ['groove', 'none']) {
+      const props = named(id, {ornaments}), markup = drawn(props, at(0.3));
+      assert.notEqual(markup, drawn(props, at(0)), `${id} ${ornaments}`);
+      assert.equal(markup.match(/dasharray/g)?.length ?? 0, props.shape === 'circle' && ornaments === 'none' ? 1 : 0, `${id} ${ornaments}`);
+    }
+  }
+  const light = (tone: Tone, clock = at(0)) => labelAt({...named('circle', {ornaments: 'none'}), tone}, clock).match(/<path d="([^"]+)" fill="none" stroke="(#[0-9A-F]{6})" stroke-width="([\d.]+)"[^>]*dashoffset="(-?[\d.]+)"/)!.slice(1);
+  // The middle of the ring, half its width, in its own colour, lighter.
+  assert.deepEqual(TONES.map((tone) => light(tone).slice(0, 3)), ['#F3C0A5', '#A5D1CF', '#F9DFAA'].map((color) => [ringPath({width: 320}), color, '4']));
+  const reach = points(`<path d="${light('main')[0]}" fill="none" stroke="#000000" stroke-width="4"/>`).map((p) => Math.hypot(p.x - 160, p.y - 160));
+  assert.ok(Math.min(...reach) > 113 && Math.max(...reach) < 113.2);
+  assert.ok(Number(light('main', at(0.5))[3]) < -30, 'it runs');
+});
+
 test('sunday groove cards: a big rainbow at the bottom right, a small one at the top left, led by the tone', () => {
   const props = named('card'), bands = (tone: Tone) => circles(cardAt({...props, tone}, at(0)));
   const from = (x: number, tone: Tone = 'main') => bands(tone).filter((one) => one.x === x && one.y === (x ? 360 : 0)).map(({r, fill}) => [r, fill]);
   assert.deepEqual(from(640).slice(0, 4), [[119, '#E2611F'], [93.62, '#F1AE2B'], [68.23, '#1E8C86'], [42.85, '#FBE6BE']]);
   assert.deepEqual(from(0).filter(([r]) => Number(r) > 25).slice(0, 3), [[74, '#1E8C86'], [53.09, '#F1AE2B'], [32.18, '#E2611F']]);
-  assert.deepEqual(TONES.map((tone) => from(640, tone)[0]![1]), ['#E2611F', '#1E8C86', '#F1AE2B']);
+  // Every band of both, and the flower's rings after its cream edge, by tone.
+  assert.deepEqual(TONES.map((tone) => from(640, tone).slice(0, 4).map(([, fill]) => fill)),
+    [['#E2611F', '#F1AE2B', '#1E8C86', '#FBE6BE'], ['#1E8C86', '#F1AE2B', '#E2611F', '#FBE6BE'], ['#F1AE2B', '#E2611F', '#1E8C86', '#FBE6BE']]);
+  assert.deepEqual(TONES.map((tone) => from(0, tone).slice(0, 3).map(([, fill]) => fill)),
+    [['#1E8C86', '#F1AE2B', '#E2611F'], ['#E2611F', '#F1AE2B', '#1E8C86'], ['#1E8C86', '#E2611F', '#F1AE2B']]);
+  for (const tone of TONES) assert.deepEqual(rings(cardAt({...props, tone}, at(0))).slice(-5), ['#FBE6BE', '#F1AE2B', '#FBE6BE', '#E2611F', '#1E8C86']);
   assert.notEqual(cardAt({...props, tone: 'main'}, at(1)), cardAt({...props, tone: 'main'}, at(0)));
 });
 
@@ -125,6 +166,10 @@ test('sunday groove round labels: cream paper at 0.66 of the record, in a ring o
     assert.deepEqual(all.at(-1), {x: 0, y: 0, r: 105.6, fill: '#FBE6BE'}, 'the paper is on top');
     assert.equal(all[0]!.fill, recordBlack(OT));
     assert.ok(all.slice(1, -2).length >= 3 && all.slice(1, -2).every(({r}) => r > 117), 'the grooves stay off the ring');
+    assert.deepEqual(rings(labelAt({...props, tone}, at(0))).slice(-5), {
+      main: ['#FBE6BE', '#E2611F', '#FBE6BE', '#F1AE2B', '#1E8C86'], cool: ['#FBE6BE', '#1E8C86', '#FBE6BE', '#F1AE2B', '#E2611F'],
+      warm: ['#FBE6BE', '#F1AE2B', '#FBE6BE', '#E2611F', '#1E8C86'],
+    }[tone], tone);
     assert.match(labelAt({...props, tone}, at(0)), new RegExp(`r="113.1" fill="none" stroke="${colorOf(OT, TONE_TINT[tone])}" stroke-width="8"`));
   }
 });
@@ -199,7 +244,7 @@ test('sunday groove alert: the sleeve pops in, the record comes out, the banner 
   // The pop goes 7% past the size and the sleeve rests at 4 degrees to the left.
   const pop = Math.max(...Array.from({length: 40}, (_, i) => poseAt(alertClock(i + 8))?.sleeve ?? 0));
   assert.ok(pop > 1.07 && pop < 1.071, String(pop));
-  assert.match(alertAt(bar, alertClock(150)), new RegExp(`translate\\(61\\.5 56\\) rotate\\(${Number(poseAt(alertClock(150))!.tilt.toFixed(4))}\\) scale\\(1\\)`));
+  assert.match(alertAt(bar, alertClock(150)), new RegExp(`translate\\(56 56\\) rotate\\(${Number(poseAt(alertClock(150))!.tilt.toFixed(4))}\\) scale\\(1\\)`));
 });
 
 test('sunday groove alert: the banner opens from behind the record, and the record from behind the sleeve', () => {
@@ -237,13 +282,57 @@ test('sunday groove alert: at rest nothing lies on the banner\'s text area, in a
       for (const frame of [84, 120, 171, 240]) assert.deepEqual(within(alertAt({scheme: OT, tone, width, height}, alertClock(frame)), text).slice(0, 2), [], `${width} ${tone} ${frame}`);
     }
   }
-  assert.deepEqual([alertGeometry(bar).text, alertGeometry(third).text], [{x: 221, y: 26, width: 213, height: 60}, {x: 317, y: 38, width: 861, height: 84}]);
+  assert.deepEqual([alertGeometry(bar).text, alertGeometry(third).text], [{x: 202, y: 26, width: 232, height: 60}, {x: 317, y: 38, width: 861, height: 84}]);
 });
 
 test('sunday groove alert: every frame stays in the reach the file is told', () => {
   for (const props of [bar, third]) for (let frame = 6; frame < 300; frame += frame < 90 || frame > 240 ? 3 : 24) {
     const markup = alertAt(props, alertClock(frame));
     if (markup) inReach(markup, props, alertSides(props), `${props.width} at frame ${frame}`);
+  }
+});
+
+test('sunday groove alert: on the stream grid it never touches the frame of the game over it, the pop included', () => {
+  const {game, bars} = STREAM_LAYOUT_16X9, tv = sundayGrooveFrameSchema.parse({...sizeProps(getSize('layout-game')), ornaments: 'none'});
+  const gap = bars[1]!.box.y - (game.box.y + game.box.height + frameSides(tv).bottom);
+  assert.ok(gap >= 7, `${gap} px between the frame and the bar`);
+  let top = 0;
+  for (let frame = 0; frame < 300; frame++) {
+    const markup = alertAt(bar, alertClock(frame));
+    if (markup) top = Math.max(top, reachOf(markup, bar).top);
+  }
+  assert.ok(top > 4 && top < gap, `the alert goes ${top} px over its box`);
+});
+
+test('sunday groove alert: the light runs on the cream thread inside the banner, never on its contour', () => {
+  for (const props of [bar, third]) {
+    const thread = alertThread(props), width = props === bar ? 2.5 : 3, markup = alertAt(props, alertClock(150));
+    const strokes = [...markup.matchAll(/<path d="([^"]+)" fill="none" stroke="(#[0-9A-F]{6})" stroke-width="([\d.]+)"/g)].filter(([, d]) => d === thread);
+    assert.deepEqual(strokes.map(([, , color, across]) => [color, Number(across)]), [['#FBE6BE', width], ['#FFFFFF', width]], 'over the thread, as wide as it');
+    assert.equal(markup.match(/dasharray/g)!.length, 1);
+    const offset = (frame: number) => Number(alertAt(props, alertClock(frame)).match(/dashoffset="(-?[\d.]+)"/)![1]);
+    assert.ok(offset(151) < offset(150), 'and it moves');
+  }
+});
+
+test('sunday groove alert: two at different poses on one page share their clips', () => {
+  const clips = new Map<string, string>();
+  for (const props of [bar, third]) {
+    for (const frame of [48, 60, 150, 262]) {
+      for (const [, id, shape] of alertAt(props, alertClock(frame)).matchAll(/<clipPath id="([^"]+)">(.*?)<\/clipPath>/g)) {
+        assert.equal(clips.get(id!) ?? shape, shape, `${id} at frame ${frame}`);
+        clips.set(id!, shape!);
+      }
+    }
+  }
+  assert.equal([...clips.keys()].filter((id) => id.includes('banner')).length, 2);
+  // The cut is at the middle of the record, wherever the record is.
+  for (const frame of [52, 60, 150]) {
+    const pose = poseAt(alertClock(frame))!, {x} = alertSlide(bar, pose), banner = alertAt(bar, alertClock(frame)).split('cs-sunday-banner')[2]!;
+    const ink = points(alertAt(bar, alertClock(frame)).slice(0, alertAt(bar, alertClock(frame)).indexOf(`<g transform="translate(${Number(x.toFixed(4))} 56)`)));
+    assert.ok(banner && Math.min(...ink.map((p) => p.x)) >= x - 0.01 && Math.min(...ink.map((p) => p.x)) < x + 12, `frame ${frame}`);
+    // The other end is never cut: the middle of the shadow's contour is 3.5 px past the box.
+    if (pose.banner === 1) assert.ok(Math.max(...ink.map((p) => p.x)) > 459, `frame ${frame}: the end of the banner`);
   }
 });
 
@@ -259,11 +348,13 @@ test('sunday groove alert: the banner takes the tone, main by default on both si
 });
 
 test('sunday groove blocks: the loop closes, whatever its length, and no frame uses text, filters or blends', () => {
-  for (const id of ['layout-bar', 'lower-third', 'label', 'card', 'circle']) {
+  for (const id of ['layout-bar', 'lower-third', 'label', 'label-sm', 'card', 'circle']) {
     for (const clock of [{frames: 720, seconds: 12}, {frames: 24, seconds: 0.4}, {frames: 438, seconds: 7.3}]) {
-      const frame = (n: number) => drawn(named(id), {...clock, frame: n});
-      assert.equal(frame(clock.frames), frame(0), id);
-      assert.notEqual(frame(1), frame(0), id);
+      for (const ornaments of ['groove', 'none']) {
+        const frame = (n: number) => drawn(named(id, {ornaments}), {...clock, frame: n});
+        assert.equal(frame(clock.frames), frame(0), `${id} ${ornaments}`);
+        assert.notEqual(frame(1), frame(0), `${id} ${ornaments}`);
+      }
     }
     for (const scheme of SCHEMES) assert.doesNotMatch(drawn(named(id, {scheme}), at(3)), /<text|filter|blend|NaN|undefined/, id);
   }

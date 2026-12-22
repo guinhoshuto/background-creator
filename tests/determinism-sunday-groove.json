@@ -1,0 +1,14 @@
+{
+  "outDir": "../out/.scratch/determinism-sunday-groove",
+  "stills": [
+    {"name": "waiting", "id": "SundayGrooveLoop", "preset": "sunday-groove-waiting"},
+    {"name": "break", "id": "SundayGrooveLoop", "preset": "sunday-groove-break"},
+    {"name": "ending", "id": "SundayGrooveLoop", "preset": "sunday-groove-ending"}
+  ],
+  "sequences": [
+    {"name": "waiting", "still": "waiting", "from": 0, "to": 29, "tolerance": 0},
+    {"name": "break", "still": "break", "from": 0, "to": 29, "tolerance": 0},
+    {"name": "ending", "still": "ending", "from": 0, "to": 29, "tolerance": 0}
+  ],
+  "seams": ["waiting", "break", "ending"]
+}

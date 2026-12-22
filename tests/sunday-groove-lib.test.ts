@@ -304,7 +304,7 @@ test('no drawing module reaches React, zod or remotion, whatever it imports', ()
       walk(next);
     }
   };
-  for (const name of ['palette', 'ink', 'motion', 'parts', 'geometry', 'geometry-chat', 'geometry-block', 'geometry-frame']) walk(new URL(`${name}.ts`, root));
+  for (const name of ['palette', 'ink', 'motion', 'parts', 'geometry', 'geometry-chat', 'geometry-block', 'geometry-frame', 'tv', 'shell', 'record-frame', 'screen-frame']) walk(new URL(`${name}.ts`, root));
   assert.deepEqual([...outside], []);
   assert.ok([...seen].some((file) => file.endsWith('corner-store/ink.ts')), 'the walk follows the imports');
 });

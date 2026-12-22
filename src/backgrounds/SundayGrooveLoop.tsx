@@ -33,7 +33,10 @@ const LAYER = {
 
 const MOVING_STYLE = {position: 'absolute', left: 0, top: 0} as const;
 
-/** A still drawing, mounted once for the whole render on a compositor layer of its own, as in CornerStoreLoop. */
+/**
+ * A still drawing, mounted once for the whole render on a compositor layer of its own, as in CornerStoreLoop. That one was
+ * measured without ANGLE; under it, tests/determinism-sunday-groove.json says how far two renders of a frame may differ.
+ */
 const StillLayer = memo(({svg}: {svg: string}) => (
   <svg {...LAYER} style={{position: 'absolute', left: 0, top: 0, willChange: 'transform'}} dangerouslySetInnerHTML={{__html: svg}} />
 ));

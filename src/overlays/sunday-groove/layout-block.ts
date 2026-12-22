@@ -4,12 +4,17 @@ import type {z} from 'zod';
 import {getSize} from '../../sizes';
 import {getBoxCanvas, minBleedFor, refineCanvas, refineShape, type AssetLayout, type AssetMotion} from '../shared';
 import type {Sides} from './geometry';
-import {alertGeometry, alertReach, blockOutline, blockPiece, blockReach, blockText, type BlockBox, type BlockProps} from './geometry-block';
+import {
+  alertGeometry, alertReach, alertThread, blockPiece, blockReach, blockText, cardGeometry, labelFlower, ringPath, sleeveGeometry, type BlockBox, type BlockProps,
+} from './geometry-block';
+import {CARD_BANDS, CARD_COLORS} from './card';
 import {farthest, inFile, lightMotion, refineArea, refineReach, wholeSides} from './layout';
-import {ALERT_MIN_SECONDS} from './motion';
+import {flowSpeed} from './layout-chat';
+import {ALERT_MIN_SECONDS, ARC_SETS, PETAL_STEPS, RAY_PERIODS, RECORD_TURNS} from './motion';
 import type {Tone} from './palette';
-import {boxOutline} from './parts';
+import {FLOWER_PETALS, RECORD_LABEL} from './parts';
 import {sundayGrooveBlockFields, type SundayGrooveBlockProps} from './schema';
+import {COOL_BANDS, FOOT_MESH, FOOT_MESHES, MAIN_RAYS} from './sleeve';
 
 /** The smallest text area that still holds a word or an icon. */
 export const MIN_BLOCK_TEXT = {width: 64, height: 40} as const;
@@ -55,13 +60,26 @@ export const getSundayGrooveBlockLayout = (props: SundayGrooveBlockProps): Asset
   outset: farthest(props.alert ? alertSides(props) : blockSides(props)),
 });
 
-const bannerOutline = (props: BlockBox) => {
-  const {banner} = alertGeometry(props);
-  return boxOutline(banner, banner.radius, banner.line);
+/** What flows on a sleeve, in px/s: its art at its outer edge, or, on one too low for art, the label of its record or the dots. */
+const sleeveFlow = (props: BlockProps, tone: Tone, seconds: number) => {
+  const {art, record} = sleeveGeometry(props, tone);
+  if (!art) return record ? flowSpeed(Math.PI * 2 * record.radius * RECORD_LABEL, RECORD_TURNS, seconds) : flowSpeed(FOOT_MESH, FOOT_MESHES, seconds);
+  if (tone === 'cool') return flowSpeed(COOL_BANDS.colors.length * COOL_BANDS.band * art.radius, ARC_SETS, seconds);
+  const rim = Math.PI * 2 * art.radius;
+  return tone === 'main' ? flowSpeed(rim / MAIN_RAYS, RAY_PERIODS, seconds) : flowSpeed(rim / FLOWER_PETALS, PETAL_STEPS, seconds);
 };
-/** The light runs on the contour of the sleeve, the card or the label; on the alert, on the banner's, at the same speed. */
-export const getSundayGrooveBlockMotion = (props: SundayGrooveBlockProps): AssetMotion =>
-  lightMotion([props.alert ? bannerOutline(props) : blockOutline(props, blockTone(props))], props.durationSeconds);
+/** The speed of what moves: a light on a stroke, the alert's thread or a plain round box's ring; elsewhere, what flows in the fill. */
+export const getSundayGrooveBlockMotion = (props: SundayGrooveBlockProps): AssetMotion => {
+  const seconds = props.durationSeconds, flower = labelFlower(props);
+  if (props.alert) return lightMotion([alertThread(props)], seconds);
+  switch (blockPiece(props)) {
+    case 'sleeve': return {strokeSpeed: 0, fillSpeed: sleeveFlow(props, blockTone(props), seconds)};
+    case 'card': return {strokeSpeed: 0, fillSpeed: flowSpeed(CARD_COLORS * CARD_BANDS.big * cardGeometry(props).big.radius, ARC_SETS, seconds)};
+    case 'label': return flower
+      ? {strokeSpeed: 0, fillSpeed: flowSpeed((Math.PI * 2 * flower.radius) / FLOWER_PETALS, PETAL_STEPS, seconds)}
+      : lightMotion([ringPath(props)], seconds);
+  }
+};
 
 export const sundayGrooveBlockSchema = sundayGrooveBlockFields.superRefine((props, context) => {
   refineCanvas(props, context);

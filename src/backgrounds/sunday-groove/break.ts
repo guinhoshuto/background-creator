@@ -1,6 +1,6 @@
 // The `break` screen: a record coming out of its sleeve, whose label card is left blank for the streamer's text, by a
 // mug that steams. Coordinates are px of the 1920×1080 stage.
-import {clip, colorOf, ellipse, group, inkOf, keepArt, newId, outline, path, roundRectPath, tidy} from '../../overlays/sunday-groove/ink';
+import {clip, colorOf, dots, ellipse, group, inkOf, keepArt, newId, outline, path, roundRectPath, shadeOf, tidy} from '../../overlays/sunday-groove/ink';
 import {steamAt, type Clock} from '../../overlays/sunday-groove/motion';
 import {COOL, CREAM, DEEP, MAIN, WARM, type Scheme} from '../../overlays/sunday-groove/palette';
 import {arcsAt, flower, flowerAt, record, recordAt} from '../../overlays/sunday-groove/parts';
@@ -15,12 +15,16 @@ const BIG = {x: 1236, y: 520, radius: 330, flower: 70} as const;
 /** The big sleeve, to the middle of its 8 px contour, and the blank card on it. */
 const SLEEVE = {x: 500, y: 146, width: 760, height: 724, radius: 18, line: 8} as const;
 const CARD = {x: 536, y: 182, width: 688, height: 518, radius: 26, line: 8} as const;
+/** The card's print: a warm line 12 px inside its contour, and a screen of dots in its two lower corners, fading as they leave them. */
+const CARD_LINE = {in: 12, radius: 12, line: 3} as const;
+const CARD_DOTS = {out: 96, sizes: [4.2, 3.2, 2.2]} as const;
 const SLEEVE_ARCS = {x: 880, y: 930, radius: 470, band: 58, line: 7} as const;
 
-const MUG = {x: 1650, y: 866} as const;
+const MUG = {x: 1735, y: 866} as const;
 /** The steam leaves the coffee behind the mug's rim. `x` is from the middle of the mug. */
 const STEAM = {threads: [{x: -22, phase: 0}, {x: 20, phase: 0.5}], foot: MUG.y - 110, rise: 128, steps: 24} as const;
-const FLOWER: Bloom = {x: 1530, y: 806, radius: 62, sticker: 8, tilt: 0, direction: 1, colors: [MAIN, CREAM, WARM, COOL]};
+/** It lands on the sideboard's edge: its cream edge, whole, ends there. */
+const FLOWER: Bloom = {x: 1530, y: 789, radius: 62, sticker: 8, tilt: 0, direction: 1, colors: [MAIN, CREAM, WARM, COOL]};
 
 const mug = keepArt('mug', (scheme: Scheme) => {
   const {x, y} = MUG, ink = inkOf(scheme), main = colorOf(scheme, MAIN), handle = `M${x + 58} ${y - 84}c54 -12 54 62 0 52`;
@@ -55,10 +59,25 @@ const sleeve = keepArt('big-sleeve', (scheme: Scheme) => {
   };
 });
 
+/** All of it goes round the text: nothing is printed under a word. */
+const cardPrint = (scheme: Scheme) => {
+  const {text, face} = breakScreen, half = face.width / 2, bottom = face.y + face.height, {in: inset, radius, line} = CARD_LINE;
+  // From the middle of the card, so both corners have the same dots.
+  const share = (x: number, y: number) => Math.hypot(half - Math.abs(x), bottom - y) / CARD_DOTS.out;
+  // The corner of the face is 22 px round. A dot stays 3 px clear of the contour and of the text.
+  const printed = (x: number, y: number) => {
+    const dx = Math.max(Math.abs(x) - half + 22, 0), dy = Math.max(y - bottom + 22, 0);
+    return Math.hypot(dx, dy) < 22 - 3 && (y > text.y + text.height + 3 || Math.abs(x) > text.width / 2 + 3);
+  };
+  return group(face.x + half, 0, 0, 1, CARD_DOTS.sizes.map((size, i, {length}) => dots(shadeOf(scheme, CREAM), size, -half, bottom - CARD_DOTS.out, face.width, CARD_DOTS.out,
+    (x, y) => share(x, y) >= i / length && share(x, y) < (i + 1) / length && printed(x, y))).join(''))
+    + path(roundRectPath(face.x + inset, face.y + inset, face.width - 2 * inset, face.height - 2 * inset, radius), 'none', colorOf(scheme, WARM), line);
+};
+
 const still = keepArt('break', (scheme: Scheme) => ({
   back: group(SMALL.x, SMALL.y, 0, 1, record(scheme, SMALL.radius, COOL, CREAM).body),
   front: path(roundRectPath(CARD.x, CARD.y, CARD.width, CARD.height, CARD.radius), colorOf(scheme, CREAM), inkOf(scheme), CARD.line)
-    + speaker(scheme) + headphones(scheme) + mug(scheme) + sideboard(scheme),
+    + cardPrint(scheme) + speaker(scheme) + headphones(scheme) + mug(scheme) + sideboard(scheme),
 }));
 
 export const breakScreen: Screen = {

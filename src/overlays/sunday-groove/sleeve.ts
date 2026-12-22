@@ -4,12 +4,10 @@
  */
 import {isFlat} from './geometry';
 import {ART_FROM, sleeveArt, sleeveGeometry, type BlockProps} from './geometry-block';
-import {DOT, circle, colorOf, dots, inkLight, inkOf, keepArt, newId, outline, path, readable, shadeOf, tidy} from './ink';
-import {flowerAngle, rayAngle, recordAngle, type Clock} from './motion';
+import {DOT, DOT_PITCH, circle, colorOf, dots, inkOf, keepArt, newId, outline, path, readable, shadeOf, tidy} from './ink';
+import {flowerAngle, perLoop, rayAngle, recordAngle, turnOf, type Clock} from './motion';
 import {COOL, CREAM, DEEP, MAIN, TONE_TINT, WARM, type Scheme, type Tint, type Tone} from './palette';
-import {
-  SLEEVE_CORNER, TONE_RECORD, box, boxInside, boxShadow, flower, flowerAt, flowingArcs, lineFor, rays, raysAt, record, recordAt, runningLight, runningLightAt, type RunningLight,
-} from './parts';
+import {SLEEVE_CORNER, TONE_RECORD, box, boxInside, boxShadow, flower, flowerAt, flowingArcs, lineFor, rays, raysAt, record, recordAt} from './parts';
 
 /** WCAG contrast the text keeps at least: large text. */
 export const TEXT_CONTRAST = 3;
@@ -19,17 +17,17 @@ export const toneTextColor = (scheme: Scheme, tone: Tone) =>
 /** On cream paper, which is every chat, card and round label, the text is the ink. */
 export const paperTextColor = (scheme: Scheme) => inkOf(scheme);
 
-/** The light on a contour: a thread in the middle of the line, so the ink still closes the shape on both sides of it. */
-export const contourLight = (scheme: Scheme, edge: string, line: number) => runningLight(edge, line < 7 ? 2.2 : 3, inkLight(scheme));
-export const contourLightAt = (light: RunningLight, clock: Clock) => `<g stroke-linecap="round">${runningLightAt(light, clock)}</g>`;
-
 /** The dots cover this share of the height, from the foot up, and shrink on the way. */
 export const FOOT = 0.22;
 const FOOT_PRINT = [{size: DOT.full, from: 0.6}, {size: 3.3, from: 0.3}, {size: DOT.fine, from: 0}] as const;
-/** The dots at the foot of a sleeve, in its colour's own shade. */
-const foot = (scheme: Scheme, tint: Tint, width: number, height: number) => {
+/** Between two dots of a row, in px, and how many times that the foot goes to the right in 12 s where it runs. */
+export const FOOT_MESH = DOT_PITCH * Math.SQRT2;
+export const FOOT_MESHES = 12;
+/** The dots at the foot of a sleeve, in its colour's own shade. One that runs starts a mesh to the left of the sleeve. */
+const foot = (scheme: Scheme, tint: Tint, width: number, height: number, runs: boolean) => {
+  const left = runs ? -FOOT_MESH : 0;
   const tall = height * FOOT, top = height - tall;
-  return FOOT_PRINT.map(({size, from}, i) => dots(shadeOf(scheme, tint), size, 0, top, width, tall,
+  return FOOT_PRINT.map(({size, from}, i) => dots(shadeOf(scheme, tint), size, left, top, width - left, tall,
     (_, y) => y >= top + from * tall && y < top + (FOOT_PRINT[i - 1]?.from ?? 2) * tall)).join('');
 };
 
@@ -50,21 +48,24 @@ const sleeveArtAt = (scheme: Scheme, tone: Tone, width: number, height: number, 
   return flowerAt(flower(scheme, {radius, colors: WARM_FLOWER.colors, shadow: false}), x, y, WARM_FLOWER.tilt + flowerAngle(clock));
 };
 
-const body = keepArt('sleeve', (scheme: Scheme, tone: Tone, width: number, height: number, flat: boolean) => {
+const body = keepArt('sleeve', (scheme: Scheme, tone: Tone, width: number, height: number, flat: boolean, runs: boolean) => {
   const area = {x: 0, y: 0, width, height}, tint = TONE_TINT[tone], line = lineFor(height), id = newId(), edge = boxInside(area, SLEEVE_CORNER, line);
   return {
     open: `${box(area, colorOf(scheme, tint), scheme, {radius: SLEEVE_CORNER, line, shadow: flat ? null : boxShadow(height)})}`
       + `<clipPath id="${id}"><path d="${edge}"/></clipPath><g clip-path="url(#${id})">`,
-    close: `${foot(scheme, tint, width, height)}</g>${path(edge, 'none', inkOf(scheme), line)}`,
-    light: contourLight(scheme, edge, line),
+    print: foot(scheme, tint, width, height, runs),
+    close: `</g>${path(edge, 'none', inkOf(scheme), line)}`,
   };
 });
-/** The sleeve alone, `width` to its own right end. Under 80 px tall it has no art. */
+/** Whether the dots at its foot run: on a sleeve too low for art, with no record out of it either, nothing else moves. */
+export const footRuns = (height: number, hasRecord: boolean) => height < ART_FROM && !hasRecord;
+/** The sleeve alone, `width` to its own right end. Under 80 px tall it has no art. `hasRecord` when the caller draws one behind it. */
 export const longSleeveAt = (
-  {scheme, tone, width, height, flat = false}: {scheme: Scheme; tone: Tone; width: number; height: number; flat?: boolean}, clock: Clock,
+  {scheme, tone, width, height, flat = false, hasRecord = false}: {scheme: Scheme; tone: Tone; width: number; height: number; flat?: boolean; hasRecord?: boolean}, clock: Clock,
 ) => {
-  const {open, close, light} = body(scheme, tone, width, height, flat);
-  return open + (height < ART_FROM ? '' : sleeveArtAt(scheme, tone, width, height, clock)) + close + contourLightAt(light, clock);
+  const runs = footRuns(height, hasRecord), {open, print, close} = body(scheme, tone, width, height, flat, runs);
+  return open + sleeveArtAt(scheme, tone, width, height, clock)
+    + (runs ? `<g transform="translate(${tidy(FOOT_MESH * turnOf(clock, perLoop(clock, FOOT_MESHES)))} 0)">${print}</g>` : print) + close;
 };
 
 /** Where the label of each tone's record starts, in degrees: three bars in a row do not turn as one. */
@@ -73,5 +74,5 @@ export const RECORD_START: Readonly<Record<Tone, number>> = {cool: 0, main: 40, 
 export const sleeveAt = (props: BlockProps & {scheme: Scheme; tone: Tone}, clock: Clock) => {
   const {scheme, tone, height} = props, {sleeve, record: disc} = sleeveGeometry(props, tone);
   return (disc ? recordAt(record(scheme, disc.radius, ...TONE_RECORD[tone]), disc.x, disc.y, RECORD_START[tone] + recordAngle(clock)) : '')
-    + longSleeveAt({scheme, tone, width: sleeve.width, height, flat: isFlat(props)}, clock);
+    + longSleeveAt({scheme, tone, width: sleeve.width, height, flat: isFlat(props), hasRecord: disc !== null}, clock);
 };

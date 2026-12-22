@@ -4,7 +4,7 @@
  */
 import {MIN_FLOWER, flowerOnCorner, hasOrnaments, onGrid, roomOn, type Corner, type FlowerSpot, type Room, type Sides} from './geometry';
 import {boxPath, circlePath, roundRectPath, type Box} from './ink';
-import {COOL, CREAM, DEEP, MAIN, WARM, type Tint} from './palette';
+import {COOL, CREAM, DEEP, MAIN, WARM, type Scheme, type Tint} from './palette';
 import {flowerLine, flowerReach, type Window} from './parts';
 
 export type FrameBox = {width: number; height: number; fit: 'window' | 'screen'; shape: 'rectangle' | 'circle'};
@@ -56,6 +56,12 @@ const shell = (props: FrameBox, sides: Sides, radius: number): Shell => {
 };
 export const shellPath = ({x, y, width, height, radius}: Shell) => roundRectPath(x, y, width, height, radius);
 
+/**
+ * The three stripes of the wood, top to bottom, and the TV's three knobs, left to right. Green-mustard's second green is as
+ * dark as the wood and sinks into it: there the third one is cream.
+ */
+export const woodTints = (scheme: Scheme): readonly [Tint, Tint, Tint] => [MAIN, WARM, scheme === 'green-mustard' ? CREAM : COOL];
+
 /** The wood of the TV. */
 export const TV_CORNER = 34;
 export const tvBody = (props: FrameBox): Shell => shell(props, bodySides('tv', false), TV_CORNER);
@@ -68,7 +74,7 @@ export const tvPanel = (width: number) => {
   return {
     cloth: {x: left + 40, y: middle - 12, width: Math.min(330, (width + 34) * 0.3), height: 24},
     clothCorner: 12,
-    stripes: {x0: left + 406, x1: right - 282, y: [middle - 9, middle, middle + 9], tints: [MAIN, WARM, COOL] as const, line: 6},
+    stripes: {x0: left + 406, x1: right - 282, y: [middle - 9, middle, middle + 9], line: 6},
     knobs: {x: right - 230, y: middle, radius: 13, gap: 54},
     lamp: {x: right - 72, y: middle, radius: 6},
   };
@@ -99,7 +105,7 @@ export const RECORD_RING = {out: 11, width: 8} as const;
 export const RECORD_GROOVES = [20, 25, 30] as const;
 
 /** The three stripes on the top band of a whole screen, on the 23 px of wood over the window's ring. */
-export const screenStripes = (width: number) => ({x0: 64, x1: width - 64, y: [5, 12, 19], tints: [MAIN, WARM, COOL] as const, line: 4});
+export const screenStripes = (width: number) => ({x0: 64, x1: width - 64, y: [5, 12, 19], line: 4});
 
 /** A painted stripe `line` px wide along y = `at`: filled, not stroked, so its ends are square, as the light's are. */
 export const stripePath = ({x0, x1, line}: {x0: number; x1: number; line: number}, at: number) => boxPath(x0, at - line / 2, x1 - x0, line);
@@ -117,9 +123,13 @@ export const lightPaths = (props: FrameBox, grid: boolean): string[] => {
 
 // ---- the flowers
 
-export type FrameFlower = FlowerSpot & {colors: readonly Tint[]; angle: number; direction: 1 | -1};
-/** Between a flower and the window: most of the window's ring still shows. */
-const FLOWER_GAP = 3;
+export type FrameFlower = FlowerSpot & {sticker: number; colors: readonly Tint[]; angle: number; direction: 1 | -1};
+/** The flower's cream edge, which tells it from a flowered wallpaper. */
+export const flowerSticker = (radius: number) => (radius > 40 ? 5 : 4);
+/** Between a flower and the window: most of the window's ring still shows. With bleed to spare it moves out, to `FLOWER_OUT` of its radius: further, a small one hangs off the frame. */
+const FLOWER_GAP = 3, FLOWER_OUT = 0.2;
+/** Each of the TV's flowers is smaller than the one before by this much or more, in px. */
+const FLOWER_STEP = 3;
 /** A round camera's flower sits on the rim, this many degrees below the horizontal, on the right. */
 export const RECORD_FLOWER_ANGLE = 42.5;
 const RECORD_FLOWER = 44;
@@ -127,9 +137,11 @@ const RECORD_FLOWER = 44;
 type CornerFlower = {corner: Corner; max: number; colors: readonly Tint[]; angle: number; direction: 1 | -1};
 const FLOWERS: Readonly<Record<'tv' | 'plastic' | 'cool', readonly CornerFlower[]>> = {
   tv: [
-    {corner: 'top-left', max: 64, colors: [COOL, CREAM, MAIN, WARM], angle: 8, direction: 1},
+    {corner: 'top-left', max: 42, colors: [COOL, CREAM, MAIN, WARM], angle: 8, direction: 1},
+    // Over the cabinet's corner, on the grid too, where the camera is its neighbour: it stops short of the lamp.
+    {corner: 'top-right', max: 34, colors: [WARM, CREAM, MAIN, COOL], angle: 0, direction: -1},
     // On the grid its way down is short: a bigger one would slide up the cabinet's thin left side and hang off it.
-    {corner: 'bottom-left', max: 32, colors: [CREAM, MAIN, WARM, COOL], angle: 12, direction: -1},
+    {corner: 'bottom-left', max: 26, colors: [CREAM, MAIN, WARM, COOL], angle: 12, direction: -1},
   ],
   plastic: [
     {corner: 'top-right', max: 44, colors: [WARM, CREAM, MAIN, COOL], angle: 0, direction: 1},
@@ -142,6 +154,25 @@ const FLOWERS: Readonly<Record<'tv' | 'plastic' | 'cool', readonly CornerFlower[
   ],
 };
 
+/** The biggest flower that sits on a corner, its cream edge counted in, and then as far out along the diagonal as it may go. */
+const flowerOn = (window: Window, corner: Corner, room: (side: keyof Sides) => number, max: number): FlowerSpot | null => {
+  const [vertical, horizontal] = corner.split('-');
+  const at = (most: number, gap: number) => {
+    const edge = flowerSticker(most), spot = flowerOnCorner(window, corner, (side) => room(side) - edge, most, gap + edge);
+    return spot && flowerSticker(spot.radius) === edge ? spot : null;
+  };
+  const close = at(max, FLOWER_GAP) ?? at(Math.min(max, 40), FLOWER_GAP);
+  if (!close) return null;
+  for (let gap = Math.round(close.radius * FLOWER_OUT); gap > FLOWER_GAP; gap--) {
+    const out = at(close.radius, gap);
+    if (out?.radius !== close.radius) continue;
+    const across = horizontal === 'left' ? window.x - out.x : out.x - window.x - window.width, down = vertical === 'top' ? window.y - out.y : out.y - window.y - window.height;
+    // Off the diagonal a neighbour holds it: further out it would slide along the frame's side and hang off it.
+    if (Math.abs(across - down) < 0.05) return out;
+  }
+  return close;
+};
+
 /** The flowers a frame wears, back to front: outside the window, inside the bleed, and at most 12 px towards a neighbour. */
 export const frameFlowers = (props: FrameProps): FrameFlower[] => {
   const piece = framePiece(props), grid = onGrid(props), window = frameWindow(props);
@@ -150,18 +181,21 @@ export const frameFlowers = (props: FrameProps): FrameFlower[] => {
     const middle = props.width / 2, turn = (RECORD_FLOWER_ANGLE * Math.PI) / 180;
     // On a small camera the rim bends away under the flower, which then goes further out: it shrinks to stay in the file.
     for (let radius = RECORD_FLOWER; radius >= MIN_FLOWER; radius--) {
-      const out = middle + radius + flowerLine(radius) / 2 + FLOWER_GAP;
+      const sticker = flowerSticker(radius), out = middle + radius + sticker + flowerLine(radius) / 2 + FLOWER_GAP;
       const x = Math.round(middle + out * Math.cos(turn)), y = Math.round(middle + out * Math.sin(turn)) + 1;
-      if (x + flowerReach(radius).right - props.width <= props.bleed) return [{x, y, radius, colors: [MAIN, CREAM, WARM, COOL], angle: 0, direction: 1}];
+      if (x + flowerReach(radius, sticker).right - props.width <= props.bleed) return [{x, y, radius, sticker, colors: [MAIN, CREAM, WARM, COOL], angle: 0, direction: 1}];
     }
     return [];
   }
   const sides = bodySides(piece, grid), edge = FRAME_LINE / 2;
+  let most = Infinity;
   return FLOWERS[piece === 'plastic' && isCoolPlastic(props) ? 'cool' : piece].flatMap(({corner, max, ...look}) => {
     // On the grid a camera keeps only the corner that faces the scene's margin on both sides.
     if (grid && piece === 'plastic' && !corner.split('-').every((side) => props.ornamentOpenSides.includes(side as keyof Sides))) return [];
-    const spot = flowerOnCorner(window, corner, (side) => roomOn(props, side, sides[side] + edge), max, FLOWER_GAP);
-    return spot ? [{...spot, ...look}] : [];
+    const spot = flowerOn(window, corner, (side) => roomOn(props, side, sides[side] + edge), Math.min(max, most));
+    if (!spot) return [];
+    if (piece === 'tv') most = spot.radius - FLOWER_STEP;
+    return [{...spot, sticker: flowerSticker(spot.radius), ...look}];
   });
 };
 
@@ -171,8 +205,8 @@ export const frameReach = (props: FrameProps): Sides => {
   if (piece === 'screen') return {left: 0, top: 0, right: 0, bottom: 0};
   const grid = onGrid(props), {left, top, right, bottom} = bodySides(piece, grid), shadow = frameShadow(piece, grid), edge = FRAME_LINE / 2;
   const reach = {left: left + edge, top: top + edge, right: right + edge + shadow.x, bottom: bottom + edge + shadow.y};
-  for (const {x, y, radius} of frameFlowers(props)) {
-    const flower = flowerReach(radius);
+  for (const {x, y, radius, sticker} of frameFlowers(props)) {
+    const flower = flowerReach(radius, sticker);
     reach.left = Math.max(reach.left, flower.left - x);
     reach.top = Math.max(reach.top, flower.top - y);
     reach.right = Math.max(reach.right, x + flower.right - props.width);

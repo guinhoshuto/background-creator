@@ -31,8 +31,8 @@ const tv = (scheme: Scheme) => {
     + path(roundRectPath(1230, 360, 120, 418, 18), mix(cream, shadeOf(scheme, CREAM), 0.35), ink, 6)
     + knob(MAIN, 422, 18, -24) + knob(WARM, 526, -22, -20) + cloth({x: 1246, y: 590, width: 88, height: 158}, 10, scheme, 5)
     + path(roundRectPath(GLASS.x, GLASS.y, GLASS.width, GLASS.height, GLASS.radius), mix(ink, '#000000', 0.25), ink, GLASS.line)
-    // The light on the glass runs between its edge and the text.
-    + path('M597.5 440V536M654 383.5H728', 'none', '#FFFFFF', 8, 'opacity=".16"');
+    // The light on the glass follows its corner, between the edge and the text.
+    + path('M594.5 536V426a45.5 45.5 0 0 1 45.5 -45.5H728', 'none', '#FFFFFF', 8, 'opacity=".16"');
 };
 
 const still = keepArt('waiting', (scheme: Scheme) => ({
@@ -41,7 +41,7 @@ const still = keepArt('waiting', (scheme: Scheme) => ({
 }));
 
 export const waiting: Screen = {
-  text: {x: 606, y: 392, width: 560, height: 354},
+  text: {x: 612, y: 398, width: 548, height: 342},
   face: {x: 589, y: 375, width: 594, height: 388},
   scene: ({seed}, clock) => [...roomScene(clock), ...petalScene(seed, clock)],
   layers: (props, scene, clock) => {
