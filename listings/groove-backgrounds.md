@@ -25,6 +25,8 @@ Seventies wallpaper that moves: thick wavy stripes that flow outwards, and big l
 - 12 files, 1920×1080, 60 fps
 - PDF guide with your download link (zip, about {{ZIP_SIZE}})
 
+Backgrounds only: the camera, game and chat in the images are examples.
+
 ✦ HOW TO USE
 - Download the PDF and open the link to get the zip
 - OBS Studio → Sources → + → Media Source → pick the .mp4 → turn on Loop
