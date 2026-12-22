@@ -51,7 +51,7 @@ Feel free to send me a message if you have any questions!
 
 ## Before publishing
 
-- The price, US$ 12.99, set by the owner on 2026-12-22.
+- On hold (owner, 2026-12-22): the pack ships with three StreamElements widgets (receipt chat, latest events, coupon alerts). Until they exist nothing is published; then this text, which says widgets are not included, the counts and the price (US$ 12.99 was set for the art alone) are reviewed.
 - The counts (189 files, 4 backgrounds, 7 chats, 11 text boxes, 13 frames, 9 checkered frames, 3 alert colors, 4 stickers, 3 masks) against the shipped zip.
 - The pieces named in the title and the first paragraph against the listing images.
 - No real brand, store or product name in the title, tags or description; the products are invented.
