@@ -14,7 +14,7 @@ stream overlay, twitch overlay, animated overlay, obs overlay, webcam frame, ret
 
 ## Description
 
-An animated stream kit set in a small convenience store, drawn in bold blue lines and comic halftone dots. Your chat prints on a receipt from the cash register, your labels are coupons, snack packs and bottle caps, your game sits behind a fridge door under a striped awning, and your camera is the shop's security monitor.
+An animated stream kit set in a small convenience store, drawn in bold blue lines and comic halftone dots. Your chat sits on a receipt coming out of the cash register, your labels are coupons, snack packs and bottle caps, your game sits behind a fridge door under a striped awning, and your camera is the shop's security monitor.
 
 ✦ WHAT YOU GET
 - 4 animated backgrounds (1920×1080, seamless loop): the store, with its shelves and a moving conveyor belt, plus 3 screens with a blank card for your own text: a receipt for starting soon, the store with its lights out for be right back, and the shutter coming down for the end of the stream
@@ -51,7 +51,7 @@ Feel free to send me a message if you have any questions!
 
 ## Before publishing
 
-- The price, US$ 12.99, is a proposal: the owner has not set it yet.
+- The price, US$ 12.99, set by the owner on 2026-12-22.
 - The counts (189 files, 4 backgrounds, 7 chats, 11 text boxes, 13 frames, 9 checkered frames, 3 alert colors, 4 stickers, 3 masks) against the shipped zip.
 - The pieces named in the title and the first paragraph against the listing images.
 - No real brand, store or product name in the title, tags or description; the products are invented.
