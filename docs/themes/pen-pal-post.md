@@ -43,4 +43,4 @@ A rectangular window of this kit has square corners and needs no mask. The three
 
 ## In the tests
 
-The kit is in `ONE_LOOK_PACKS` (`tests/helpers/themes.ts`), not in `KIT_THEMES`: it has no theme presets, no ornament set and no plain twin of every piece, so `tests/pen-pal-pack.test.ts` checks its files one by one in place of the theme packs' matrix. `qa:kit` lays it on the grid with `ONE_LOOK_SCENES` (`src/stream-grid.ts`), one bar of each paper.
+The kit is in `THEMED_PACKS` (`tests/helpers/themes.ts`), not in `KIT_THEMES`: it has no theme presets, no ornament set and no plain twin of every piece, so `tests/pen-pal-pack.test.ts` checks its files one by one in place of the theme packs' matrix. `qa:kit` lays it on the grid with `ONE_LOOK_SCENES` (`src/stream-grid.ts`), one bar of each paper.

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import {test} from 'node:test';
 import {parsePackManifest, planPack, realPackDeps} from '../scripts/pack-plan';
 import {getAsset, getOpenGlRenderer} from '../src/catalog';
-import {GRID_SCENES, STREAM_LAYOUT} from '../src/stream-grid';
+import {GRID_SCENES, GRID_SCENES_BAR_COLORS, ONE_LOOK_SCENES, STREAM_LAYOUT} from '../src/stream-grid';
 import {
   LEGACY_MOCK_LAYOUTS, MAX_SHEET_WIDTH, MOCK_LAYOUTS, buildKitJob, mockLayoutsFor, contactSheet, diffImages, mergeStillProps, parseJob, regionProblems, regionReport, resolveOutDir,
   seamVerdict, sequenceVerdict, sheetGeometry, streamMockup, wrapFrame, type Rgba,
@@ -191,14 +191,36 @@ test('qa:kit: a pack with the layout grid sizes gets the grid scenes; a pack wit
     {name: 'layout-game-0', x: 52, y: 82}, {name: 'layout-cam-16x9-plain-0', x: 1518, y: 82}, {name: 'layout-chat-lg-plain-0', x: 1506, y: 320}, ...barLayers]);
   assert.deepEqual(newScene('mock-chatting-0.png'), scene('mock-chatting-0.png'));
   // Per scene, the 16:9 cam first, then the 4:3 one, then the legacy scene; a scene counts only with every piece.
-  const without = (...missing: string[]) => mockLayoutsFor((size) => !missing.includes(size));
+  // The kit has every size, with ornaments and plain, in one bar color.
+  const oneColor = (variant: string | undefined) => variant === undefined || variant === 'plain';
+  const without = (...missing: string[]) => mockLayoutsFor((size, variant) => oneColor(variant) && !missing.includes(size));
   assert.deepEqual(without('layout-cam-16x9')[1], GRID_SCENES[1]);
   assert.deepEqual(without('layout-chat-lg')[1], GRID_SCENES[1]);
   assert.deepEqual(without('layout-cam', 'layout-chat'), MOCK_LAYOUTS);
   assert.deepEqual(without('layout-cam-16x9', 'layout-chat')[1], LEGACY_MOCK_LAYOUTS[1]);
-  assert.deepEqual(mockLayoutsFor(() => true), MOCK_LAYOUTS);
+  assert.deepEqual(without(), MOCK_LAYOUTS);
   assert.deepEqual(mockLayoutsFor(() => false), LEGACY_MOCK_LAYOUTS);
   assert.deepEqual(without('layout-cam-16x9', 'layout-cam').map((layout) => layout.layers[0]!.size), ['layout-game', 'gameplay', 'fullscreen']);
+});
+
+// Dies with (mutations-K1.json): the scenes with a bar of each color not tried, or tried in place of the pack's own.
+test('qa:kit: only a pack that sells its bar in three colors gets the scene with one of each; every other keeps its own', () => {
+  const folder = path.join(import.meta.dirname, '../packs');
+  const scenesOf = (file: string) => {
+    const plan = planPack(parsePackManifest(JSON.parse(readFileSync(path.join(folder, file), 'utf8'))), realPackDeps);
+    return mockLayoutsFor((size, variant) => plan.some((entry) => entry.role !== 'mask' && entry.size === size && entry.variant === variant));
+  };
+  const screen = LEGACY_MOCK_LAYOUTS[2]!;
+  for (const file of readdirSync(folder).filter((name) => name.endsWith('.json'))) {
+    const expected = file === 'corner-store.json' ? [...GRID_SCENES_BAR_COLORS, screen]
+      : file === 'pen-pal-post.json' ? [...ONE_LOOK_SCENES, {out: 'mock-screen', layers: [{size: 'fullscreen', x: 0, y: 0}, {size: 'layout-bar', variant: 'gold', x: 80, y: 880}]}]
+      : file === 'sticker-pop.json' ? [...GRID_SCENES, screen] : LEGACY_MOCK_LAYOUTS;
+    assert.deepEqual(scenesOf(file), expected, file);
+  }
+  // Short of one color, or of the camera with its ornaments, the scenes are the ones of any new kit.
+  const missing = (piece: string) => mockLayoutsFor((size, variant) => `${size}:${variant ?? ''}` !== piece);
+  assert.deepEqual(missing('layout-bar:cream-plain'), MOCK_LAYOUTS);
+  assert.deepEqual(missing('layout-cam-16x9:')[1], MOCK_LAYOUTS[1]);
 });
 
 test('a sequence passes only while every frame stays within its tolerance', () => {

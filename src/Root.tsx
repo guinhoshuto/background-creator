@@ -30,6 +30,7 @@ const wildfire = backgroundCatalog.WildfireSmokeLoop;
 const wutheringWaves = backgroundCatalog.WutheringWavesLoop;
 const watercolor = backgroundCatalog.WatercolorLoop;
 const galaxy = backgroundCatalog.GalaxyLoop;
+const cornerStore = backgroundCatalog.CornerStoreLoop;
 const chat = overlayCatalog.ChatLoop;
 const block = overlayCatalog.BlockLoop;
 const border = overlayCatalog.BorderLoop;
@@ -45,6 +46,10 @@ const vertical = {...VERTICAL_CANVAS};
 const stickerLoop = overlayCatalog.StickerLoop;
 const looseStamp = overlayCatalog.LooseStampLoop;
 const stickerCanvas = {...STICKER_CANVAS};
+const cornerStoreChat = overlayCatalog.CornerStoreChat;
+const cornerStoreBlock = overlayCatalog.CornerStoreBlock;
+const cornerStoreFrame = overlayCatalog.CornerStoreFrame;
+const cornerStoreSticker = overlayCatalog.CornerStoreSticker;
 
 type MetadataProps = Pick<BaseBackgroundProps, 'durationSeconds' | 'outputFormat' | 'transparent'>
   & {width?: number; height?: number; bleed?: number};
@@ -308,6 +313,16 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(geometry.defaultProps)}
         calculateMetadata={({props}: {props: typeof geometry.defaultProps}) => metadataFor(geometry.id, geometry.schema.parse(props))}
       />
+      <Composition
+        id="CornerStoreLoop"
+        component={cornerStore.component}
+        schema={cornerStore.schema}
+        defaultProps={{
+          durationSeconds: 12, seed: 21, transparent: false, backgroundColor: '#FFC631', outputFormat: 'webm', scene: 'store',
+        }}
+        {...getCompositionMetadata(cornerStore.defaultProps)}
+        calculateMetadata={({props}: {props: typeof cornerStore.defaultProps}) => metadataFor(cornerStore.id, cornerStore.schema.parse(props))}
+      />
     </Folder>
     {/* Sized overlays: the Studio size is the layout's canvas (box + 2·bleed), as in the export. */}
     <Folder name={kindPolicies.chat.folder}>
@@ -327,6 +342,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(airmail.defaultProps, airmail.getLayout(airmail.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof airmail.defaultProps}) => metadataFor(airmail.id, airmail.schema.parse(props))}
       />
+      <Composition
+        id="CornerStoreChat"
+        component={cornerStoreChat.component}
+        schema={cornerStoreChat.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#FFC631","outputFormat":"webm" as const,"width":400,"height":600,"bleed":32,"guides":false,"ornaments":"store" as const,"ornamentOpenSides":[]}}
+        {...getCompositionMetadata(cornerStoreChat.defaultProps, cornerStoreChat.getLayout(cornerStoreChat.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof cornerStoreChat.defaultProps}) => metadataFor(cornerStoreChat.id, cornerStoreChat.schema.parse(props))}
+      />
     </Folder>
     <Folder name={kindPolicies.block.folder}>
       <Composition
@@ -345,6 +368,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(parcelTag.defaultProps, parcelTag.getLayout(parcelTag.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof parcelTag.defaultProps}) => metadataFor(parcelTag.id, parcelTag.schema.parse(props))}
       />
+      <Composition
+        id="CornerStoreBlock"
+        component={cornerStoreBlock.component}
+        schema={cornerStoreBlock.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#FFC631","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"ornaments":"store" as const,"ornamentOpenSides":[],"shape":"rectangle" as const,"glow":0 as const,"halo":0 as const,"depth":0 as const,"tone":"auto" as const,"alert":false}}
+        {...getCompositionMetadata(cornerStoreBlock.defaultProps, cornerStoreBlock.getLayout(cornerStoreBlock.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof cornerStoreBlock.defaultProps}) => metadataFor(cornerStoreBlock.id, cornerStoreBlock.schema.parse(props))}
+      />
     </Folder>
     <Folder name={kindPolicies.border.folder}>
       <Composition
@@ -362,6 +393,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"fit":"window" as const,"shape":"rectangle" as const,"accentColor":"#F2674A","ornamentOpenSides":[]}}
         {...getCompositionMetadata(stampFrame.defaultProps, stampFrame.getLayout(stampFrame.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof stampFrame.defaultProps}) => metadataFor(stampFrame.id, stampFrame.schema.parse(props))}
+      />
+      <Composition
+        id="CornerStoreFrame"
+        component={cornerStoreFrame.component}
+        schema={cornerStoreFrame.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#FFC631","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"ornaments":"store" as const,"ornamentOpenSides":[],"fit":"window" as const,"shape":"rectangle" as const,"look":"store" as const,"mask":false,"radius":8}}
+        {...getCompositionMetadata(cornerStoreFrame.defaultProps, cornerStoreFrame.getLayout(cornerStoreFrame.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof cornerStoreFrame.defaultProps}) => metadataFor(cornerStoreFrame.id, cornerStoreFrame.schema.parse(props))}
       />
     </Folder>
     {/* Vertical overlays: the kind's fixed 1080×1920 screen, passed explicitly (the default is 1920×1080). */}
@@ -424,6 +463,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#0B0F19","outputFormat":"webm" as const,"stamp":"light" as const}}
         {...getCompositionMetadata(looseStamp.defaultProps, stickerCanvas)}
         calculateMetadata={({props}: {props: typeof looseStamp.defaultProps}) => ({...metadataFor(looseStamp.id, looseStamp.schema.parse(props)), ...stickerCanvas})}
+      />
+      <Composition
+        id="CornerStoreSticker"
+        component={cornerStoreSticker.component}
+        schema={cornerStoreSticker.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#FFC631","outputFormat":"webm" as const,"product":"can" as const}}
+        {...getCompositionMetadata(cornerStoreSticker.defaultProps, stickerCanvas)}
+        calculateMetadata={({props}: {props: typeof cornerStoreSticker.defaultProps}) => ({...metadataFor(cornerStoreSticker.id, cornerStoreSticker.schema.parse(props)), ...stickerCanvas})}
       />
     </Folder>
   </>

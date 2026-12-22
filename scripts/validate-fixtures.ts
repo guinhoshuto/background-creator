@@ -80,8 +80,8 @@ export type Fixture = {
 };
 
 /**
- * The props of one fixture: fixed seed and colour unless the source sets them, the sample's duration, alpha
- * and size always. A composition that draws nothing at random has no seed, and its strict schema refuses one.
+ * The props of one fixture: fixed seed (only where the composition has one, since the export refuses
+ * an unknown key) and colour unless the source sets them, the sample's duration, alpha and size always.
  */
 export const fixtureProps = (fixture: Fixture, sizeProps: (size: NamedSize) => Record<string, unknown>): Record<string, unknown> => ({
   ...fixture.asset.defaultProps, ...('seed' in fixture.asset.defaultProps ? {seed: 17} : {}), backgroundColor: '#18304C', ...fixture.source.props,

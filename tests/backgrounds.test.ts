@@ -4,6 +4,8 @@ import {test} from 'node:test';
 import {getCheckerboardScene, checkerboardLoopSchema} from '../src/backgrounds/CheckerboardLoop';
 import {christmasLoopSchema, getChristmasScene} from '../src/backgrounds/ChristmasLoop';
 import {getCobwebScene, cobwebLoopSchema} from '../src/backgrounds/CobwebLoop';
+import {cornerStoreLoopSchema} from '../src/backgrounds/CornerStoreLoop';
+import {getCornerStoreScene} from '../src/backgrounds/corner-store/scene';
 import {getDotGridScene, dotGridLoopSchema} from '../src/backgrounds/DotGridLoop';
 import {getGalaxyScene, galaxyLoopSchema} from '../src/backgrounds/GalaxyLoop';
 import {getTerminalGridScene, terminalGridLoopSchema} from '../src/backgrounds/TerminalGridLoop';
@@ -45,6 +47,30 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
         atmosphere: 1, resonance: 1, particleCount: 100, motion: 2, centerShade: 1,
         transparent: true, ...(input as object),
       }), frame, length),
+  },
+  {
+    // The belt starts over at the end of a lap; its speed is checked in tests/corner-store-background.test.ts.
+    id: 'CornerStoreLoop (store)',
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getCornerStoreScene(cornerStoreLoopSchema.parse({scene: 'store', ...(input as object)}), frame, length),
+    seamExempt: (element, key) => element.type === 'belt' && key === 'x',
+  },
+  {
+    // The seal turns once a loop, so its angle starts over; its speed is checked with the belt's.
+    id: 'CornerStoreLoop (waiting)',
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getCornerStoreScene(cornerStoreLoopSchema.parse({scene: 'waiting', ...(input as object)}), frame, length),
+    seamExempt: (element, key) => element.type === 'seal' && key === 'angle',
+  },
+  {
+    id: 'CornerStoreLoop (break)',
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getCornerStoreScene(cornerStoreLoopSchema.parse({scene: 'break', ...(input as object)}), frame, length),
+  },
+  {
+    id: 'CornerStoreLoop (ending)',
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getCornerStoreScene(cornerStoreLoopSchema.parse({scene: 'ending', ...(input as object)}), frame, length),
   },
   {
     id: 'GradientLoop',
@@ -576,6 +602,10 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['WildfireSmokeLoop', 'wildfire-smoke-sparks-corner.json'],
     ['WildfireSmokeLoop', 'wildfire-smoke-sparks-bottom.json'],
     ['TokyoFutureLoop', 'tokyo-after-rain.json'],
+    ['CornerStoreLoop', 'corner-store-background.json'],
+    ['CornerStoreLoop', 'corner-store-waiting.json'],
+    ['CornerStoreLoop', 'corner-store-break.json'],
+    ['CornerStoreLoop', 'corner-store-ending.json'],
   ];
   for (const entry of Object.values(backgroundCatalog)) {
     assert.deepEqual(entry.schema.parse(entry.defaultProps), entry.defaultProps);
