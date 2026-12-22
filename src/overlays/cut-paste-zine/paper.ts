@@ -116,6 +116,8 @@ export const sheet = (sketch: Sketch, options: SheetOptions) => {
   }
   return drawn;
 };
+/** The look of a sheet that lies on nothing, in a file with no room for its shadow. */
+export const unshaded = (flat: boolean): SheetLook => (flat ? {bare: () => undefined} : {});
 /** A sheet cut with scissors. */
 export const paper = (sketch: Sketch, w: number, h: number, fill: string, height: number, look: SheetLook = {}) => sheet(sketch, {w, h, fill, height, ...look});
 /** A sheet torn on every side. */
@@ -174,7 +176,7 @@ export const knife = (sketch: Sketch, points: readonly Point[], card: string, he
     `<use href="#${id}" fill="none" stroke="${CORE}" stroke-width="1.2" opacity=".9"/>`;
 };
 /** The same cut for a straight window, by its gaps (top, right, bottom, left) in px: the grid's frames use it. */
-export const opening = (sketch: Sketch, {x, y, w, h}: Area, gaps: readonly [number, number, number, number], card: string, height: number) => {
+export const opening = (sketch: Sketch, {x, y, width: w, height: h}: Area, gaps: readonly [number, number, number, number], card: string, height: number) => {
   const [top, right, bottom, left] = gaps, miss = () => sketch.between(-0.8, 0.8);
   const points: Point[] = [
     [x - left + miss(), y - top + miss()], [x + w + right + miss(), y - top + miss()],
@@ -193,14 +195,14 @@ export const around = (sketch: Sketch, cx: number, cy: number, radius: number, n
   });
 /** The path of an area grown by a margin. */
 export const areaPath = (area: Area, margin = 0) =>
-  `M${area.x - margin} ${area.y - margin}h${area.w + 2 * margin}v${area.h + 2 * margin}h${-area.w - 2 * margin}z`;
+  `M${area.x - margin} ${area.y - margin}h${area.width + 2 * margin}v${area.height + 2 * margin}h${-area.width - 2 * margin}z`;
 /** Distance from a point to an area, 0 inside it. */
 export const away = (area: Area, x: number, y: number) =>
-  Math.hypot(Math.max(area.x - x, 0, x - area.x - area.w), Math.max(area.y - y, 0, y - area.y - area.h));
+  Math.hypot(Math.max(area.x - x, 0, x - area.x - area.width), Math.max(area.y - y, 0, y - area.y - area.height));
 /** An area grown by 1 to 13 px, with a wandering edge: toner stops there without leaving a straight line. */
 export const ragged = (sketch: Sketch, area: Area, seed: number) => sketch.fixed(seed, () => {
   const slow = noise1(sketch, 31), fray = noise1(sketch, 4), points: Point[] = [];
-  const x = area.x, y = area.y, right = area.x + area.w, bottom = area.y + area.h;
+  const x = area.x, y = area.y, right = area.x + area.width, bottom = area.y + area.height;
   let run = 0;
   for (const [x0, y0, x1, y1] of [[x, y, right, y], [right, y, right, bottom], [right, bottom, x, bottom], [x, bottom, x, y]]) {
     const length = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / length, uy = (y1 - y0) / length;

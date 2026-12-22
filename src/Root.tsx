@@ -28,6 +28,7 @@ const wildfire = backgroundCatalog.WildfireSmokeLoop;
 const wutheringWaves = backgroundCatalog.WutheringWavesLoop;
 const watercolor = backgroundCatalog.WatercolorLoop;
 const galaxy = backgroundCatalog.GalaxyLoop;
+const cutPasteZine = backgroundCatalog.CutPasteZineLoop;
 const chat = overlayCatalog.ChatLoop;
 const block = overlayCatalog.BlockLoop;
 const border = overlayCatalog.BorderLoop;
@@ -39,6 +40,9 @@ const feedUiMock = overlayCatalog.FeedUiMock;
 const vertical = {...VERTICAL_CANVAS};
 const stickerLoop = overlayCatalog.StickerLoop;
 const stickerCanvas = {...STICKER_CANVAS};
+const cutPasteZineChat = overlayCatalog.CutPasteZineChat;
+const cutPasteZineBlock = overlayCatalog.CutPasteZineBlock;
+const cutPasteZineFrame = overlayCatalog.CutPasteZineFrame;
 
 type MetadataProps = Pick<BaseBackgroundProps, 'durationSeconds' | 'outputFormat' | 'transparent'>
   & {width?: number; height?: number; bleed?: number};
@@ -286,6 +290,16 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(geometry.defaultProps)}
         calculateMetadata={({props}: {props: typeof geometry.defaultProps}) => metadataFor(geometry.id, geometry.schema.parse(props))}
       />
+      <Composition
+        id="CutPasteZineLoop"
+        component={cutPasteZine.component}
+        schema={cutPasteZine.schema}
+        defaultProps={{
+          durationSeconds: 8, seed: 1, transparent: false, backgroundColor: '#1F4F43', outputFormat: 'webm', scene: 'table',
+        }}
+        {...getCompositionMetadata(cutPasteZine.defaultProps)}
+        calculateMetadata={({props}: {props: typeof cutPasteZine.defaultProps}) => metadataFor(cutPasteZine.id, cutPasteZine.schema.parse(props))}
+      />
     </Folder>
     {/* Sized overlays: the Studio size is the layout's canvas (box + 2·bleed), as in the export. */}
     <Folder name={kindPolicies.chat.folder}>
@@ -297,6 +311,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(chat.defaultProps, chat.getLayout(chat.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof chat.defaultProps}) => metadataFor(chat.id, chat.schema.parse(props))}
       />
+      <Composition
+        id="CutPasteZineChat"
+        component={cutPasteZineChat.component}
+        schema={cutPasteZineChat.schema}
+        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#1F4F43","outputFormat":"webm" as const,"width":400,"height":600,"bleed":32,"guides":false,"copies":4 as const,"ornamentOpenSides":[]}}
+        {...getCompositionMetadata(cutPasteZineChat.defaultProps, cutPasteZineChat.getLayout(cutPasteZineChat.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof cutPasteZineChat.defaultProps}) => metadataFor(cutPasteZineChat.id, cutPasteZineChat.schema.parse(props))}
+      />
     </Folder>
     <Folder name={kindPolicies.block.folder}>
       <Composition
@@ -307,6 +329,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(block.defaultProps, block.getLayout(block.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof block.defaultProps}) => metadataFor(block.id, block.schema.parse(props))}
       />
+      <Composition
+        id="CutPasteZineBlock"
+        component={cutPasteZineBlock.component}
+        schema={cutPasteZineBlock.schema}
+        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#1F4F43","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"copies":4 as const,"ornamentOpenSides":[],"shape":"rectangle" as const,"glow":0 as const,"halo":0 as const,"depth":0 as const,"build":"auto" as const}}
+        {...getCompositionMetadata(cutPasteZineBlock.defaultProps, cutPasteZineBlock.getLayout(cutPasteZineBlock.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof cutPasteZineBlock.defaultProps}) => metadataFor(cutPasteZineBlock.id, cutPasteZineBlock.schema.parse(props))}
+      />
     </Folder>
     <Folder name={kindPolicies.border.folder}>
       <Composition
@@ -316,6 +346,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":8,"seed":1,"transparent":true,"backgroundColor":"#0B0620","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"fit":"window" as const,"shape":"rectangle" as const,"mask":false,"radius":16,"thickness":10,"fill":"solid" as const,"fillColors":["#120A38"],"fillOpacity":0.9,"fillScale":12,"fillSpeed":24,"fillAngle":45,"fillRise":false,"fillLight":0,"strokeMotion":"comets" as const,"strokeColors":["#22D3EE","#E879F9","#A78BFA"],"strokeWidth":4,"dashLength":18,"gapLength":12,"cometSpacing":640,"cometTail":320,"gradientLength":480,"strokeSpeed":160,"strokePulses":1,"strokeCore":0.9,"trackOpacity":0.45,"glow":16,"glowPulses":0,"glowStrength":2.6,"halo":0,"haloColor":"#A78BFA","depth":0,"depthColor":"#A855F7","rimLight":0,"lines":2,"lineGap":4,"outerLineWidth":2,"corners":"brackets" as const,"cornerSize":28,"cornerGap":6,"gemSize":14,"cornerPulses":1,"titleBarHeight":0,"titleBarColor":"#E879F9","titleBarLineWidth":2,"titleButtonSize":0,"titleButtonGap":7,"titleButtonInset":12,"titleButtonColors":["#22D3EE","#E879F9","#A78BFA"],"ornaments":"none" as const,"ornamentColors":["#CFC6E4","#F6EFD8","#E8963C"],"ornamentSize":48,"ornamentScale":1,"ornamentReach":0,"ornamentOpenSides":[],"lightning":0}}
         {...getCompositionMetadata(border.defaultProps, border.getLayout(border.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof border.defaultProps}) => metadataFor(border.id, border.schema.parse(props))}
+      />
+      <Composition
+        id="CutPasteZineFrame"
+        component={cutPasteZineFrame.component}
+        schema={cutPasteZineFrame.schema}
+        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#1F4F43","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"copies":4 as const,"ornamentOpenSides":[],"fit":"window" as const,"shape":"rectangle" as const,"mask":false,"radius":0}}
+        {...getCompositionMetadata(cutPasteZineFrame.defaultProps, cutPasteZineFrame.getLayout(cutPasteZineFrame.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof cutPasteZineFrame.defaultProps}) => metadataFor(cutPasteZineFrame.id, cutPasteZineFrame.schema.parse(props))}
       />
     </Folder>
     {/* Vertical overlays: the kind's fixed 1080×1920 screen, passed explicitly (the default is 1920×1080). */}

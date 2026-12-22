@@ -138,7 +138,7 @@ export type PageOptions = {
   pad?: number;
   /** The photograph's screen. */
   pitch?: number;
-  /** The photograph went through the photocopier too: its dots clog, and it changes with the copy. */
+  /** The photograph went through the photocopier too: its dots clog, its rule is gone, and it changes with the copy. */
   copied?: boolean;
 };
 /** A page: a headline over the columns, one photograph across the first ones, hairlines between columns. */
@@ -158,8 +158,8 @@ export const page = (sketch: Sketch, w: number, h: number, {cols = 4, k = 4.4, h
     const x = pad + first * (width + gutter), at = {x0: x, y0: top};
     drawn += copied
       ? `<g filter="url(#toner1${sketch.copy})">` + halftone(sketch, photoWidth, photoHeight, photoBlot(sketch, photoWidth, photoHeight, 3), pitch, '#000', at) + '</g>'
-      : halftone(sketch, photoWidth, photoHeight, photoBlot(sketch, photoWidth, photoHeight), pitch, TONER, at);
-    drawn += `<rect x="${f1(x)}" y="${top}" width="${f1(photoWidth)}" height="${photoHeight}" fill="none" stroke="${TONER}" stroke-width=".8"/>`;
+      : halftone(sketch, photoWidth, photoHeight, photoBlot(sketch, photoWidth, photoHeight), pitch, TONER, at) +
+        `<rect x="${f1(x)}" y="${top}" width="${f1(photoWidth)}" height="${photoHeight}" fill="none" stroke="${TONER}" stroke-width=".8"/>`;
   }
   return drawn + `<g fill="none" stroke="${TONER}"><path d="${stems}" stroke-width="${f1(k * 0.3)}"/>` +
     `<path d="${curves}" stroke-width="${f1(k * 0.2)}"/><path d="${rules}" stroke-width=".7"/></g>`;
@@ -247,7 +247,7 @@ export const xerox = (sketch: Sketch, w: number, h: number, fill: string, height
   return sheet(sketch, {w, h, fill, height, ...look, inner});
 };
 
-/** The filters, tiles and gradients every drawing refers to: once per document. */
+/** The filters, tiles and gradients every drawing refers to. */
 export const sharedDefs = () => {
   const sketch = createSketch('', {seed: 77}), {between} = sketch;
   let pale = '', dark = '';
@@ -283,3 +283,5 @@ export const sharedDefs = () => {
   });
   return defs;
 };
+/** The same, ready to go in front of a drawing. */
+export const SHARED_DEFS = `<defs>${sharedDefs()}</defs>`;

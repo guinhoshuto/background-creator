@@ -8,7 +8,7 @@
  */
 
 export type Point = readonly [number, number];
-export type Area = {x: number; y: number; w: number; h: number};
+export type {Rect as Area} from '../shared';
 
 /** One decimal, the precision of every coordinate in the kit. */
 export const f1 = (value: number) => (Math.round(value * 10) / 10).toString();
@@ -122,12 +122,27 @@ export const createSketch = (prefix: string, {seed, copy = 0}: {seed: number; co
   };
 };
 
-export type PieceOptions = {w: number; h: number; seed: number; copy?: number};
+/** The box of a piece, and which of the four photocopies it is. Its seed belongs to the drawing. */
+export type PieceBox = {w: number; h: number; copy?: number};
+/** flat: a file without bleed, which has no room for the shadow of the sheets that lie on nothing. */
+export type FlatBox = PieceBox & {flat?: boolean};
+export type PieceOptions = PieceBox & {seed: number};
 /** One whole piece of the kit with its box at 0,0: the group that carries its own <defs>. */
 export const drawPiece = (name: string, {w, h, seed, copy = 0}: PieceOptions, draw: (sketch: Sketch) => string) => {
   const sketch = createSketch(`${[name, w, h, seed, copy].join('-')}---`, {seed: seed * 1009, copy});
   const body = draw(sketch);
   return `<g><defs>${sketch.defs()}</defs>${body}</g>`;
+};
+
+const KEPT = 8;
+const drawings = new Map<string, unknown>();
+/** Hands back a drawing made a moment ago: it shows for several frames, and takes far longer to make than to find. key: everything it depends on. */
+export const kept = <T>(key: string, draw: () => T): T => {
+  if (!drawings.has(key)) {
+    if (drawings.size >= KEPT) drawings.delete(drawings.keys().next().value!);
+    drawings.set(key, draw());
+  }
+  return drawings.get(key) as T;
 };
 
 // ---- noise: value noise from the sketch's own draws, smooth between the lattice points ----

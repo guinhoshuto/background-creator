@@ -27,9 +27,9 @@ const CASES: Record<string, [number, (s: Sketch) => string]> = {
   'sheet-tilted': [10, (s) => s.at(12.34, -7, -33.5, () => s.at(4, 5, 8, () => paper(s, 180, 170, PAPER.lime, 14)))],
   'rip': [11, (s) => rip(s, [[838, 52], [900, 45], [1010, 49], [1108, 44], [1150, 58], [1100, 72], [985, 69], [900, 74]], rect(820, 36, 350, 48, PAPER.blue), 5, {width: 9, wild: 0.6})],
   'rip-plain': [12, (s) => rip(s, [[838, 52], [900, 45], [1010, 49], [1108, 44], [1150, 58], [1100, 72], [985, 69], [900, 74]], '', 4)],
-  'opening': [13, (s) => opening(s, {x: 52, y: 82, w: 1408, h: 792}, [5, 7, 4, 3], TONER, 5)],
+  'opening': [13, (s) => opening(s, {x: 52, y: 82, width: 1408, height: 792}, [5, 7, 4, 3], TONER, 5)],
   'knife': [14, (s) => knife(s, around(s, 200, 201, 204.2, 31, 0.7, -1.8), PAPER.white, 4)],
-  'ragged': [15, (s) => path(ragged(s, {x: 28, y: 58, w: 308, h: 508}, 77), TONER) + path(areaPath({x: 28, y: 58, w: 308, h: 508}, 8), '#000') + [[0, 0], [100, 100], [400, 900]].map(([x, y]) => away({x: 28, y: 58, w: 308, h: 508}, x, y)).join(' ')],
+  'ragged': [15, (s) => path(ragged(s, {x: 28, y: 58, width: 308, height: 508}, 77), TONER) + path(areaPath({x: 28, y: 58, width: 308, height: 508}, 8), '#000') + [[0, 0], [100, 100], [400, 900]].map(([x, y]) => away({x: 28, y: 58, width: 308, height: 508}, x, y)).join(' ')],
   'tape': [16, (s) => tapeAt(s, 43, 43, 104, -44) + tapeAt(s, 1694, 41, 122, -4, 27)],
   'staple': [17, (s) => s.at(6, 30, 78, () => staple(s, 26)) + staple(s)],
   'halftone': [18, (s) => halftone(s, 120, 80, (x, y) => x / 90 - y / 200, 5.8, '#000', {x0: 3, y0: -4, jitter: 0.07})],
@@ -145,7 +145,7 @@ test('a copied photograph passes through the copier, and only it changes with th
   assert.ok(!draw(0, false).includes('filter='));
   assert.equal(draw(2, true).match(/filter="url\(#toner12\)"/g)?.length, 1);
   assert.equal(draw(2, true).replace('#toner12', '#toner10'), draw(0, true));
-  const rest = (text: string) => text.slice(text.indexOf('fill="none" stroke="#1B191A" stroke-width=".8"'));
+  const rest = (text: string) => text.slice(text.lastIndexOf('<g fill="none" stroke="#1B191A">'));
   assert.equal(rest(draw(0, true)), rest(draw(0, false)), 'the writing stays where it was');
 });
 

@@ -7,6 +7,7 @@ import {HauntedInteriorLoop, hauntedInteriorLoopSchema} from './backgrounds/Haun
 import {KawaiiLoop, kawaiiLoopSchema} from './backgrounds/KawaiiLoop';
 import {CobwebLoop, cobwebLoopSchema} from './backgrounds/CobwebLoop';
 import {ChristmasLoop, christmasLoopSchema} from './backgrounds/ChristmasLoop';
+import {CutPasteZineLoop, cutPasteZineLoopSchema} from './backgrounds/CutPasteZineLoop';
 import {DotGridLoop, dotGridLoopSchema} from './backgrounds/DotGridLoop';
 import {CheckerboardLoop, checkerboardLoopSchema} from './backgrounds/CheckerboardLoop';
 import {TerminalGridLoop, terminalGridLoopSchema} from './backgrounds/TerminalGridLoop';
@@ -23,6 +24,9 @@ import type {AssetKind} from './kinds';
 import {blockCatalogEntry} from './overlays/block';
 import {borderCatalogEntry} from './overlays/border';
 import {chatCatalogEntry} from './overlays/chat';
+import {
+  cutPasteZineBlockCatalogEntry, cutPasteZineChatCatalogEntry, cutPasteZineFrameCatalogEntry,
+} from './overlays/cut-paste-zine';
 import type {AssetLayout} from './overlays/shared/box';
 import type {AssetMotion} from './overlays/shared/motion';
 import {stickerCatalogEntry} from './overlays/stickers';
@@ -190,6 +194,13 @@ export const backgroundCatalog = {
     // Drawn whole by one shader: WebGL2 needs ANGLE in Chrome Headless, like WebGLLoop.
     gl: 'angle',
   },
+  CutPasteZineLoop: {
+    id: 'CutPasteZineLoop',
+    kind: 'background',
+    component: CutPasteZineLoop,
+    schema: cutPasteZineLoopSchema,
+    defaultProps: cutPasteZineLoopSchema.parse({}),
+  },
 } as const satisfies Record<string, CatalogEntry>;
 
 /**
@@ -219,7 +230,8 @@ export type Background = (typeof backgroundCatalog)[BackgroundId];
 /**
  * The overlay kinds: one parametric composition per sized kind; the vertical kind (fixed
  * 1080×1920) has its frame, its safe-zone guide and two QA-only interface mocks; the sticker kind
- * (fixed 304×304) has one loose sticker.
+ * (fixed 304×304) has one loose sticker. A kit whose pieces are drawn whole, not set by parameters,
+ * brings compositions of its own, one per kind (Cut and Paste Zine).
  */
 export const overlayCatalog = {
   ChatLoop: chatCatalogEntry,
@@ -231,6 +243,9 @@ export const overlayCatalog = {
   LiveUiMock: liveUiMockCatalogEntry,
   FeedUiMock: feedUiMockCatalogEntry,
   StickerLoop: stickerCatalogEntry,
+  CutPasteZineChat: cutPasteZineChatCatalogEntry,
+  CutPasteZineBlock: cutPasteZineBlockCatalogEntry,
+  CutPasteZineFrame: cutPasteZineFrameCatalogEntry,
 } as const satisfies Record<string, CatalogEntry>;
 
 /** Every composition of every kind: the backgrounds, then the overlays. */
