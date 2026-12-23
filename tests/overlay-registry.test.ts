@@ -41,9 +41,11 @@ const sizePatch = sizeProps;
 
 test('overlays: the catalog registers each composition with its kind, and each sized one with a layout', () => {
   assert.deepEqual(overlays.map((entry) => [entry.id, entry.kind]), [
-    ['ChatLoop', 'chat'], ['BlockLoop', 'block'], ['BorderLoop', 'border'],
+    ['ChatLoop', 'chat'], ['BlockLoop', 'block'], ['BorderLoop', 'border'], ['StampFrameLoop', 'border'], ['AirmailLoop', 'chat'], ['ParcelTagLoop', 'block'],
     ['LiveFrameLoop', 'vertical'], ['PrismaticPopLoop', 'vertical'], ['SafeZoneGuide', 'vertical'], ['LiveUiMock', 'vertical'], ['FeedUiMock', 'vertical'],
-    ['StickerLoop', 'sticker'],
+    ['StickerLoop', 'sticker'], ['LooseStampLoop', 'sticker'],
+    ['CornerStoreChat', 'chat'], ['CornerStoreBlock', 'block'], ['CornerStoreFrame', 'border'], ['CornerStoreSticker', 'sticker'],
+    ['SundayGrooveChat', 'chat'], ['SundayGrooveBlock', 'block'], ['SundayGrooveFrame', 'border'], ['SundayGrooveSticker', 'sticker'],
     ['CutPasteZineChat', 'chat'], ['CutPasteZineBlock', 'block'], ['CutPasteZineFrame', 'border'],
   ]);
   // Only a composition of a kit's own may skip the themes' presets.
@@ -82,7 +84,7 @@ test('overlays: every theme preset passes the strict schema, without fixing a si
 
 test('overlays: a kit\'s own composition takes every size of its kind by its id alone', () => {
   const themed = sized.filter((entry) => THEMED_COMPOSITIONS.includes(entry.id));
-  assert.equal(themed.length, 3);
+  assert.equal(themed.length, 12);
   for (const entry of themed) {
     for (const size of sizesForKind(entry.kind)) {
       const result = entry.schema.strict().safeParse(sizePatch(size));
@@ -155,7 +157,7 @@ test('overlays: the vertical kind opens at 1080×1920, without a box layout, nam
 // Dies with: F1-11 (the StickerLoop entry claims the vertical kind, so it opens at 1080×1920).
 test('overlays: the sticker kind opens at 304×304, without a box layout, named sticker, and refuses --size and --seed', () => {
   const root = RemotionRoot();
-  assert.deepEqual(stickers.map((entry) => entry.id), ['StickerLoop']);
+  assert.deepEqual(stickers.map((entry) => entry.id), ['StickerLoop', 'LooseStampLoop', 'CornerStoreSticker', 'SundayGrooveSticker']);
   for (const entry of stickers) {
     assert.equal(getLayoutOf(entry), null, `${entry.id}: the canvas is the kind's, not a box's`);
     assert.deepEqual(entry.schema.parse({}), entry.defaultProps, entry.id);

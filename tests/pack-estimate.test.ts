@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
-import {estimateFile, estimateText} from '../scripts/pack-estimate';
+import {estimateFile, estimateSeconds, estimateText} from '../scripts/pack-estimate';
 import {existingManifestFile, parsePackManifest, planPack, realPackDeps, type PlannedFile} from '../scripts/pack-plan';
 
 const planned = (extra: Partial<PlannedFile> = {}): PlannedFile => ({
@@ -33,6 +33,18 @@ test('estimate: one file lands near the files measured on 2026-09-26', () => {
   assert.ok(still.bytes > 0.1e6 && still.bytes < 2e6, `${still.bytes} bytes`);
   assert.ok(still.seconds > 0.5 && still.seconds < 10, `${still.seconds} s`);
   assert.equal(estimateFile(planned({format: 'mov'})), null);
+});
+
+test('estimate: the time of an MP4 comes from the renders of 2026-12-21 and 22, and a MOV has none', () => {
+  // 1920×1080: 8 s took 167, 192, 193 and 438 s; 12 s took 506 and 543 s.
+  const eight = estimateSeconds(planned({format: 'mp4', frames: 480}))!;
+  const twelve = estimateSeconds(planned({format: 'mp4', frames: 720}))!;
+  assert.ok(eight > 192 && eight < 438, `${eight} s`);
+  assert.ok(twelve > 400 && twelve < 550, `${twelve} s`);
+  assert.equal(estimateSeconds(planned({format: 'mov'})), null);
+  // The other formats keep the pack's estimate, and a pack still names an MP4 instead of guessing its bytes.
+  for (const format of ['webm', 'gif', 'png'] as const) assert.equal(estimateSeconds(planned({format})), estimateFile(planned({format}))!.seconds);
+  assert.equal(estimateFile(planned({format: 'mp4'})), null);
 });
 
 test('estimate: the halloween-midnight kit comes to about the measured 1 GiB and 2 h, per variant', () => {

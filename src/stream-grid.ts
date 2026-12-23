@@ -180,6 +180,10 @@ export const LAYOUT_OPEN_SIDES = Object.fromEntries(Object.entries(LAYOUT_SLOTS)
 export type SceneLayer = {size: string; variant?: string; x: number; y: number};
 export type StreamScene = {out: string; layers: SceneLayer[]};
 
+/** The pack variant of a scene's game, its camera, its chat and each of its bars, left to right; undefined is the ornamented piece. */
+type SceneVariants = {game?: string; cam: string | undefined; chat: string | undefined; bars: readonly (string | undefined)[]};
+const PLAIN_VARIANTS: SceneVariants = {cam: 'plain', chat: 'plain', bars: ['plain', 'plain', 'plain']};
+
 const at = (size: keyof typeof LAYOUT_SIZES, slot: GridSlot, variant?: string): SceneLayer =>
   ({size, ...(variant === undefined ? {} : {variant}), x: slot.box.x, y: slot.box.y});
 
@@ -187,16 +191,18 @@ const at = (size: keyof typeof LAYOUT_SIZES, slot: GridSlot, variant?: string): 
  * The qa:kit scenes on a grid, its cam and the chat under it by their sizes. One piece keeps its
  * ornaments, the big window (the game, or the camera of a Just Chatting stream), whose star faces
  * the margin at full size, and the others are plain, so a scene never stacks ornaments on every
- * frame.
+ * frame. A kit whose approved scene differs says so in `variants`, never in a position.
  */
-const gridScenes = (layout: StreamGrid, camSize: keyof typeof LAYOUT_SIZES, chatSize: keyof typeof LAYOUT_SIZES): StreamScene[] => [
+const gridScenes = (
+  layout: StreamGrid, camSize: keyof typeof LAYOUT_SIZES, chatSize: keyof typeof LAYOUT_SIZES, variants: SceneVariants = PLAIN_VARIANTS,
+): StreamScene[] => [
   {out: 'mock-chatting', layers: [
-    at('layout-game', layout.game), at('layout-chat-tall', layout.chatTall, 'plain'),
-    ...layout.bars.map((bar) => at('layout-bar', bar, 'plain')),
+    at('layout-game', layout.game, variants.game), at('layout-chat-tall', layout.chatTall, variants.chat),
+    ...layout.bars.map((bar, index) => at('layout-bar', bar, variants.bars[index])),
   ]},
   {out: 'mock-gameplay', layers: [
-    at('layout-game', layout.game), at(camSize, layout.cam, 'plain'), at(chatSize, layout.chat, 'plain'),
-    ...layout.bars.map((bar) => at('layout-bar', bar, 'plain')),
+    at('layout-game', layout.game, variants.game), at(camSize, layout.cam, variants.cam), at(chatSize, layout.chat, variants.chat),
+    ...layout.bars.map((bar, index) => at('layout-bar', bar, variants.bars[index])),
   ]},
 ];
 
@@ -205,3 +211,22 @@ export const GRID_SCENES = gridScenes(STREAM_LAYOUT, 'layout-cam', 'layout-chat'
 
 /** The scenes of every new kit, with the 16:9 cam. */
 export const GRID_SCENES_16X9 = gridScenes(STREAM_LAYOUT_16X9, 'layout-cam-16x9', 'layout-chat-lg');
+
+/**
+ * The scenes of a kit that sells its bar in three colors (corner-store, owner, 2026-12-22): one bar of
+ * each, and the camera ornamented too, since its arm and the game's awning both hang from the scene's
+ * ceiling.
+ */
+export const GRID_SCENES_BAR_COLORS = gridScenes(STREAM_LAYOUT_16X9, 'layout-cam-16x9', 'layout-chat-lg',
+  {cam: undefined, chat: 'plain', bars: ['plain', 'green-plain', 'cream-plain']});
+
+/** The same scenes for a kit drawn in one look, without plain twins: its bars in the three papers of Pen Pal Post. */
+export const ONE_LOOK_SCENES = gridScenes(STREAM_LAYOUT_16X9, 'layout-cam-16x9', 'layout-chat-lg',
+  {cam: undefined, chat: undefined, bars: [undefined, 'gold', 'sky']});
+
+/**
+ * The scenes of a kit whose every file names its color scheme (sunday-groove, the owner's SG-01, 2026-12-22): the
+ * first scheme whole, every piece with its ornaments, and a bar in each of its tones, cool, main and warm.
+ */
+export const SCHEME_SCENES = gridScenes(STREAM_LAYOUT_16X9, 'layout-cam-16x9', 'layout-chat-lg',
+  {game: 'orange-teal', cam: 'orange-teal', chat: 'orange-teal', bars: ['cool-orange-teal', 'orange-teal', 'warm-orange-teal']});

@@ -15,7 +15,7 @@ The first render may download the Chrome Headless Shell Remotion uses. For GIF a
 
 ## Quick start
 
-Pick a composition in the Studio and edit its properties in the side panel. Compositions live in four folders, one per [asset kind](docs/asset-kinds-and-sizes.md): `backgrounds` (full-screen loops), `chat` (`ChatLoop`), `text-boxes` (`BlockLoop`) and `borders` (`BorderLoop`). The full list is in [Compositions](docs/parameters-and-presets.md#compositions); `npm run render:webm -- --list` prints it with every size.
+Pick a composition in the Studio and edit its properties in the side panel. Compositions live in four folders, one per [asset kind](docs/asset-kinds-and-sizes.md): `backgrounds` (full-screen loops), `chat` (`ChatLoop`), `text-boxes` (`BlockLoop`) and `borders` (`BorderLoop`); the Corner Store and Sunday Groove overlays sit beside them. The full list is in [Compositions](docs/parameters-and-presets.md#compositions); `npm run render:webm -- --list` prints it with every size.
 
 Export with the official commands, which apply the quality presets:
 
@@ -24,6 +24,7 @@ npm run render:mp4 -- HalloweenLoop --props presets/halloween-midnight.json
 npm run render:webm -- ParticleLoop --props presets/particles-alpha.json --duration 12 --seed 2026
 npm run render:webm -- ChatLoop --props presets/chat-neon.json --size chat-standard
 npm run render:png -- BorderLoop --props presets/border-pastel.json --size webcam-square --frame 120
+npm run render:proof -- .cache/my-task/proof.json   # a list of short videos in one turn of the render queue
 npm run render:pack -- halloween-midnight --dry-run
 npm run zip:pack -- halloween-midnight
 ```
@@ -50,6 +51,7 @@ Backgrounds, one doc each:
 | [Wuthering Waves: Azure Lotus](docs/themes/wuthering-waves.md) | `WutheringWavesLoop` |
 | [Watercolor: pigment flow](docs/themes/watercolor.md) | `WatercolorLoop` |
 | [Galaxy: the galaxy print](docs/themes/galaxy.md) | `GalaxyLoop` |
+| [Groove: seventies wallpaper](docs/themes/groove.md) | `GrooveLoop` |
 | [Halloween: autumn night](docs/themes/halloween-autumn-night.md) | `HalloweenLoop` |
 | [Halloween: haunted mansion](docs/themes/halloween-haunted-mansion.md) | `HauntedMansionLoop` |
 | [Halloween: mansion interior](docs/themes/halloween-mansion-interior.md) | `HauntedInteriorLoop` |
@@ -61,6 +63,9 @@ Backgrounds, one doc each:
 | [Terminal grid: sand screen](docs/themes/terminal-grid.md) | `TerminalGridLoop` |
 | [Checkerboard: moving board](docs/themes/checkerboard.md) | `CheckerboardLoop` |
 | [Sticker Pop: paper stickers](docs/themes/sticker-pop.md) | `StickerStageLoop` |
+| [Pen Pal Post: stamps, letters and parcel tags](docs/themes/pen-pal-post.md) | `PenPalCrowdLoop`, `PenPalMapLoop` |
+| [Corner Store: comic-ink shop](docs/themes/corner-store.md), with its overlays | `CornerStoreLoop` |
+| [Sunday Groove: seventies listening room](docs/themes/sunday-groove.md), with its overlays | `SundayGrooveLoop` |
 | [Cut and Paste Zine: scissors, tape and a photocopier](docs/themes/cut-paste-zine.md) | `CutPasteZineLoop` |
 | [WebGL: shader experiments](docs/themes/webgl.md) | `WebGLLoop` |
 | [Wildfire smoke: backlit plumes](docs/themes/wildfire-smoke.md) | `WildfireSmokeLoop` |
@@ -117,3 +122,4 @@ Backgrounds, one doc each:
 - **A wall-clock budget in a test fails under the parallel `npm test`.** In `tests/overlay-engine.test.ts`, the test «Fog and damask» gives 60 fog frames 1 s: on 2026-11-05 the full run, at a load of 14 on 8 cores, took 3.3 s there, and the same test alone took 13 to 17 ms. Run the failing test alone (`npx tsx --test --test-name-pattern=<name> tests/<file>.test.ts`) before calling it a regression. A new cost test measures CPU time (`process.cpuUsage()`), which another session's load stretches far less than the clock.
 - **A test can match a helper's message.** `tests/circle.test.ts` asserts that `assertSeamVelocity` (`tests/helpers/scene-scans.ts`) throws with a message matching a regex. On 2026-12-13 the #32 rename ran in batches: one translated the helper's message, another the test, each batch's files passed alone, and only the full `npm test` failed. Before changing a message in `tests/helpers/`, `git grep` the tests for a regex that matches it; a text-only change split across files still ends with the full run.
 - **The Tokyo model is ignored by git and differs between checkouts.** `public/tokyo/` (the `tokyo-city.glb` that `TokyoFutureLoop` loads, its `.blend` and the two JSON files) is built by `npm run build:tokyo` and never committed, so each checkout keeps whatever it built last. On 2026-11-30 the main checkout had the `tokyo-city.glb` of 2026-10-19 (7,511,356 B), from before `e749870` took the central footbridge out, while the `seadragon` worktree had the one of 2026-10-20 (12,195,728 B): the same commit rendered two different streets. The model the owner approved on 2026-11-30 has sha256 `e7c6e461502fce463a9232a112e3e5aeef4640fe1142d912e3b7e519ef691859`. Before a pack render or a gate of this background, compare `shasum -a 256 public/tokyo/organic/tokyo-city.glb` with it, and copy that model over or rebuild when they differ (a rebuild changes the sha: record the new one here).
+- A StreamElements widget draws with a kit's own code: esbuild bundles the drawing modules with the schema, Remotion and shared imports stubbed (28 KB for Corner Store, `tools/build-art.mjs` in se-corner-store), so nothing is redrawn.

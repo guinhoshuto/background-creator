@@ -5,7 +5,7 @@ import {reachOrnamentFrame} from '../src/overlays/shared/ornaments/frame';
 import type {OrnamentFrame} from '../src/overlays/shared/ornaments/types';
 import {getSize, sizeProps} from '../src/sizes';
 import {
-  CAM_16X9, CAM_4X3, GRID_REACH, GRID_SCENES, GRID_SCENES_16X9, LAYOUT_OPEN_SIDES, LAYOUT_ORNAMENT_REACH, LAYOUT_SIZES, STREAM_GRID,
+  CAM_16X9, CAM_4X3, GRID_REACH, GRID_SCENES, GRID_SCENES_16X9, GRID_SCENES_BAR_COLORS, LAYOUT_OPEN_SIDES, LAYOUT_ORNAMENT_REACH, LAYOUT_SIZES, SCHEME_SCENES, STREAM_GRID,
   STREAM_LAYOUT, STREAM_LAYOUT_16X9, streamGrid,
   type GridRect, type GridSlot, type StreamGrid,
 } from '../src/stream-grid';
@@ -123,6 +123,33 @@ test('stream grid: the qa:kit scenes put each piece on its slot, one ornamented 
     assert.deepEqual(scenes[0]!.layers.slice(0, 2).map((layer) => layer.size), ['layout-game', 'layout-chat-tall']);
     assert.deepEqual(scenes[1]!.layers.slice(0, 3).map((layer) => layer.size), ['layout-game', cam, chat]);
   }
+});
+
+// Dies with (mutations-K1.json): the camera of the three-color scenes plain, and their bars all red.
+test('stream grid: the scenes of a kit with three bar colors change only which pieces they pick, never where', () => {
+  const where = (scenes: typeof GRID_SCENES) => scenes.map(({out, layers}) => ({out, layers: layers.map(({size, x, y}) => ({size, x, y}))}));
+  assert.deepEqual(where(GRID_SCENES_BAR_COLORS), where(GRID_SCENES_16X9));
+  const picks = (scenes: typeof GRID_SCENES) => scenes.map(({layers}) => layers.map(({size, variant}) => (variant === undefined ? size : `${size}:${variant}`)));
+  assert.deepEqual(picks(GRID_SCENES_BAR_COLORS), [
+    ['layout-game', 'layout-chat-tall:plain', 'layout-bar:plain', 'layout-bar:green-plain', 'layout-bar:cream-plain'],
+    ['layout-game', 'layout-cam-16x9', 'layout-chat-lg:plain', 'layout-bar:plain', 'layout-bar:green-plain', 'layout-bar:cream-plain'],
+  ]);
+  const plainBars = ['layout-bar:plain', 'layout-bar:plain', 'layout-bar:plain'];
+  assert.deepEqual(picks(GRID_SCENES_16X9), [
+    ['layout-game', 'layout-chat-tall:plain', ...plainBars], ['layout-game', 'layout-cam-16x9:plain', 'layout-chat-lg:plain', ...plainBars]]);
+  assert.deepEqual(picks(GRID_SCENES), [
+    ['layout-game', 'layout-chat-tall:plain', ...plainBars], ['layout-game', 'layout-cam:plain', 'layout-chat:plain', ...plainBars]]);
+});
+
+// Dies with (mutations-K1.json): the scheme scenes' bars all in the main tone, two tones swapped, a plain game, camera or chat.
+test('stream grid: the scenes of a kit whose files name their color put the whole first color on the same slots, a bar in each tone', () => {
+  const where = (scenes: typeof GRID_SCENES) => scenes.map(({out, layers}) => ({out, layers: layers.map(({size, x, y}) => ({size, x, y}))}));
+  assert.deepEqual(where(SCHEME_SCENES), where(GRID_SCENES_16X9));
+  const bars = ['layout-bar:cool-orange-teal', 'layout-bar:orange-teal', 'layout-bar:warm-orange-teal'];
+  assert.deepEqual(SCHEME_SCENES.map(({layers}) => layers.map(({size, variant}) => `${size}:${variant}`)), [
+    ['layout-game:orange-teal', 'layout-chat-tall:orange-teal', ...bars],
+    ['layout-game:orange-teal', 'layout-cam-16x9:orange-teal', 'layout-chat-lg:orange-teal', ...bars],
+  ]);
 });
 
 // Dies with: G-12 the limit's left side moved out by the reach instead of in, G-15 the top band starting at the outline,

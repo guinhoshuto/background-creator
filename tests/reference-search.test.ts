@@ -136,6 +136,36 @@ const fakeFetchEffects = (responses: Record<string, unknown>, images: Record<str
   return {effects, written, downloads, pauses};
 };
 
+// The body Commons sent with a 200 on 2026-12-21, when its search index was overloaded.
+const COMMONS_BUSY = {error: {code: 'cirrussearch-too-busy-error', info: 'Search is currently too busy. Please try again later.'}};
+
+test('a Commons error inside a 200 is a query not answered, never a search that found nothing', async () => {
+  const http: Http = {
+    getJson: async (url) => url.includes('busy') ? COMMONS_BUSY : url.includes('empty') ? {batchcomplete: ''} : COMMONS_SEARCH,
+    getBytes: async () => assert.fail('a search downloads nothing'),
+  };
+  const results = await searchReferences(['busy', 'empty', 'galaxy'], {sources: ['commons'], limit: 8, width: 1600, licenses: ['pdm', 'by']}, http, async () => {});
+  assert.deepEqual(results.map(({error}) => error), [COMMONS_BUSY.error.info, undefined, undefined]);
+  assert.equal(results[2].kept.length, 2, 'the queries after the refused one still run');
+  const text = formatSearch(results, ['pdm', 'by']).split('\n');
+  assert.deepEqual(text.slice(0, 4), [
+    '== busy (commons)', '  (not answered: Search is currently too busy. Please try again later. Run this query again.)',
+    '== empty (commons)', '  (nothing with an allowed licence)',
+  ]);
+});
+
+test('fetch refuses an item Commons did not answer, with its message, and goes on to the next', async () => {
+  const written: string[] = [];
+  const outcome = await fetchReferences([{name: 'one', commons: 'File:Busy.jpg'}, {name: 'two', commons: 'File:Ok.jpg'}],
+    {outDir: '/refs', width: 1600, licenses: ['by'], overwrite: false}, {
+      getJson: async (url) => url.includes('Busy') ? COMMONS_BUSY : commonsFile('File:Ok.jpg', 'CC BY 4.0', 'https://upload.example/ok.jpg'),
+      getBytes: async () => ({bytes: new Uint8Array([1]), type: 'image/jpeg'}),
+      pause: async () => {}, exists: () => false, writeFile: (file) => { written.push(file); },
+    });
+  assert.deepEqual(outcome.refused, [{name: 'one', why: 'Commons did not answer: Search is currently too busy. Please try again later.'}]);
+  assert.deepEqual(written, ['/refs/two.jpg']);
+});
+
 test('fetch downloads only allowed licences, as images, and never over an existing file', async () => {
   const responses = {
     'Spiral_free': commonsFile('File:Spiral free.jpg', 'Public domain', 'https://upload.example/free.jpg'),

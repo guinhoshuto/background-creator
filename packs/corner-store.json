@@ -1,0 +1,211 @@
+{
+  "name": "corner-store",
+  "version": 1,
+  "archiveFolder": "Corner Store",
+  "profile": "delivery",
+  "items": [
+    {
+      "composition": "CornerStoreLoop",
+      "preset": "corner-store-background",
+      "formats": ["webm", "png"],
+      "variant": "store"
+    },
+    {
+      "composition": "CornerStoreLoop",
+      "preset": "corner-store-waiting",
+      "formats": ["webm", "png"],
+      "variant": "waiting"
+    },
+    {
+      "composition": "CornerStoreLoop",
+      "preset": "corner-store-break",
+      "formats": ["webm", "png"],
+      "variant": "break"
+    },
+    {
+      "composition": "CornerStoreLoop",
+      "preset": "corner-store-ending",
+      "formats": ["webm", "png"],
+      "variant": "ending"
+    },
+    {
+      "composition": "CornerStoreChat",
+      "preset": "corner-store-chat",
+      "sizes": ["chat-compact", "chat-standard", "chat-tall", "chat-column", "chat-vertical", "layout-chat-lg", "layout-chat-tall"],
+      "formats": ["webm", "png"]
+    },
+    {
+      "composition": "CornerStoreChat",
+      "preset": "corner-store-chat",
+      "sizes": ["chat-compact", "chat-standard", "chat-tall", "chat-column", "chat-vertical", "layout-chat-lg", "layout-chat-tall"],
+      "formats": ["webm", "png"],
+      "props": {"ornaments": "none"},
+      "variant": "plain"
+    },
+    {
+      "composition": "CornerStoreBlock",
+      "preset": "corner-store-block",
+      "sizes": ["label-sm", "label", "lower-third", "title", "card", "square", "list", "circle-sm", "circle", "circle-lg", "layout-bar"],
+      "formats": ["webm", "png"]
+    },
+    {
+      "composition": "CornerStoreBlock",
+      "preset": "corner-store-block",
+      "sizes": ["label-sm", "label", "lower-third", "title", "card", "square", "list", "circle-sm", "circle", "circle-lg", "layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"ornaments": "none"},
+      "variant": "plain"
+    },
+    {
+      "composition": "CornerStoreBlock",
+      "preset": "corner-store-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"tone": "green"},
+      "variant": "green"
+    },
+    {
+      "composition": "CornerStoreBlock",
+      "preset": "corner-store-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"tone": "green", "ornaments": "none"},
+      "variant": "green-plain"
+    },
+    {
+      "composition": "CornerStoreBlock",
+      "preset": "corner-store-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"tone": "cream"},
+      "variant": "cream"
+    },
+    {
+      "composition": "CornerStoreBlock",
+      "preset": "corner-store-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"tone": "cream", "ornaments": "none"},
+      "variant": "cream-plain"
+    },
+    {
+      "composition": "CornerStoreBlock",
+      "preset": "corner-store-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"alert": true, "durationSeconds": 5},
+      "variant": "alert"
+    },
+    {
+      "composition": "CornerStoreBlock",
+      "preset": "corner-store-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"ornaments": "none", "alert": true, "durationSeconds": 5},
+      "variant": "alert-plain"
+    },
+    {
+      "composition": "CornerStoreBlock",
+      "preset": "corner-store-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"tone": "green", "alert": true, "durationSeconds": 5},
+      "variant": "alert-green"
+    },
+    {
+      "composition": "CornerStoreBlock",
+      "preset": "corner-store-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"tone": "green", "ornaments": "none", "alert": true, "durationSeconds": 5},
+      "variant": "alert-green-plain"
+    },
+    {
+      "composition": "CornerStoreBlock",
+      "preset": "corner-store-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"tone": "cream", "alert": true, "durationSeconds": 5},
+      "variant": "alert-cream"
+    },
+    {
+      "composition": "CornerStoreBlock",
+      "preset": "corner-store-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"tone": "cream", "ornaments": "none", "alert": true, "durationSeconds": 5},
+      "variant": "alert-cream-plain"
+    },
+    {
+      "composition": "CornerStoreFrame",
+      "preset": "corner-store-frame",
+      "sizes": ["webcam-16x9", "webcam-16x9-lg", "webcam-4x3", "webcam-square", "webcam-round-sm", "webcam-round", "webcam-round-lg", "webcam-vertical", "gameplay"],
+      "formats": ["webm", "png"]
+    },
+    {
+      "composition": "CornerStoreFrame",
+      "preset": "corner-store-frame",
+      "sizes": ["layout-game"],
+      "formats": ["webm", "png"],
+      "props": {"bleed": 84}
+    },
+    {
+      "composition": "CornerStoreFrame",
+      "preset": "corner-store-frame",
+      "sizes": ["layout-cam-16x9"],
+      "formats": ["webm", "png"],
+      "props": {"bleed": 84}
+    },
+    {
+      "composition": "CornerStoreFrame",
+      "preset": "corner-store-frame",
+      "sizes": ["webcam-16x9", "webcam-16x9-lg", "webcam-4x3", "webcam-square", "webcam-round-sm", "webcam-round", "webcam-round-lg", "webcam-vertical", "gameplay", "fullscreen", "fullscreen-vertical", "layout-game", "layout-cam-16x9"],
+      "formats": ["webm", "png"],
+      "props": {"ornaments": "none"},
+      "variant": "plain"
+    },
+    {
+      "composition": "CornerStoreFrame",
+      "preset": "corner-store-frame-checker",
+      "sizes": ["webcam-16x9", "webcam-16x9-lg", "webcam-4x3", "webcam-square", "webcam-round-sm", "webcam-round", "webcam-round-lg", "webcam-vertical", "layout-cam-16x9"],
+      "formats": ["webm", "png"],
+      "variant": "checker"
+    },
+    {
+      "composition": "CornerStoreFrame",
+      "preset": "corner-store-frame-checker",
+      "sizes": ["webcam-16x9", "webcam-16x9-lg", "webcam-4x3", "webcam-square", "webcam-round-sm", "webcam-round", "webcam-round-lg", "webcam-vertical", "layout-cam-16x9"],
+      "formats": ["webm", "png"],
+      "props": {"ornaments": "none"},
+      "variant": "checker-plain"
+    },
+    {
+      "composition": "CornerStoreSticker",
+      "preset": "corner-store-sticker",
+      "formats": ["webm", "png"],
+      "props": {"product": "can"},
+      "variant": "can"
+    },
+    {
+      "composition": "CornerStoreSticker",
+      "preset": "corner-store-sticker",
+      "formats": ["webm", "png"],
+      "props": {"product": "onigiri"},
+      "variant": "onigiri"
+    },
+    {
+      "composition": "CornerStoreSticker",
+      "preset": "corner-store-sticker",
+      "formats": ["webm", "png"],
+      "props": {"product": "candy"},
+      "variant": "candy"
+    },
+    {
+      "composition": "CornerStoreSticker",
+      "preset": "corner-store-sticker",
+      "formats": ["webm", "png"],
+      "props": {"product": "orange"},
+      "variant": "orange"
+    }
+  ]
+}

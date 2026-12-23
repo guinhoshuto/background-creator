@@ -1,17 +1,22 @@
 import {GeometricLoop, geometricLoopSchema} from './backgrounds/GeometricLoop';
 import {GradientLoop, gradientLoopSchema} from './backgrounds/GradientLoop';
 import {ParticleLoop, particleLoopSchema} from './backgrounds/ParticleLoop';
+import {GrooveLoop, grooveLoopSchema} from './backgrounds/GrooveLoop';
 import {HalloweenLoop, halloweenLoopSchema} from './backgrounds/HalloweenLoop';
 import {HauntedMansionLoop, hauntedMansionLoopSchema} from './backgrounds/HauntedMansionLoop';
 import {HauntedInteriorLoop, hauntedInteriorLoopSchema} from './backgrounds/HauntedInteriorLoop';
 import {KawaiiLoop, kawaiiLoopSchema} from './backgrounds/KawaiiLoop';
 import {CobwebLoop, cobwebLoopSchema} from './backgrounds/CobwebLoop';
+import {CornerStoreLoop, cornerStoreLoopSchema} from './backgrounds/CornerStoreLoop';
 import {ChristmasLoop, christmasLoopSchema} from './backgrounds/ChristmasLoop';
 import {CutPasteZineLoop, cutPasteZineLoopSchema} from './backgrounds/CutPasteZineLoop';
 import {DotGridLoop, dotGridLoopSchema} from './backgrounds/DotGridLoop';
 import {CheckerboardLoop, checkerboardLoopSchema} from './backgrounds/CheckerboardLoop';
 import {TerminalGridLoop, terminalGridLoopSchema} from './backgrounds/TerminalGridLoop';
 import {SunburstLoop, sunburstLoopSchema} from './backgrounds/SunburstLoop';
+import {PenPalCrowdLoop, penPalCrowdLoopSchema} from './backgrounds/PenPalCrowdLoop';
+import {PenPalMapLoop, penPalMapLoopSchema} from './backgrounds/PenPalMapLoop';
+import {SundayGrooveLoop, sundayGrooveLoopSchema} from './backgrounds/SundayGrooveLoop';
 import {StickerStageLoop, stickerStageLoopSchema} from './backgrounds/StickerStageLoop';
 import {VaporwaveLoop, vaporwaveLoopSchema} from './backgrounds/VaporwaveLoop';
 import {WebGLLoop, webglLoopSchema} from './backgrounds/WebGLLoop';
@@ -24,6 +29,13 @@ import type {AssetKind} from './kinds';
 import {blockCatalogEntry} from './overlays/block';
 import {borderCatalogEntry} from './overlays/border';
 import {chatCatalogEntry} from './overlays/chat';
+import {airmailCatalogEntry, looseStampCatalogEntry, parcelTagCatalogEntry, stampFrameCatalogEntry} from './overlays/post';
+import {
+  cornerStoreBlockCatalogEntry, cornerStoreChatCatalogEntry, cornerStoreFrameCatalogEntry, cornerStoreStickerCatalogEntry,
+} from './overlays/corner-store';
+import {
+  sundayGrooveBlockCatalogEntry, sundayGrooveChatCatalogEntry, sundayGrooveFrameCatalogEntry, sundayGrooveStickerCatalogEntry,
+} from './overlays/sunday-groove';
 import {
   cutPasteZineBlockCatalogEntry, cutPasteZineChatCatalogEntry, cutPasteZineFrameCatalogEntry,
 } from './overlays/cut-paste-zine';
@@ -100,6 +112,20 @@ export const backgroundCatalog = {
     component: StickerStageLoop,
     schema: stickerStageLoopSchema,
     defaultProps: stickerStageLoopSchema.parse({}),
+  },
+  PenPalCrowdLoop: {
+    id: 'PenPalCrowdLoop',
+    kind: 'background',
+    component: PenPalCrowdLoop,
+    schema: penPalCrowdLoopSchema,
+    defaultProps: penPalCrowdLoopSchema.parse({}),
+  },
+  PenPalMapLoop: {
+    id: 'PenPalMapLoop',
+    kind: 'background',
+    component: PenPalMapLoop,
+    schema: penPalMapLoopSchema,
+    defaultProps: penPalMapLoopSchema.parse({}),
   },
   VaporwaveLoop: {
     id: 'VaporwaveLoop',
@@ -194,6 +220,31 @@ export const backgroundCatalog = {
     // Drawn whole by one shader: WebGL2 needs ANGLE in Chrome Headless, like WebGLLoop.
     gl: 'angle',
   },
+  CornerStoreLoop: {
+    id: 'CornerStoreLoop',
+    kind: 'background',
+    component: CornerStoreLoop,
+    schema: cornerStoreLoopSchema,
+    defaultProps: cornerStoreLoopSchema.parse({}),
+  },
+  GrooveLoop: {
+    id: 'GrooveLoop',
+    kind: 'background',
+    component: GrooveLoop,
+    schema: grooveLoopSchema,
+    defaultProps: grooveLoopSchema.parse({}),
+    // Drawn whole by one shader: WebGL2 needs ANGLE in Chrome Headless, like WebGLLoop.
+    gl: 'angle',
+  },
+  SundayGrooveLoop: {
+    id: 'SundayGrooveLoop',
+    kind: 'background',
+    component: SundayGrooveLoop,
+    schema: sundayGrooveLoopSchema,
+    defaultProps: sundayGrooveLoopSchema.parse({}),
+    // Its wallpaper is GrooveLoop's shader.
+    gl: 'angle',
+  },
   CutPasteZineLoop: {
     id: 'CutPasteZineLoop',
     kind: 'background',
@@ -220,6 +271,8 @@ export type CatalogEntry = {
   getMotion?(props: never): AssetMotion;
   /** The props of the still mask that goes with a file (a window border's OBS mask), or null. */
   getMask?(props: never): Record<string, unknown> | null;
+  /** The composition that draws that mask, when it is not this one: a frame drawn on its own borrows BorderLoop's. */
+  maskComposition?: 'BorderLoop';
   /** A QA aid (an app interface mock), never a product: the pack planner refuses it. */
   qaOnly?: true;
 };
@@ -228,21 +281,34 @@ export type BackgroundId = keyof typeof backgroundCatalog;
 export type Background = (typeof backgroundCatalog)[BackgroundId];
 
 /**
- * The overlay kinds: one parametric composition per sized kind; the vertical kind (fixed
+ * The overlay kinds: one parametric composition per sized kind, plus the boxes Pen Pal Post draws on
+ * its own (StampFrameLoop, AirmailLoop, ParcelTagLoop); the vertical kind (fixed
  * 1080×1920) has its frame, its safe-zone guide and two QA-only interface mocks; the sticker kind
  * (fixed 304×304) has one loose sticker. A kit whose pieces are drawn whole, not set by parameters,
- * brings compositions of its own, one per kind (Cut and Paste Zine).
+ * brings compositions of its own, one per kind (Corner Store, Sunday Groove, Cut and Paste Zine).
  */
 export const overlayCatalog = {
   ChatLoop: chatCatalogEntry,
   BlockLoop: blockCatalogEntry,
   BorderLoop: borderCatalogEntry,
+  StampFrameLoop: stampFrameCatalogEntry,
+  AirmailLoop: airmailCatalogEntry,
+  ParcelTagLoop: parcelTagCatalogEntry,
   LiveFrameLoop: liveFrameCatalogEntry,
   PrismaticPopLoop: prismaticPopCatalogEntry,
   SafeZoneGuide: safeZoneGuideCatalogEntry,
   LiveUiMock: liveUiMockCatalogEntry,
   FeedUiMock: feedUiMockCatalogEntry,
   StickerLoop: stickerCatalogEntry,
+  LooseStampLoop: looseStampCatalogEntry,
+  CornerStoreChat: cornerStoreChatCatalogEntry,
+  CornerStoreBlock: cornerStoreBlockCatalogEntry,
+  CornerStoreFrame: cornerStoreFrameCatalogEntry,
+  CornerStoreSticker: cornerStoreStickerCatalogEntry,
+  SundayGrooveChat: sundayGrooveChatCatalogEntry,
+  SundayGrooveBlock: sundayGrooveBlockCatalogEntry,
+  SundayGrooveFrame: sundayGrooveFrameCatalogEntry,
+  SundayGrooveSticker: sundayGrooveStickerCatalogEntry,
   CutPasteZineChat: cutPasteZineChatCatalogEntry,
   CutPasteZineBlock: cutPasteZineBlockCatalogEntry,
   CutPasteZineFrame: cutPasteZineFrameCatalogEntry,
@@ -271,6 +337,9 @@ export const getMotionOf = (asset: CatalogEntry): ((props: Record<string, unknow
 /** The mask props that go with a composition's file (see CatalogEntry.getMask); null when it has none. */
 export const getMaskOf = (asset: CatalogEntry): ((props: Record<string, unknown>) => Record<string, unknown> | null) | null =>
   asset.getMask ? (asset.getMask as (props: Record<string, unknown>) => Record<string, unknown> | null) : null;
+
+/** The composition that draws that mask, when it is not the frame's own (see CatalogEntry.maskComposition). */
+export const getMaskCompositionOf = (asset: CatalogEntry): string | undefined => asset.maskComposition;
 
 /** Whether a composition is a QA aid that never ships (see CatalogEntry.qaOnly). */
 export const isQaOnly = (asset: CatalogEntry): boolean => asset.qaOnly === true;
