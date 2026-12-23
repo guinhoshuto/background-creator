@@ -37,6 +37,8 @@ const fold = (s: Sketch, h: number) => {
   s.define(`<linearGradient id="${left}">${stop(0, 0)}${stop(1, 0.42)}</linearGradient><linearGradient id="${right}">${stop(0, 0.34)}${stop(0.25, 0.12)}${stop(1, 0)}</linearGradient>`);
   return rect(PAGE.width - 46, 0, 46, h, `url(#${left})`) + rect(PAGE.width, 0, 60, h, `url(#${right})`);
 };
+/** Paper under the fold: each page is cut up to 2.2 px off, and the sheets below would show as a line of blue and pink between the two. */
+const underFold = (h: number) => rect(PAGE.width - 5, 4, 10, h - 8, PAPER.grey);
 const leftPage = (s: Sketch, w: number, h: number) => sheet(s, {w, h, fill: PAPER.white, height: 6, inner: print(s, 811, w, h, {
   glass: [0, 0, 15, 20], turn: -0.7, variant: 1, dust: 1.4, hairs: 3, body: s.fixed(812, () => {
     const crumple = photoCrumple(s, w - 60, 330, 34);
@@ -54,7 +56,7 @@ const drawZine = (s: Sketch) => {
   const {x, y, width: w, height: h} = PAGE;
   let drawn = s.at(x - 16, y + 18, -2.1, () => paper(s, 2 * w + 8, h, PAPER.blue, 16));
   drawn += s.at(x + 10, y + 2, 0.9, () => torn(s, 2 * w + 14, h + 6, PAPER.pink, 10, {sides: [0, 9, 6, 0]}));
-  drawn += s.at(x, y, -0.6, () => leftPage(s, w, h) + s.at(w, 0, 0, () => rightPage(s, w, h)) + fold(s, h) +
+  drawn += s.at(x, y, -0.6, () => underFold(h) + leftPage(s, w, h) + s.at(w, 0, 0, () => rightPage(s, w, h)) + fold(s, h) +
     s.at(w - 1, 210, 90, () => staple(s, 34)) + s.at(w - 1, h - 236, 90, () => staple(s, 34)));
   drawn += s.at(STRIP.x, STRIP.y, STRIP.turn, () => paper(s, STRIP.width, STRIP.height, PAPER.white, 7, {err: 1.5, calm: true, wild: 0.7, sides: [0, 11, 0, 6]}));
   return drawn + tapeAt(s, 402, 440, 128, -38, 34) + tapeAt(s, 1524, 636, 118, -33, 34);

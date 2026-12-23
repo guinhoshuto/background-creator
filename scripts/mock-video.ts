@@ -39,7 +39,7 @@ export const parseMockNames = (value: string) => {
 
 /**
  * One video per requested mockup, from the pack plan's files. A scene needs the background as
- * .webm, or as .mp4 in a pack that ships its backgrounds without a .webm (sunday-groove), and every layer it names, as .webm or, when the pack ships that piece only as a still, as
+ * .webm, or as .mp4 in a pack that ships its backgrounds without a .webm (sunday-groove, cut-paste-zine), and every layer it names, as .webm or, when the pack ships that piece only as a still, as
  * .png: a layer the pack does not plan, or a .webm whose frame rate or loop differs from the
  * background's, refuses the mockup with the reason (a cut there would jump). A still has no loop.
  */

@@ -8,6 +8,7 @@ import {drawPileSheet, poseSheet} from '../src/backgrounds/cut-paste-zine/mat';
 import {drawingOf, getCutPasteZineScene, WAITING_SHEETS} from '../src/backgrounds/cut-paste-zine/scene';
 import {drawWaiting, WAITING_TEXT} from '../src/backgrounds/cut-paste-zine/waiting';
 import {copyAt} from '../src/overlays/cut-paste-zine/motion';
+import {PAPER} from '../src/overlays/cut-paste-zine/paper';
 import {SHARED_DEFS} from '../src/overlays/cut-paste-zine/print';
 import {contrast, corners, holds, runs, spanOf} from './helpers/paper-areas';
 import {outlinePoints} from './helpers/paper-reach';
@@ -86,6 +87,19 @@ test('waiting: the words lie whole on the strip and read on it', () => {
   assert.ok(strip && spanOf(strip) > 1100 && spanOf(strip) < 1180, 'the words are off the strip');
   assert.ok(contrast('#1B191A', strip[0].fill) >= 12);
   assert.ok(WAITING_TEXT.width * WAITING_TEXT.height > 0.7 * 1140 * 226, 'the strip is used');
+});
+
+test('waiting: page paper lies under the fold, so the blue and pink sheets below never show between the two pages', () => {
+  for (const copy of [0, 1, 2, 3]) {
+    // The first thing drawn in the group of the two pages, over the sheets below and under both pages.
+    const match = /<g transform="translate\(330 128\) rotate\(-0\.6\)"><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="(#\w+)"/.exec(drawWaiting(1, WAITING_SHEETS).zine(copy).body);
+    assert.ok(match, `print ${copy}`);
+    const [x, y, width, height] = match.slice(1, 5).map(Number) as [number, number, number, number];
+    assert.equal(match[5], PAPER.grey);
+    // The fold is at 630 of the pages' 1260×824, and each page is cut up to 2.2 px off: wider than both misses, never past the pages' ends.
+    assert.ok(x <= 630 - 2.2 && x + width >= 630 + 2.2 && x >= 620 && x + width <= 640, `${x} + ${width}`);
+    assert.ok(y >= 2.2 && y <= 6 && y + height <= 824 - 2.2 && y + height >= 824 - 6, `${y} + ${height}`);
+  }
 });
 
 test('waiting: no pile sheet touches the zine, at rest or in the air', () => {
