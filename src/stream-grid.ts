@@ -224,6 +224,10 @@ export const GRID_SCENES_BAR_COLORS = gridScenes(STREAM_LAYOUT_16X9, 'layout-cam
 export const ONE_LOOK_SCENES = gridScenes(STREAM_LAYOUT_16X9, 'layout-cam-16x9', 'layout-chat-lg',
   {cam: undefined, chat: undefined, bars: [undefined, 'gold', 'sky']});
 
+/** The same scenes for Cut and Paste Zine, one look without plain twins too: its bars in newspaper, blue paper and photocopy. */
+export const PAPER_BAR_SCENES = gridScenes(STREAM_LAYOUT_16X9, 'layout-cam-16x9', 'layout-chat-lg',
+  {cam: undefined, chat: undefined, bars: [undefined, 'blue', 'xerox']});
+
 /**
  * The scenes of a kit whose every file names its color scheme (sunday-groove, the owner's SG-01, 2026-12-22): the
  * first scheme whole, every piece with its ornaments, and a bar in each of its tones, cool, main and warm.

@@ -103,6 +103,40 @@ A frame's window is the whole box and stays empty in every drawing, its shadow i
 
 `twitch-panel` has no bleed: the label is drawn 12 px in on every side, without a shadow.
 
+## Positions in OBS
+
+On a 1920×1080 scene, the file's top left corner is the box's corner minus the bleed. The boxes are the grid's (`STREAM_LAYOUT_16X9` in `src/stream-grid.ts`).
+
+| File | Box | Bleed | File at | File size | Area for text in the scene |
+| --- | --- | --- | --- | --- | --- |
+| `layout-game` | (52, 82) 1408×792 | 64 | (−12, 18) | 1536×920 | |
+| `layout-cam-16x9` | (1518, 82) 340×192 | 64 | (1454, 18) | 468×320 | |
+| `layout-chat-lg` | (1506, 320) 364×710 | 32 | (1474, 288) | 428×774 | (1534, 378) 308×508 |
+| `layout-chat-tall` | (1506, 40) 364×990 | 32 | (1474, 8) | 428×1054 | (1534, 100) 308×774 |
+| `layout-bar`, left | (40, 920) 456×112 | 32 | (8, 888) | 520×176 | (70, 971) 310×44 |
+| `layout-bar-blue`, middle | (529, 920) 456×112 | 32 | (497, 888) | 520×176 | (559, 971) 258×44 |
+| `layout-bar-xerox`, right | (1018, 920) 456×112 | 32 | (986, 888) | 520×176 | (1048, 971) 274×44 |
+| `layout-bar-alert-*`, over a bar | the bar's | 48 | 32 px left and 48 px above the bar's box: (−8, 872), (481, 872) or (970, 872) | 552×208 | |
+
+The game capture and the camera go on the boxes, under their frames. The bars fit any of the three places. The area for text of a bar is the slip of the name; the label's is in [Where text goes](#where-text-goes).
+
+## The pack
+
+`npm run render:pack -- cut-paste-zine --dry-run` lists every file: 74, as 36 WebM, 2 MP4, 35 PNG and the PNG of the round mask.
+
+| Files | Variants |
+| --- | --- |
+| Backgrounds, MP4 and PNG | `table`, `waiting` |
+| Chat, in the five usual sizes, `layout-chat-lg` and `layout-chat-tall` | none |
+| Blocks, in the ten usual sizes and `layout-bar` (newspaper) | none |
+| `layout-bar` in the other two papers | `blue`, `xerox` |
+| Alerts on `layout-bar`, 5 s, WebM only (the first frame is empty, so a still would be too) | `alert-pink`, `alert-blue`, `alert-black` |
+| Frames, for the eight `webcam-*` sizes, `gameplay`, `fullscreen`, `fullscreen-vertical`, `layout-game` and `layout-cam-16x9` | none |
+
+The kit has one look, so no piece has a plain twin. The backgrounds have no WebM: they are opaque, and a WebM would carry no alpha. There is no Twitch panel, no 4:3 layout camera and no GIF. In the `qa:kit` scenes the three bars are newspaper, blue paper and photocopy (`PAPER_BAR_SCENES` in `src/stream-grid.ts`).
+
+Three StreamElements widgets (chat, latest events and alerts) ship with the pack and are kept in a repository of their own; they draw the chat sheet, the bars and the alert sheets from this kit's code.
+
 ## Changing a drawing
 
 Each piece was approved as a drawing, and the tests hold the code to it as a string: `tests/cut-paste-zine-art.test.ts` and `-background.test.ts` compare a hash of the markup of every piece, in its four prints, with the one of the approved source (`tests/__snapshots__/cut-paste-zine-*.json`). A change on purpose needs a new look from the owner first, then a new snapshot. `tests/cut-paste-zine-alert.test.ts` does the same with the pink alert: its sheet in the first print and every pose of its 5 seconds. The other prints and the other two sheets have no approved source; the snapshot of the files holds them. `tests/cut-paste-zine-components.test.ts` holds the way from those functions to the file: each component shows the drawing its props and frame ask for, and every named size, both scenes of the background and every print of the zine keep the hash they had when they were last looked at (`UPDATE_SNAPSHOTS=1` writes them again). The waiting screen has no other fingerprint. `tests/cut-paste-zine-pieces.test.ts` measures what every named size draws and fails when paper, tape or shadow leaves the file or enters a window, when a text area is off its slip, or when text on it falls below 12:1 (chat) or 7:1 (blocks).

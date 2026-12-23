@@ -5,7 +5,7 @@ import {reachOrnamentFrame} from '../src/overlays/shared/ornaments/frame';
 import type {OrnamentFrame} from '../src/overlays/shared/ornaments/types';
 import {getSize, sizeProps} from '../src/sizes';
 import {
-  CAM_16X9, CAM_4X3, GRID_REACH, GRID_SCENES, GRID_SCENES_16X9, GRID_SCENES_BAR_COLORS, LAYOUT_OPEN_SIDES, LAYOUT_ORNAMENT_REACH, LAYOUT_SIZES, SCHEME_SCENES, STREAM_GRID,
+  CAM_16X9, CAM_4X3, GRID_REACH, GRID_SCENES, GRID_SCENES_16X9, GRID_SCENES_BAR_COLORS, LAYOUT_OPEN_SIDES, LAYOUT_ORNAMENT_REACH, LAYOUT_SIZES, PAPER_BAR_SCENES, SCHEME_SCENES, STREAM_GRID,
   STREAM_LAYOUT, STREAM_LAYOUT_16X9, streamGrid,
   type GridRect, type GridSlot, type StreamGrid,
 } from '../src/stream-grid';
@@ -241,4 +241,14 @@ test('sticker-pop, and its boxes on the 16:9 cam pair: every ornamented layout p
       }
     }
   }
+});
+
+test('stream grid: the scenes of Cut and Paste Zine put its one look on the same slots, the bars in newspaper, blue paper and photocopy', () => {
+  const where = (scenes: typeof GRID_SCENES) => scenes.map(({out, layers}) => ({out, layers: layers.map(({size, x, y}) => ({size, x, y}))}));
+  assert.deepEqual(where(PAPER_BAR_SCENES), where(GRID_SCENES_16X9));
+  const bars = ['layout-bar:undefined', 'layout-bar:blue', 'layout-bar:xerox'];
+  assert.deepEqual(PAPER_BAR_SCENES.map(({layers}) => layers.map(({size, variant}) => `${size}:${variant}`)), [
+    ['layout-game:undefined', 'layout-chat-tall:undefined', ...bars],
+    ['layout-game:undefined', 'layout-cam-16x9:undefined', 'layout-chat-lg:undefined', ...bars],
+  ]);
 });

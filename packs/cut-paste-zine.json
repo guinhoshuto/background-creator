@@ -1,0 +1,85 @@
+{
+  "name": "cut-paste-zine",
+  "version": 1,
+  "archiveFolder": "Cut and Paste Zine",
+  "profile": "delivery",
+  "items": [
+    {
+      "composition": "CutPasteZineLoop",
+      "preset": "cut-paste-zine-table",
+      "formats": ["mp4", "png"],
+      "variant": "table"
+    },
+    {
+      "composition": "CutPasteZineLoop",
+      "preset": "cut-paste-zine-waiting",
+      "formats": ["mp4", "png"],
+      "variant": "waiting"
+    },
+    {
+      "composition": "CutPasteZineChat",
+      "preset": "cut-paste-zine-chat",
+      "sizes": ["chat-compact", "chat-standard", "chat-tall", "chat-column", "chat-vertical", "layout-chat-lg", "layout-chat-tall"],
+      "formats": ["webm", "png"]
+    },
+    {
+      "composition": "CutPasteZineBlock",
+      "preset": "cut-paste-zine-block",
+      "sizes": ["label-sm", "label", "lower-third", "title", "card", "square", "list", "circle-sm", "circle", "circle-lg", "layout-bar"],
+      "formats": ["webm", "png"]
+    },
+    {
+      "composition": "CutPasteZineBlock",
+      "preset": "cut-paste-zine-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"build": "blue"},
+      "variant": "blue"
+    },
+    {
+      "composition": "CutPasteZineBlock",
+      "preset": "cut-paste-zine-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"build": "xerox"},
+      "variant": "xerox"
+    },
+    {
+      "composition": "CutPasteZineBlock",
+      "preset": "cut-paste-zine-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"alert": "pink", "durationSeconds": 5, "bleed": 48},
+      "variant": "alert-pink"
+    },
+    {
+      "composition": "CutPasteZineBlock",
+      "preset": "cut-paste-zine-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"alert": "blue", "durationSeconds": 5, "bleed": 48},
+      "variant": "alert-blue"
+    },
+    {
+      "composition": "CutPasteZineBlock",
+      "preset": "cut-paste-zine-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"alert": "black", "durationSeconds": 5, "bleed": 48},
+      "variant": "alert-black"
+    },
+    {
+      "composition": "CutPasteZineFrame",
+      "preset": "cut-paste-zine-frame",
+      "sizes": ["webcam-16x9", "webcam-16x9-lg", "webcam-4x3", "webcam-square", "webcam-round-sm", "webcam-round", "webcam-round-lg", "webcam-vertical", "gameplay", "fullscreen", "fullscreen-vertical"],
+      "formats": ["webm", "png"]
+    },
+    {
+      "composition": "CutPasteZineFrame",
+      "preset": "cut-paste-zine-frame",
+      "sizes": ["layout-game", "layout-cam-16x9"],
+      "formats": ["webm", "png"],
+      "props": {"bleed": 64}
+    }
+  ]
+}

@@ -7,7 +7,7 @@ import {z} from 'zod';
 import {outputFormatSchema, type OutputFormat} from '../src/settings';
 import type {PlannedFile} from './pack-plan';
 import {MAX_CROP, backdropColor, boxProblem, cropImage, regionStats, type RegionStats} from './pixel-stats';
-import {GRID_SCENES, GRID_SCENES_16X9, GRID_SCENES_BAR_COLORS, ONE_LOOK_SCENES, SCHEME_SCENES, type StreamScene} from '../src/stream-grid';
+import {GRID_SCENES, GRID_SCENES_16X9, GRID_SCENES_BAR_COLORS, ONE_LOOK_SCENES, PAPER_BAR_SCENES, SCHEME_SCENES, type StreamScene} from '../src/stream-grid';
 
 /** Sheets and mockups are for people and for agents that read images: never wider than this. */
 export const MAX_SHEET_WIDTH = 1600;
@@ -352,6 +352,9 @@ export const MOCK_LAYOUTS: StreamScene[] = [...GRID_SCENES_16X9, LEGACY_MOCK_LAY
 /** The screen scene of a one-look kit (ONE_LOOK_SCENES has the other two), told from the older packs' by its gold bar. */
 const ONE_LOOK_SCREEN: StreamScene = {out: 'mock-screen', layers: [{size: 'fullscreen', x: 0, y: 0}, {size: 'layout-bar', variant: 'gold', x: 80, y: 880}]};
 
+/** The screen scene of Cut and Paste Zine (PAPER_BAR_SCENES has the other two): the bar clears the paper along the edges. */
+const PAPER_BAR_SCREEN: StreamScene = {out: 'mock-screen', layers: [{size: 'fullscreen', x: 0, y: 0}, {size: 'layout-bar', variant: 'blue', x: 80, y: 880}]};
+
 /** The screen scene of a kit whose files name their color scheme (SCHEME_SCENES has the other two), where the other kits' is. */
 const SCHEME_SCREEN: StreamScene = {out: 'mock-screen', layers: [
   {size: 'fullscreen', variant: 'plain-orange-teal', x: 0, y: 0}, {size: 'label-sm', variant: 'orange-teal', x: 80, y: 960}]};
@@ -363,7 +366,8 @@ const SCHEME_SCREEN: StreamScene = {out: 'mock-screen', layers: [
  * a pack sold with the 4:3 cam, or before the grid, keeps its scenes. With no scene whole, the legacy one.
  */
 export const mockLayoutsFor = (has: (size: string, variant: string | undefined) => boolean): StreamScene[] =>
-  MOCK_LAYOUTS.map((layout) => [...GRID_SCENES_BAR_COLORS, layout, ...GRID_SCENES, ...ONE_LOOK_SCENES, ONE_LOOK_SCREEN, ...SCHEME_SCENES, SCHEME_SCREEN]
+  MOCK_LAYOUTS.map((layout) => [...GRID_SCENES_BAR_COLORS, layout, ...GRID_SCENES, ...ONE_LOOK_SCENES, ONE_LOOK_SCREEN, ...PAPER_BAR_SCENES, PAPER_BAR_SCREEN,
+    ...SCHEME_SCENES, SCHEME_SCREEN]
     .filter((scene) => scene.out === layout.out)
     .find((scene) => scene.layers.every((layer) => has(layer.size, layer.variant)))
     ?? LEGACY_MOCK_LAYOUTS.find((legacy) => legacy.out === layout.out) ?? layout);
