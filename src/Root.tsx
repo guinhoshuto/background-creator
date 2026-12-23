@@ -6,6 +6,9 @@ import {getCompositionMetadata, getExportPreset, type BaseBackgroundProps} from 
 import {assetFileStem} from './sizes';
 import {STICKER_CANVAS} from './overlays/stickers/StickerLoop';
 import {VERTICAL_CANVAS} from './overlays/vertical/zones';
+import { VamosCriarPulseGradiente } from './backgrounds/VamosCriarPulseGradiente';
+import { CopieEsseEstiloAnimacao } from './backgrounds/CopieEsseEstiloAnimacao';
+import { VamosFazerBackgroundAnimado } from './backgrounds/VamosFazerBackgroundAnimado';
 
 const gradient = backgroundCatalog.GradientLoop;
 const particles = backgroundCatalog.ParticleLoop;
@@ -101,6 +104,22 @@ export const RemotionRoot = () => (
         defaultProps={wildfire.defaultProps}
         {...getCompositionMetadata(wildfire.defaultProps)}
         calculateMetadata={({props}: {props: typeof wildfire.defaultProps}) => metadataFor(wildfire.id, wildfire.schema.parse(props))}
+      />
+      <Composition
+        id="copie-esse-estilo-animacao"
+        component={CopieEsseEstiloAnimacao}
+        durationInFrames={300}
+        fps={30}
+        width={1920}
+        height={1080}
+      />
+      <Composition
+        id="vamos-fazer-background-animado"
+        component={VamosFazerBackgroundAnimado}
+        durationInFrames={300}
+        fps={30}
+        width={1920}
+        height={1080}
       />
       <Composition
         id="WutheringWavesLoop"
@@ -277,6 +296,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":16,"seed":7,"transparent":false,"backgroundColor":"#385093","colors":["#ed70cb","#818CF8","#F472B6"],"outputFormat":"webm" as const,"experiment":"mesh" as const,"speed":1,"scale":1,"intensity":1,"centerFade":0.5}}
         {...getCompositionMetadata(webgl.defaultProps)}
         calculateMetadata={({props}: {props: typeof webgl.defaultProps}) => metadataFor(webgl.id, webgl.schema.parse(props))}
+      />
+      <Composition
+        id="vamos-criar-pulse-gradiente"
+        component={VamosCriarPulseGradiente}
+        durationInFrames={300}
+        fps={30}
+        width={1920}
+        height={1080}
       />
       <Composition
         id="DotGridLoop"
