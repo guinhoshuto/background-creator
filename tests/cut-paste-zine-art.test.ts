@@ -10,7 +10,7 @@ import {drawScreenFrame} from '../src/overlays/cut-paste-zine/frame-screen';
 import {drawFrame, drawRoundFrame} from '../src/overlays/cut-paste-zine/frame-sheet';
 import {drawStrip} from '../src/overlays/cut-paste-zine/strip';
 
-/** The pieces the owner approved, by the fingerprint of their approved source: the port gives the same string, byte for byte. */
+/** The pieces the owner approved, by the fingerprint of their approved source: the port gives the same string, byte for byte. Those with print on them were taken again on 2026-12-23, when chance words were tamed (tame, print.ts): nothing but letters changed. */
 const APPROVED: Record<string, string[]> = JSON.parse(readFileSync(new URL('./__snapshots__/cut-paste-zine-art.json', import.meta.url), 'utf8'));
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 const loose = (name: string, seed: number, copy: number, draw: (s: Sketch) => string) => {

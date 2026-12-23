@@ -6,7 +6,7 @@ import {PILES, PILE_SHEETS, pileAt, type PileSheet} from '../src/backgrounds/cut
 import {drawMat, drawPileSheet, poseSheet} from '../src/backgrounds/cut-paste-zine/mat';
 import {LOOSE_SHEETS} from '../src/backgrounds/cut-paste-zine/scene';
 
-/** The mat the owner approved, by the fingerprint of its approved source: the port gives the same string, byte for byte. */
+/** The mat the owner approved, by the fingerprint of its approved source: the port gives the same string, byte for byte. Those with print on them were taken again on 2026-12-23, when chance words were tamed (tame, print.ts): nothing but letters changed. */
 const APPROVED: Record<string, string> = JSON.parse(readFileSync(new URL('./__snapshots__/cut-paste-zine-background.json', import.meta.url), 'utf8'));
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 const SHEETS = Object.keys(PILE_SHEETS) as PileSheet[];

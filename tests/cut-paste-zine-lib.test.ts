@@ -4,12 +4,13 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {createSketch, drawPiece, f1, fbm2, noise2, path, rect, SHADOW, shade, type Point, type Sketch} from '../src/overlays/cut-paste-zine/context';
 import {areaPath, around, away, crease, knife, CORE, opening, PAPER, paper, ragged, rip, sheet, staple, tapeAt, TONER, torn, type Silhouette} from '../src/overlays/cut-paste-zine/paper';
-import {COPY_LEAN, COPY_TILT, halftone, newsprint, page, photoBlot, photoCrumple, print, sharedDefs, toner, xerox} from '../src/overlays/cut-paste-zine/print';
+import {COPY_LEAN, COPY_TILT, GLYPHS, halftone, LOOKS, newsprint, page, photoBlot, photoCrumple, print, sharedDefs, tame, toner, xerox} from '../src/overlays/cut-paste-zine/print';
 
 /**
  * The library was ported from the drawings the owner approved, and the proof of the port is the same string,
  * byte for byte: the fingerprints below were taken from the approved source, not from this code. The order of the
  * draws, the rounding and the ids are part of the art, so a change here changes every piece of the kit.
+ * The two with print on them (page, newsprint) were taken again on 2026-12-23, when chance words were tamed (tame, print.ts).
  */
 const APPROVED: Record<string, string> = JSON.parse(readFileSync(new URL('./__snapshots__/cut-paste-zine-lib.json', import.meta.url), 'utf8'));
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -163,6 +164,27 @@ test('two drawings made in turns are the two made alone, and no id is shared', (
   const ids = [piece(1, 0), piece(1, 1), piece(2, 0)].map((markup) => [...markup.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
   assert.ok(ids[0].every((id) => id.startsWith('chat-364-710-1-0---')));
   assert.equal(new Set(ids.flat()).size, ids.flat().length);
+});
+
+test('no word of the print reads as an insult: a run that would changes one glyph for another as wide', () => {
+  // By looks: n + i or the slanted g + a letter with a tail, and three more.
+  const forbidden = /n[ig][pgy]|fa[pg]|iap|cn+t/, width = (word: string) => [...word].reduce((sum, look) => sum + GLYPHS[LOOKS.indexOf(look)][0], 0);
+  assert.equal(new Set(LOOKS).size, GLYPHS.length, 'each glyph has a look of its own');
+  // The word on the tear of the blue bar (2026-12-23), and one for each run; the rest of the word stays.
+  for (const [word, tamed] of [['nggmi', 'dggmi'], ['anig', 'adig'], ['nip', 'dip'], ['ngy', 'dgy'], ['tfagt', 'tfant'], ['fap', 'fan'], ['ciapm', 'cianm'], ['cnt', 'cdt'], ['ecnnta', 'ecdnta'], ['npt', 'npt'], ['', '']]) {
+    assert.equal(tame(word), tamed, word);
+  }
+  // Runs that overlap or follow one another, and every word of four glyphs or fewer.
+  assert.equal(tame('ngpnigcnntfap'), 'dgpdigcdntfan');
+  let words = [''];
+  for (let size = 1; size <= 4; size++) {
+    words = words.flatMap((word) => LOOKS.map((look) => word + look));
+    for (const word of words) {
+      const safe = tame(word);
+      if (forbidden.test(safe) || safe.length !== word.length || Math.abs(width(safe) - width(word)) > 1e-9) assert.fail(`${word} became ${safe}`);
+      if (!forbidden.test(word)) assert.equal(safe, word);
+    }
+  }
 });
 
 test('nothing here is a word, a picture or a blend, and every number is a number', () => {

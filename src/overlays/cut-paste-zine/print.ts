@@ -57,7 +57,7 @@ export const photoCrumple = (sketch: Sketch, w: number, h: number, facets = 26):
  * Writing nobody can read: stems, bowls, risers and tails, in x-heights from the baseline, as
  * [advance, stems, curves]. No shape reads as i, o or u, so chance never spells a word.
  */
-const GLYPHS: readonly (readonly [number, string, string])[] = [
+export const GLYPHS: readonly (readonly [number, string, string])[] = [
   [0.95, 'M.15 0V-1M.75 0V-.62', 'M.15 -.7Q.5 -1.2 .75 -.62'],
   [0.85, 'M.68 -.95V-.45', 'M.68 -.5H.12Q.1 0 .45 0Q.6 0 .7 -.12M.68 -.6Q.62 -1.05 .2 -.92'],
   [0.95, 'M.74 0V-1.75', 'M.74 -.85Q.08 -1.15 .1 -.45Q.15 .15 .74 -.2'],
@@ -78,6 +78,20 @@ const place = (d: string, x: number, y: number, k: number) => d.replace(/([MLVHQ
   if (command === 'H') return command + f1(x + v[0] * k);
   return command + v.map((q, i) => f1((i % 2 ? y : x) + q * k)).join(' ');
 });
+/** What each of GLYPHS looks like in small print, in the same order. */
+export const LOOKS = [...'nadpifemgyct'];
+/** Runs no product may carry, by looks, and the glyph of each that becomes another. */
+const CHANCE_WORDS: readonly (readonly [run: RegExp, at: number, other: string])[] = [[/n[ig][pgy]/, 0, 'd'], [/fa[pg]/, 2, 'n'], [/iap/, 2, 'n'], [/cn+t/, 1, 'd']];
+/**
+ * A word drawn by chance, without the runs that read as an insult once printed: on 2026-12-23 the tear of the blue bar
+ * showed the start of a slur. The other glyph is as wide as the one it replaces, so nothing else in the print moves.
+ */
+export const tame = (word: string): string => {
+  for (const [run, at, other] of CHANCE_WORDS) {
+    for (let from = word.search(run); from >= 0; from = word.search(run)) word = word.slice(0, from + at) + other + word.slice(from + at + 1);
+  }
+  return word;
+};
 /** A justified column with paragraphs, as [stems, curves]. */
 const column = (sketch: Sketch, x: number, y: number, w: number, h: number, k: number, lead = 2.25): [string, string] => {
   let stems = '', curves = '', left = Math.floor(sketch.between(4, 9));
@@ -88,7 +102,7 @@ const column = (sketch: Sketch, x: number, y: number, w: number, h: number, k: n
     const goal = last ? w * sketch.between(0.25, 0.8) : w;
     for (;;) {
       const letters = Math.floor(1 + sketch.random() * sketch.random() * 11 + sketch.between(0, 2));
-      const glyphs = Array.from({length: letters}, () => sketch.pick(GLYPHS)), width = glyphs.reduce((sum, glyph) => sum + glyph[0] * k, 0);
+      const word = tame(Array.from({length: letters}, () => sketch.pick(LOOKS)).join('')), glyphs = [...word].map((look) => GLYPHS[LOOKS.indexOf(look)]), width = glyphs.reduce((sum, glyph) => sum + glyph[0] * k, 0);
       if (used + width + words.length * k * 0.5 > goal) break;
       words.push({glyphs, width});
       used += width;

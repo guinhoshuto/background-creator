@@ -17,7 +17,7 @@ npm run render:webm -- CutPasteZineBlock --size layout-bar
 npm run render:webm -- CutPasteZineFrame --size layout-game --bleed 64
 ```
 
-The code is in `src/overlays/cut-paste-zine/` (the drawing library, one geometry file per kind, one drawing file per piece) and `src/backgrounds/cut-paste-zine/` (the mat, the piles and their falls). Everything is SVG with filters, drawn live: no image files, no `<text>` and no font. The print on the papers is made of blocks of toner that read as columns of text and say nothing.
+The code is in `src/overlays/cut-paste-zine/` (the drawing library, one geometry file per kind, one drawing file per piece) and `src/backgrounds/cut-paste-zine/` (the mat, the piles and their falls). Everything is SVG with filters, drawn live: no image files, no `<text>` and no font. The print on the papers is made of blocks of toner that read as columns of text and say nothing. Its letters are drawn by chance, and chance once spelled the start of a slur on the tear of the blue bar: `tame` (`src/overlays/cut-paste-zine/print.ts`) changes one letter of the runs that read as an insult for another as wide. Look at a new print enlarged all the same.
 
 ## Twelve drawings a second
 
