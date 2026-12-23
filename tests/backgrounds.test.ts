@@ -673,8 +673,8 @@ const MEASURED_BLENDS: Record<string, number> = {
   // `color-dodge` on the flashes and the candelabra rim, opaque exports only (same check).
   // Identical byte for byte over a lightning strike (frames 165–194).
   'src/backgrounds/HauntedInteriorLoop.tsx': 1,
-  // NOT MEASURED YET (BGC-32): the `screen` measurement is waiting for the render slot. This line stays
-  // only if the numbers hold, with them written here; otherwise it goes. Not for main before that.
+  // `screen` on the pulse layers (rings, or blobs with `blobMode`) and on the core, over an opaque backdrop
+  // always. Identical byte for byte in 30 of 30 frames (0–29), in both modes (2026-12-23, BGC-32).
   'src/backgrounds/VamosCriarPulseGradiente.tsx': 3,
   // `soft-light` on the paper grain, in every format, transparent included. Up to 24/255 on a few
   // pixels in 27–28 of 30 frames; without the blend, still up to 14/255 in 24–25 of 30.
