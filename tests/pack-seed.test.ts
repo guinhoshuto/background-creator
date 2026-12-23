@@ -270,6 +270,8 @@ test('pack --seed: a seeded file keeps the disk floor against the seed entry\'s 
 const RENDER_LINE = /^\[\d+\/\d+\] out\/packs\/\S+$/m;
 
 const cliSeed = async (t: {after: (fn: () => void) => void}, name: string, seeded: number) => {
+  // A new worktree has no .cache yet.
+  await mkdir(path.join(root, '.cache'), {recursive: true});
   const scratch = await mkdtemp(path.join(root, '.cache', 'pack-seed-cli-'));
   t.after(() => {
     for (const dir of [scratch, path.join(root, 'out', 'packs', name), path.join(root, 'out', '.scratch', 'packs', name)]) rmSync(dir, {recursive: true, force: true});
