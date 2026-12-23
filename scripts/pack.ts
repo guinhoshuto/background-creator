@@ -6,7 +6,7 @@ import {createBundle, exportAsset, findScratchDirectories, projectRoot, removeSc
 import {dryRunReport, existingManifestFile, filterPlan, parsePackManifest, planPack, realPackDeps, runPack, scratchText} from './pack-plan';
 import {transcodeFromMaster} from './pack-master';
 import {checkSeedOptions, openSeed} from './pack-seed';
-import {takePackSlot} from './pack-slot';
+import {packExitCode, parseSince, takePackSlot} from './pack-slot';
 import {watchSignalLine} from './signal-line';
 
 const PACK_HELP_TEXT = `usage: npm run render:pack -- <name|file.json> [options]
@@ -28,10 +28,17 @@ Options:
                    Not with --overwrite
   --wait-disk      below the disk floor, gives the render slot back and waits for space (a check every
                    5 min, each wait up to 6 h) instead of exiting; one line in the log per wait
+  --since <date>   when the first attempt of this pack started (ISO date and time, like
+                   2026-12-23T16:03:00Z): a run that starts again keeps that place in the render
+                   slot's queue, and its wait counts from then
   -h, --help       shows this help
 
 Between two files, a product job waiting for the render slot goes first, and the pack takes the slot
-again in its first place; under render-slot run the slot stays the parent's.`;
+again in its first place. After 30 min of waiting it stops giving way for one window: 5 min and at
+least one file. Under render-slot run the slot stays the parent's.
+
+Exit codes: 0 done, 1 an error, 75 the render slot's queue gave up after 4 h (nothing failed: run it
+again, with --since to keep its place).`;
 
 const fromRoot = (relative: string) => path.join(projectRoot, relative);
 
@@ -55,12 +62,14 @@ const main = async () => {
       overwrite: {type: 'boolean', default: false},
       'wait-disk': {type: 'boolean', default: false},
       seed: {type: 'string'},
+      since: {type: 'string'},
       help: {type: 'boolean', short: 'h'},
     },
   });
   if (values.help) {console.log(PACK_HELP_TEXT); return;}
   if (positionals.length !== 1) throw new Error('Name one pack: npm run render:pack -- <name|file.json>. Use --help.');
   checkSeedOptions(values.seed, values.overwrite);
+  const since = values.since === undefined ? undefined : parseSince(values.since);
   const file = existingManifestFile(positionals[0]!);
   const manifest = parsePackManifest(JSON.parse(await readFile(file, 'utf8')));
   // The whole plan, before --only: the manifest keeps only the entries it has.
@@ -89,11 +98,11 @@ const main = async () => {
   const statTarget = () => existingAncestor(packDirectory);
   // One bundle for the whole pack; exportAsset reuses its serveUrl for every file.
   let serveUrl: string | undefined;
-  // Taken after --dry-run and --help have returned, as a waiter that cedes (scripts/pack-slot.ts): between files it
-  // goes to a product job waiting for it, and --wait-disk lends it out while it waits. Each time it comes back, the
-  // bundle is made again: meanwhile `npm run clean -- --apply` may have deleted .cache/bundle, or another render
-  // rewritten it.
-  const slot = await takePackSlot();
+  // Taken after --dry-run and --help have returned, as a waiter that cedes, up to a limit (scripts/pack-slot.ts):
+  // between files it goes to a product job waiting for it, and --wait-disk lends it out while it waits. Each time it
+  // comes back, the bundle is made again: meanwhile `npm run clean -- --apply` may have deleted .cache/bundle, or
+  // another render rewritten it.
+  const slot = await takePackSlot(since === undefined ? {} : {since});
   const diskWait: DiskWait = {
     ...realWaitClock,
     withoutSlot: async (wait) => {
@@ -146,7 +155,7 @@ const main = async () => {
         },
         sweepScratch: () => removeScratchDirectories(scratchRoots),
         ...(seed === undefined ? {} : {seedFile: (file, entry) => seed.copy(entry, fromRoot(file.output))}),
-        betweenFiles: async () => { if (await slot.giveWay()) serveUrl = undefined; },
+        betweenFiles: async (wrote) => { if (await slot.giveWay(wrote)) serveUrl = undefined; },
         log: (message) => console.log(message),
       },
     });
@@ -157,5 +166,5 @@ const main = async () => {
 
 main().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
+  process.exitCode = packExitCode(error);
 });
