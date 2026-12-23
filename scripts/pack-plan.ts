@@ -682,9 +682,10 @@ export type PackRunEffects = {
   seedFile?: (file: PlannedFile, entry: PackFileEntry) => Promise<void>;
   /**
    * Called between two files of the plan, before the next file's disk check: where render:pack gives the render slot
-   * back to a product job waiting for it (scripts/pack-slot.ts). Never during a file.
+   * back to a product job waiting for it (scripts/pack-slot.ts). Never during a file. `wrote`: the file before was
+   * rendered or copied from the seed, not skipped.
    */
-  betweenFiles?: () => Promise<void>;
+  betweenFiles?: (wrote: boolean) => Promise<void>;
   log: (message: string) => void;
 };
 
@@ -741,8 +742,9 @@ export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effect
   let rendered = 0;
   let skipped = 0;
   let copied = 0;
+  let wrote = false;
   for (const [index, file] of plan.entries()) {
-    if (index > 0) await effects.betweenFiles?.();
+    if (index > 0) await effects.betweenFiles?.(wrote);
     const counter = packCounter(index, plan.length);
     const relative = path.posix.relative(packRoot, file.output);
     const sidecar = `${file.output}.json`;
@@ -771,6 +773,7 @@ export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effect
       }
     }
     const renderNow = (!onDisk || changed) && fromSeed === undefined;
+    wrote = renderNow || fromSeed !== undefined;
     if (fromSeed !== undefined) {
       // Counted as copied above.
     } else if (!renderNow) {
