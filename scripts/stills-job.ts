@@ -138,8 +138,12 @@ export const regionReport = (png: Rgba, still: string, regions: readonly Region[
   return {stats: Object.keys(stats).length > 0 ? stats : undefined, crops};
 };
 
-/** Where the PNGs land: the job's outDir (relative to the job file) or out/review/<date>-<job>/. */
-export const resolveOutDir = (job: StillsJob, jobFile: string, projectRoot: string, today: string) =>
+/** Today in local time, as the default review folder's name starts. */
+export const localDate = (now = new Date()) =>
+  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+/** Where the PNGs land: the job's outDir (relative to the job file) or out/review/<date>-<job>/. render:proof's videos too. */
+export const resolveOutDir = (job: Pick<StillsJob, 'outDir'>, jobFile: string, projectRoot: string, today: string) =>
   (job.outDir !== undefined
     ? path.resolve(path.dirname(jobFile), job.outDir)
     : path.join(projectRoot, 'out', 'review', `${today}-${path.basename(jobFile).replace(/\.json$/, '').replace(/^job$/, 'stills')}`));

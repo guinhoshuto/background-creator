@@ -24,6 +24,7 @@ npm run render:mp4 -- HalloweenLoop --props presets/halloween-midnight.json
 npm run render:webm -- ParticleLoop --props presets/particles-alpha.json --duration 12 --seed 2026
 npm run render:webm -- ChatLoop --props presets/chat-neon.json --size chat-standard
 npm run render:png -- BorderLoop --props presets/border-pastel.json --size webcam-square --frame 120
+npm run render:proof -- .cache/my-task/proof.json   # a list of short videos in one turn of the render queue
 npm run render:pack -- halloween-midnight --dry-run
 npm run zip:pack -- halloween-midnight
 ```
