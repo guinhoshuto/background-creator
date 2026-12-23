@@ -101,7 +101,7 @@ A parameter file may hold only the options you want to change; the others keep t
 - `checkerboard-tilted.json`: dark green board tilted 15° counterclockwise, sliding along the rows to the left.
 - `checkerboard-alpha.json`: transparent WebM with translucent white squares, rising slowly, to lay over other videos.
 - `cut-paste-zine-table.json`: the cutting mat of the Cut and Paste Zine kit in cutting-mat green, with newspaper, pink, blue and photocopied sheets round the edges, in an 8-second loop and MP4 output.
-- `cut-paste-zine-waiting.json`: the waiting screen of the same kit, an open photocopied zine with a blank strip taped across it, in an 8-second loop and MP4 output.
+- `cut-paste-zine-waiting.json`: the waiting screen of the same kit, an open photocopied zine with a blank strip taped across it, in an 8-second loop and MP4 output. The kit's overlays have presets of the same prefix: `cut-paste-zine-chat.json`, `cut-paste-zine-block.json` and `cut-paste-zine-frame.json`.
 - `webgl-aurora.json`: green and cyan aurora with violet and pink rays over near-black blue, in 24 s, with the center half dimmed for the webcam or the game.
 - `webgl-lava.json`: a warm lava lamp, with amber and orange wax at the bottom rising to magenta and violet, over near-black plum.
 - `webgl-silk.json`: champagne, pink and plum silk over a near-black background, with a softened core for text.

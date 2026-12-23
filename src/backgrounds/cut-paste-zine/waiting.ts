@@ -38,7 +38,7 @@ const fold = (s: Sketch, h: number) => {
   return rect(PAGE.width - 46, 0, 46, h, `url(#${left})`) + rect(PAGE.width, 0, 60, h, `url(#${right})`);
 };
 /** Paper under the fold: each page is cut up to 2.2 px off, and the sheets below would show as a line of blue and pink between the two. */
-const underFold = (h: number) => rect(PAGE.width - 5, 4, 10, h - 8, PAPER.grey);
+const underFold = (h: number) => rect(PAGE.width - 5, 1, 10, h - 5, PAPER.grey);
 const leftPage = (s: Sketch, w: number, h: number) => sheet(s, {w, h, fill: PAPER.white, height: 6, inner: print(s, 811, w, h, {
   glass: [0, 0, 15, 20], turn: -0.7, variant: 1, dust: 1.4, hairs: 3, body: s.fixed(812, () => {
     const crumple = photoCrumple(s, w - 60, 330, 34);

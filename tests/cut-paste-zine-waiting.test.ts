@@ -89,16 +89,32 @@ test('waiting: the words lie whole on the strip and read on it', () => {
   assert.ok(WAITING_TEXT.width * WAITING_TEXT.height > 0.7 * 1140 * 226, 'the strip is used');
 });
 
-test('waiting: page paper lies under the fold, so the blue and pink sheets below never show between the two pages', () => {
+test('waiting: page paper fills every gap between the two pages, so the blue and pink sheets below never show there', () => {
+  const turn = (0.6 * Math.PI) / 180, local = ({x, y}: {x: number; y: number}) => ({x: (x - 330) * Math.cos(turn) - (y - 128) * Math.sin(turn), y: (x - 330) * Math.sin(turn) + (y - 128) * Math.cos(turn)});
   for (const copy of [0, 1, 2, 3]) {
-    // The first thing drawn in the group of the two pages, over the sheets below and under both pages.
-    const match = /<g transform="translate\(330 128\) rotate\(-0\.6\)"><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="(#\w+)"/.exec(drawWaiting(1, WAITING_SHEETS).zine(copy).body);
+    const zine = drawWaiting(1, WAITING_SHEETS).zine(copy), sheets = runs(outlinePoints(drawn(zine)).filter(({shadow, fill}) => !shadow && fill.startsWith('#'))).map((sheet) => ({fill: sheet[0].fill, points: sheet.map(local)}));
+    // The two pages, in their own px: 630×824 each, side by side.
+    const page = (fill: string, from: number) => sheets.find(({fill: own, points}) => own === fill && points.length === 4 && Math.abs(Math.min(...points.map(({x}) => x)) - from) < 4)!.points;
+    const left = page(PAPER.white, 0), right = page(PAPER.grey, 630);
+    const edge = (points: typeof left, side: 1 | -1) => {
+      const [a, b] = [...points].sort((p, q) => side * (q.x - p.x)).slice(0, 2) as [typeof left[0], typeof left[0]];
+      return (y: number) => a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y);
+    };
+    const leftEnd = edge(left, 1), rightStart = edge(right, -1);
+    // The paper under the fold is the first thing drawn in the group of the pages, over the sheets below and under both pages.
+    const match = /<g transform="translate\(330 128\) rotate\(-0\.6\)"><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="(#\w+)"/.exec(zine.body);
     assert.ok(match, `print ${copy}`);
     const [x, y, width, height] = match.slice(1, 5).map(Number) as [number, number, number, number];
     assert.equal(match[5], PAPER.grey);
-    // The fold is at 630 of the pages' 1260×824, and each page is cut up to 2.2 px off: wider than both misses, never past the pages' ends.
-    assert.ok(x <= 630 - 2.2 && x + width >= 630 + 2.2 && x >= 620 && x + width <= 640, `${x} + ${width}`);
-    assert.ok(y >= 2.2 && y <= 6 && y + height <= 824 - 2.2 && y + height >= 824 - 6, `${y} + ${height}`);
+    let gaps = 0;
+    for (let at = 1; at <= 823; at++) {
+      if (rightStart(at) <= leftEnd(at)) continue;
+      gaps++;
+      assert.ok(at >= y && at <= y + height && x < leftEnd(at) && x + width > rightStart(at), `print ${copy}: the gap ${at} px down shows what lies below`);
+    }
+    assert.ok(gaps > 200, `${gaps} px of gap: the test looks at the wrong edges`);
+    // And it shows nowhere else: every corner lies under a page.
+    for (const [cx, cy] of corners({x, y, width, height})) assert.ok(holds(left, cx, cy) || holds(right, cx, cy), `print ${copy}: the paper sticks out at ${cx}, ${cy}`);
   }
 });
 
