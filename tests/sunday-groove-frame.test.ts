@@ -361,6 +361,18 @@ test('the flowers: their corner, their colours from the petals in, and the way e
   assert.deepEqual(looks('webcam-round'), [['right', 'bottom', MAIN, CREAM, WARM, COOL, 0, 22.5]]);
 });
 
+test('the flowers of a camera on the grid: only on a corner whose two sides both face the margin of the scene', () => {
+  // The grid opens the top and the right; a scene in a mirror opens the left, and a camera between two pieces only one side.
+  for (const id of ['layout-cam', 'layout-cam-16x9']) {
+    const corners = (...ornamentOpenSides: string[]) => frameFlowers(frame(id, {bleed: 84, ornamentOpenSides}))
+      .map(({x, y}) => `${y < 0 ? 'top' : 'bottom'}-${x < 0 ? 'left' : 'right'}`);
+    assert.deepEqual([corners('top', 'right'), corners('left', 'bottom')], [['top-right'], ['bottom-left']], id);
+    for (const open of [['top'], ['right'], ['left'], ['bottom'], ['left', 'top'], ['right', 'bottom'], ['left', 'right'], ['top', 'bottom']]) {
+      assert.deepEqual(corners(...open), [], `${id} open to the ${open.join(' and the ')}`);
+    }
+  }
+});
+
 test('each flower is a sticker: a cream edge out of its petals, 4 px on one up to 40 px of radius and 5 above, in a contour of its own', () => {
   // Out along the middle of a petal that points away from the frame: the edge, its contour, and the air.
   for (const [id, index, radius, petal, cream, ink, air] of [

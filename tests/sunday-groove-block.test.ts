@@ -10,7 +10,7 @@ import {ALERT_LOOK, alertAt, alertPosed, alertSlide} from '../src/overlays/sunda
 import {cardAt} from '../src/overlays/sunday-groove/card';
 import {alertGeometry, alertThread, blockPiece, blockText, labelGeometry, ringPath, sleeveGeometry} from '../src/overlays/sunday-groove/geometry-block';
 import {frameSides, sundayGrooveFrameSchema} from '../src/overlays/sunday-groove/layout-frame';
-import {colorOf, contrast, inkOf as inkColor, recordBlack, shadeOf} from '../src/overlays/sunday-groove/ink';
+import {colorOf, contrast, inkOf as inkColor, recordBlack, shadeOf, tidy} from '../src/overlays/sunday-groove/ink';
 import {labelAt} from '../src/overlays/sunday-groove/label';
 import {
   alertSides, blockSides, blockTone, getSundayGrooveBlockLayout, getSundayGrooveBlockMotion, sundayGrooveBlockSchema,
@@ -254,17 +254,23 @@ test('sunday groove alert: the banner opens from behind the record, and the reco
     assert.equal(right({record: 1, banner: 1}), end);
     assert.equal(right({record: 1, banner: 0}), record.to + banner.closed);
     assert.equal(alertSlide(props, {record: 0, banner: 0}).x, square.x, 'the record starts behind the middle of the sleeve');
-    let last = 0;
+    let last = 0, shrunk = 0, popped = 0;
     for (let frame = 0; frame < 300; frame++) {
       const pose = poseAt(alertClock(frame));
       if (!pose || !pose.record) continue;
       const {x} = alertSlide(props, pose), disc = recordReach(record.radius);
       if (pose.banner > 0) { assert.ok(right(pose) >= x, `frame ${frame}`); last = frame; }
-      // The record never shows round a sleeve that shrinks: on the left it stays inside the sleeve.
-      const scale = Math.min(1, pose.sleeve);
+      // The record never shows round a sleeve that shrinks: on the left it stays inside the sleeve, at the scale it is drawn with.
+      const [, turn, drawnScale] = alertPosed(props, pose, alertClock(frame))
+        .match(new RegExp(`<g transform="translate\\(${tidy(x)} ${record.y}\\) rotate\\((\\S+)\\) scale\\((\\S+)\\)">`))!, scale = Number(drawnScale);
+      assert.equal(turn, '0');
+      assert.equal(scale, tidy(Math.min(1, pose.sleeve)), `frame ${frame}: the record shrinks with the sleeve and never pops past its size`);
       assert.ok(x - disc * scale >= square.x - (square.side / 2) * pose.sleeve, `frame ${frame}: the record shows left of the sleeve`);
+      if (scale < 1) shrunk++;
+      if (pose.sleeve > 1) popped++;
     }
     assert.ok(last > 250);
+    assert.ok(shrunk > 5 && popped > 5, `${shrunk} frames with the record in a smaller sleeve, ${popped} in one that pops`);
     // Closed, no point of the banner shows out of the record.
     const closed = alertPosed(props, {sleeve: 1, record: 1, banner: 1e-9, tilt: -4, recordAngle: 0}, alertClock(60));
     const only = closed.slice(0, closed.indexOf(`<g transform="translate(${record.to} ${record.y})`));
