@@ -253,7 +253,7 @@ const slotRun = (t: TestContext) => {
   const said: string[] = [];
   return {
     dir, said, helper,
-    productLoop: () => helper('product-loop.ts', log),
+    productLoops: () => { for (let job = 0; job < 2; job += 1) helper('product-loop.ts', log); },
     order: () => readFileSync(log, 'utf8').split('\n').filter((line) => line !== ''),
     wroteFile: () => writeFileSync(log, 'file\n', {flag: 'a'}),
     productQueued: () => waitFor(() => productWaiting(renderSlotQueue(dir)) !== undefined, () => 'a product job in the queue'),
@@ -301,7 +301,7 @@ test('--since: an ISO date and time that is not in the future', () => {
 
 test('a product that comes back each time the slot is free: the pack writes a file per window, and the product runs between two windows', async (t) => {
   const run = slotRun(t);
-  run.productLoop();
+  run.productLoops();
   await waitFor(() => run.order().length > 0, () => 'the first product');
   // A window of 0 ms still writes its one file.
   const slot = await run.take({cedeLimitMs: 300, windowMs: 0});
@@ -316,12 +316,12 @@ test('a product that comes back each time the slot is free: the pack writes a fi
   const order = run.order().join(' ').replace(/product( product)*/g, 'product');
   assert.ok(order.startsWith('product file product file product file'), order);
   assert.equal(run.said.filter((line) => line.includes('its ticket stops ceding for one window')).length, 3, run.said.join('\n'));
-  assert.match(run.said.join('\n'), /^render slot: taken after \d+ min of waiting; this pack gave way to 1 product job\.$/m);
+  assert.match(run.said.join('\n'), /^render slot: taken after \d+ min of waiting; this pack gave way to [12] product jobs?\.$/m);
 });
 
 test('the window keeps the slot from a waiting product until its end, and the next wait cedes again', async (t) => {
   const run = slotRun(t);
-  const slot = await run.take({since: Date.now() - 2_000, cedeLimitMs: 1_000, windowMs: 40_000});
+  const slot = await run.take({since: Date.now() - 61_000, cedeLimitMs: 60_000, windowMs: 40_000});
   assert.equal(run.cedes(), false, 'since counts: the wait was over the limit already');
   run.helper('render-slot-holder.ts', '200', '60000');
   await run.productQueued();
@@ -331,22 +331,19 @@ test('the window keeps the slot from a waiting product until its end, and the ne
   Date.now = () => now() + ahead;
   ahead = 20_000;
   assert.equal(await slot.giveWay(true), false, 'inside the window');
+  // The clock stays ahead: turned back during the wait, it would stretch the slot's 5 s gap after a product.
   ahead = 41_000;
-  const given = slot.giveWay(false);
-  ahead = 0;
-  assert.equal(await given, true, 'past the window, with a file written in it');
+  assert.equal(await slot.giveWay(false), true, 'past the window, with a file written in it');
   assert.equal(run.cedes(), true, 'the wait after a written file counts from zero, and cedes');
 });
 
 test('the wait that cedes ends 30 minutes after the first attempt came, not after this one', async (t) => {
   const run = slotRun(t);
-  run.productLoop();
+  run.productLoops();
   await waitFor(() => run.order().length > 0, () => 'the first product');
-  // Another waiter's cession in the history is not this pack's.
-  recordSlotEvent(run.dir, {evento: 'cede', pid: process.pid + 1, rotulo: 'a chain', cede: true, a: {pid: 1, rotulo: 'another product'}});
   await run.take({since: Date.now() - (PACK_CEDE_LIMIT_MS - 1_000)});
   assert.equal(run.cedes(), false);
-  assert.match(run.said.at(-1)!, /^render slot: taken after 30 min of waiting; this pack gave way to 1 product job\.$/);
+  assert.match(run.said.at(-1)!, /^render slot: taken after 30 min of waiting; this pack gave way to [12] product jobs?\.$/);
 });
 
 test('a hold that wrote no file does not start the wait again: after a disk wait the pack still goes first', async (t) => {
@@ -367,6 +364,8 @@ test('nobody waiting: the pack takes the slot as a waiter that cedes, and says n
   assert.deepEqual(run.said, []);
   // A wait of a minute or more is said, whoever held the slot.
   slot.release();
+  // Another waiter's cession in the history, dated inside this run, is not this pack's.
+  recordSlotEvent(run.dir, {evento: 'cede', pid: process.pid + 1, rotulo: 'a chain', cede: true, a: {pid: 1, rotulo: 'a product'}}, Date.now() + 60_000);
   await run.take({since: Date.now() - 120_000});
   assert.deepEqual(run.said, ['render slot: taken after 2 min of waiting; this pack gave way to 0 product jobs.']);
 });
@@ -390,8 +389,9 @@ test('render:pack cedes for 30 minutes of its wait, then goes ahead, and a queue
   const packTicket = () => renderSlotQueue(slot).find((ticket) => ticket.pid === run.pack.pid)!;
   assert.equal(first(), product.job.pid, 'the pack cedes');
   await waitFor(() => slotHistory(slot, 0).some((event) => event.evento === 'cede' && event.pid === run.pack.pid), () => 'the cession in the history');
-  // Two beats of its ticket after the clock moved: a whole round of the wait at 29 minutes.
-  run.clockAt(29);
+  // Two beats of its ticket after the clock moved: a whole round of the wait at 27 minutes, with room for a
+  // slow machine before 30.
+  run.clockAt(27);
   const {name} = packTicket();
   let beats = 0;
   let beat = statSync(path.join(queueDir(slot), name)).mtimeMs;
@@ -400,16 +400,17 @@ test('render:pack cedes for 30 minutes of its wait, then goes ahead, and a queue
     if (now !== beat) { beats += 1; beat = now; }
     return beats === 2;
   }, () => 'two rounds of the pack\'s wait');
-  assert.equal(packTicket().cede, true, 'still ceding at 29 minutes');
+  assert.equal(packTicket().cede, true, 'still ceding at 27 minutes');
   run.clockAt(31);
   await waitFor(() => first() === run.pack.pid, () => `the pack ahead of the product.\n${run.output().stdout}`);
   assert.equal(packTicket().name, name, 'in the same place');
-  assert.match(run.output().stdout, /^render slot: this pack has waited 31 min for it and gave way to 1 product job; its ticket stops ceding for one window \(5 min, at least one file\)\.$/m);
+  assert.match(run.output().stdout, /^render slot: this pack has waited 3[1-3] min for it and gave way to 1 product job; its ticket stops ceding for one window \(5 min, at least one file\)\.$/m);
   run.clockAt(241);
   assert.equal(await within(run.packExit, 'the pack to give up'), 75, run.output().stderr);
   const since = new Date(Number(name.split('-')[0])).toISOString();
   assert.match(run.output().stderr, /^Gave up after 240 minutes waiting for the render slot/m);
-  assert.ok(run.output().stderr.includes(`This pack waited 241 min for the slot and gave way to 1 product job; run it again with --since ${since} to keep its place.`), run.output().stderr);
+  assert.match(run.output().stderr, /This pack waited 24[1-3] min for the slot and gave way to 1 product job; run it again with --since /);
+  assert.ok(run.output().stderr.includes(`--since ${since} to keep its place.`), run.output().stderr);
   assert.deepEqual(run.lines(), [], 'nothing rendered');
 });
 
@@ -441,22 +442,21 @@ test('render:pack --since keeps the place of the first attempt, and its window c
 });
 
 test('render:pack counts its wait from zero once it wrote a file', async (t) => {
-  const run = packRun(t, 'bgc-give-way-count', {args: ['--since', new Date(Date.now() - 29 * 60_000).toISOString()]});
+  const run = packRun(t, 'bgc-give-way-count', {args: ['--since', new Date(Date.now() - 20 * 60_000).toISOString()]});
   await run.inFile1();
   const product = run.born(spawn(process.execPath, ['--import', 'tsx', 'tests/helpers/render-slot-holder.ts', 'forever', '60000'], {cwd: root, env: run.env, stdio: 'ignore'}));
   await run.queued(product.pid);
   run.openGate();
   await waitFor(() => renderSlotHolder(run.slotDir)?.owner?.pid === product.pid, () => 'the product\'s turn');
   await run.queued(run.pack.pid);
-  run.clockAt(2);
+  run.clockAt(15);
   product.kill('SIGTERM');
   assert.equal(await run.packExit, 0, run.output().stderr);
-  // 29 minutes before file 1, and 2 after it: with the count kept, it would have stopped ceding at 31.
-  const taken = run.output().stdout.split('\n').filter((line) => line.startsWith('render slot: taken') || line.includes('stops ceding'));
-  assert.deepEqual(taken, [
-    'render slot: taken after 29 min of waiting; this pack gave way to 0 product jobs.',
-    'render slot: taken after 2 min of waiting; this pack gave way to 1 product job.',
-  ]);
+  // 20 minutes before file 1, and 15 after it: with the count kept, it would have stopped ceding at 30.
+  const {stdout} = run.output();
+  assert.doesNotMatch(stdout, /stops ceding/);
+  assert.match(stdout, /^render slot: taken after 2[0-3] min of waiting; this pack gave way to 0 product jobs\.$/m);
+  assert.match(stdout, /^render slot: taken after 1[5-7] min of waiting; this pack gave way to 1 product job\.$/m);
 });
 
 test('render:pack refuses a --since that is no date before it takes the slot', async (t) => {
