@@ -283,7 +283,7 @@ test('a stills gives its render slot back only after its Chrome is dead, and say
   release();
   assert.deepEqual(aliveAtRelease, [], 'the slot was released with this run\'s Chrome alive');
   assert.equal(existsSync(dir), false, 'the slot was not released');
-  assert.deepEqual(lines, [`Killed the browser this run left (a launch that timed out leaves it alive), before releasing the render slot: PID ${mainPid}.`]);
+  assert.deepEqual(lines, [`Killed the browser this run left open, before releasing the render slot: PID ${mainPid}.`]);
 });
 
 test('stills gives its render slot back only through releaseAfterOwnBrowsers', () => {

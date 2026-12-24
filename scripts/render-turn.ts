@@ -190,7 +190,7 @@ export const killOwnBrowsers = (selfPid = process.pid, effects: Partial<BrowserK
 export const releaseAfterOwnBrowsers = (slot: SlotHandle, {kill = () => killOwnBrowsers(), log = (message: string) => console.log(message)} = {}) => () => {
   const {killed, alive} = kill();
   const pids = (processes: readonly ProcessInfo[]) => processes.map(({pid}) => pid).join(', ');
-  if (killed.length > 0) log(`Killed the browser this run left (a launch that timed out leaves it alive), before releasing the render slot: PID ${pids(killed)}.`);
+  if (killed.length > 0) log(`Killed the browser this run left open, before releasing the render slot: PID ${pids(killed)}.`);
   if (alive.length > 0) log(`Still alive after SIGKILL: PID ${pids(alive)}.`);
   slot.release();
 };
