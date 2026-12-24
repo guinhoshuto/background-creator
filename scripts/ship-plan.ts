@@ -10,6 +10,7 @@ import {copyFile, mkdir, rename, rm, stat, statfs} from 'node:fs/promises';
 import path from 'node:path';
 import {zipFileName} from './pack-contents';
 import {PACK_COUNTER_PATTERN} from './pack-plan';
+import {EXIT_QUEUE_GAVE_UP} from './pack-slot';
 import type {MachineVerdict} from './machine-check';
 
 export const DEFAULT_REMOTE = 'cf-r2:etsy';
@@ -97,6 +98,9 @@ export class ShipError extends Error {}
 
 /** An archive failure that a re-run with --delete-local cannot get past: its message already names the way out. */
 class ArchiveBlockedError extends ShipError {}
+
+/** The render slot's queue gave up on render:pack: nothing failed, and the run exits with render:pack's own code. */
+class QueueGaveUpError extends ShipError {}
 
 export const zipPathOf = ({name, version}: PackToShip) => path.posix.join('out', 'deliveries', zipFileName(name, version));
 export const packFolderOf = (pack: string) => path.posix.join('out', 'packs', pack);
@@ -209,6 +213,9 @@ export const watchEntryOf = (packs: readonly string[], pack: string, {pid, logDi
 const step = async (effects: ShipEffects, pack: string, script: string, args: string[] = []) => {
   const logName = stepLogName(pack, script);
   const code = await effects.npm(script, [pack, ...args], logName);
+  if (code === EXIT_QUEUE_GAVE_UP) {
+    throw new QueueGaveUpError(`${script} ${pack}: the render slot's queue gave up (exit ${code}); nothing failed, run ship:pack again to go on. See .cache/ship-pack/${logName}.`);
+  }
   if (code !== 0) throw new ShipError(`${script} ${pack} failed (exit ${code}); see .cache/ship-pack/${logName}.`);
 };
 
@@ -444,8 +451,11 @@ export const shipPack = async (pack: PackToShip, options: ShipOptions, effects: 
   return record;
 };
 
-/** Every pack in order; the first failure stops the chain, and later packs are not started. */
-export const shipPacks = async (packs: readonly PackToShip[], options: ShipOptions, effects: ShipEffects): Promise<{code: 0 | 1; shipped: ShippedPack[]}> => {
+/**
+ * Every pack in order; the first failure stops the chain, and later packs are not started. Code 75 when it stopped
+ * because the render slot's queue gave up, so a launcher can tell it from a failure.
+ */
+export const shipPacks = async (packs: readonly PackToShip[], options: ShipOptions, effects: ShipEffects): Promise<{code: 0 | 1 | typeof EXIT_QUEUE_GAVE_UP; shipped: ShippedPack[]}> => {
   const shipped: ShippedPack[] = [];
   // Up front: a pack that could not be archived would otherwise fail only after its render and upload.
   const refusal = options.deleteLocal ? await archiveRefusal(packs, options.archiveRoot ?? DEFAULT_ARCHIVE_ROOT, effects) : null;
@@ -458,10 +468,10 @@ export const shipPacks = async (packs: readonly PackToShip[], options: ShipOptio
       shipped.push(await shipPack(pack, options, effects));
     } catch (error) {
       // Any failure, ours or rclone's, ends in the log: a detached run has nobody watching its stderr.
-      effects.log(`FAILED ${pack.name}: ${error instanceof Error ? error.message : String(error)}`);
+      effects.log(`${error instanceof QueueGaveUpError ? 'STOPPED' : 'FAILED'} ${pack.name}: ${error instanceof Error ? error.message : String(error)}`);
       const left = packs.slice(index + 1).map((next) => next.name);
       if (left.length > 0) effects.log(`not started: ${left.join(', ')}`);
-      return {code: 1, shipped};
+      return {code: error instanceof QueueGaveUpError ? EXIT_QUEUE_GAVE_UP : 1, shipped};
     }
   }
   effects.log(`done: ${shipped.map((record) => record.url).join(' ')}`);

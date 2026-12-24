@@ -17,7 +17,7 @@ export const PACK_WINDOW_MS = 5 * 60_000;
 /** How long one wait for the slot lasts, ceding or not, before the queue gives up: render-slot.ts's own limit. */
 export const PACK_WAIT_LIMIT_MS = 4 * 60 * 60_000;
 /** The exit code of a run whose queue gave up, as in `render-slot run` and `npm run mutate`; a render error exits 1. */
-export const EXIT_QUEUE_GAVE_UP = 75;
+export const EXIT_QUEUE_GAVE_UP = 75 as const;
 
 export type PackSlotOptions = {
   command?: string;
