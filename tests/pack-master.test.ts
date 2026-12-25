@@ -53,33 +53,35 @@ test('pack master: the encoder is the render\'s, with the profile\'s numbers', (
   const at = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
   for (const profile of ['delivery', undefined] as const) {
     const crf = PROFILE_CRF[profile ?? 'master'];
-    const mp4 = masterEncoderArgs({...opaque, format: 'mp4', ...(profile ? {profile} : {})});
+    const mp4 = masterEncoderArgs({...opaque, format: 'mp4', ...(profile ? {profile} : {})}, 'smpte170m');
     assert.equal(at(mp4, '-c:v'), 'libx264');
     assert.equal(at(mp4, '-crf'), String(crf.h264));
     assert.equal(at(mp4, '-preset'), 'veryslow');
     assert.equal(at(mp4, '-pix_fmt'), 'yuv420p');
-    const webm = masterEncoderArgs({...opaque, format: 'webm', ...(profile ? {profile} : {})});
+    const webm = masterEncoderArgs({...opaque, format: 'webm', ...(profile ? {profile} : {})}, 'smpte170m');
     assert.equal(at(webm, '-c:v'), 'libvpx-vp9');
     assert.equal(at(webm, '-crf'), String(crf.vp9));
     assert.equal(at(webm, '-pix_fmt'), 'yuv420p');
     assert.ok(!webm.includes('-preset'), webm.join(' '));
   }
-  assert.throws(() => masterEncoderArgs({...opaque, format: 'gif'}), /gif is rendered from the composition/);
-  const mp4 = transcodeArgs({...opaque, format: 'mp4', profile: 'delivery', frames: 720}, 'm.mp4', 'o.mp4');
+  assert.throws(() => masterEncoderArgs({...opaque, format: 'gif'}, 'smpte170m'), /gif is rendered from the composition/);
+  const mp4 = transcodeArgs({...opaque, format: 'mp4', profile: 'delivery', frames: 720}, 'm.mp4', 'o.mp4', 'smpte170m');
   assert.deepEqual(mp4.slice(-9), ['-an', '-map_metadata', '-1', '-movflags', 'faststart', '-frames:v', '720', '-y', 'o.mp4']);
-  const webm = transcodeArgs({...opaque, format: 'webm', profile: 'delivery', frames: 720}, 'm.mp4', 'o.webm');
+  const webm = transcodeArgs({...opaque, format: 'webm', profile: 'delivery', frames: 720}, 'm.mp4', 'o.webm', 'smpte170m');
   assert.ok(!webm.includes('-movflags'), webm.join(' '));
-  assert.deepEqual(transcodeArgs({...opaque, format: 'png', frames: 720, frame: 42}, 'm.mp4', 'o.png').slice(6),
+  assert.deepEqual(transcodeArgs({...opaque, format: 'png', frames: 720, frame: 42}, 'm.mp4', 'o.png', 'smpte170m').slice(6),
     ['-vf', 'select=eq(n\\,42)', '-fps_mode', 'passthrough', '-frames:v', '1', '-y', 'o.png']);
 });
 
 test('pack master: a master that does not match the plan says where', () => {
   const file = {canvas: {width: 1920, height: 1080}, fps: 60, frames: 720};
-  assert.deepEqual(masterIssues({width: 1920, height: 1080, fps: 60, frames: 720}, file), []);
-  assert.deepEqual(masterIssues({width: 1280, height: 720, fps: 30, frames: 719}, file), [
+  assert.deepEqual(masterIssues({width: 1920, height: 1080, fps: 60, frames: 720, colorSpace: null}, file), []);
+  assert.deepEqual(masterIssues({width: 1280, height: 720, fps: 30, frames: 719, colorSpace: 'bt709'}, file), [
     'it is 1280×720, the plan 1920×1080', 'it runs at 30 fps, the plan at 60', 'it has 719 frames, the plan 720',
   ]);
-  assert.deepEqual(masterIssues({width: 1920, height: 1081, fps: 60, frames: 720}, file), ['it is 1920×1081, the plan 1920×1080']);
+  assert.deepEqual(masterIssues({width: 1920, height: 1081, fps: 60, frames: 720, colorSpace: 'smpte170m'}, file), ['it is 1920×1081, the plan 1920×1080']);
+  assert.deepEqual(masterIssues({width: 1920, height: 1080, fps: 60, frames: 720, colorSpace: 'bt2020nc'}, file),
+    ['its color space is bt2020nc, and only bt709, smpte170m, bt470bg or none (read as BT.601) can be converted']);
 });
 
 test('render:pack sends a file with a master to the transcoder, without a bundle', () => {

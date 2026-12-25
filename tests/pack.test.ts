@@ -1329,11 +1329,16 @@ test('pack: the manifest refuses an unknown profile with the options', () => {
   assert.equal(parsePackManifest({name: 'test', profile: 'delivery', items: [{composition: 'FakeLoop', formats: ['webm']}]}).profile, 'delivery');
 });
 
-test('pack: a master file keeps the props hash it had before profiles, so shipped packs never render again', () => {
-  // The literal is what HEAD a9711e9, before profiles, gave for this input.
-  const file = {composition: 'FakeLoop', format: 'webm' as const, exportProps: {speed: 1, seed: 7, colors: ['#112233', '#445566']}};
-  assert.equal(packPropsHash(file), '3c05b457e7816f16528d6e2b9072b84b6db1333a1e9d3ae9e9fc559e3163401c');
-  assert.notEqual(packPropsHash({...file, profile: 'delivery'}), packPropsHash(file));
+test('pack: the props hash of a PNG or a GIF is the one from before BT.709; a video from before never matches', () => {
+  // The literals are what d39e9e8, before scripts/color-space.ts, gave for these inputs. The webm's goes back to
+  // a9711e9, before profiles.
+  const file = {composition: 'FakeLoop', exportProps: {speed: 1, seed: 7, colors: ['#112233', '#445566']}};
+  assert.equal(packPropsHash({...file, format: 'png'}), '5ddbbb2b415866b60a935bcfdc23d9be796ef19cf40298cdf539b087c1f632f6');
+  assert.equal(packPropsHash({...file, format: 'gif'}), 'a9c4439592d2a39f38f27e5a518354ee4821b495e1134be88930463f7f1cc0d1');
+  assert.notEqual(packPropsHash({...file, format: 'webm'}), '3c05b457e7816f16528d6e2b9072b84b6db1333a1e9d3ae9e9fc559e3163401c');
+  assert.notEqual(packPropsHash({...file, format: 'mp4'}), 'f1a3ee0a391fd3b3ef66adcedeecdf1106a29404f4a8fd420b7cd4be68e44b67');
+  assert.notEqual(packPropsHash({...file, format: 'mov'}), '6704d254189b62a50e3631e59c30fec2ac7c3bac7d5f0b38411e7869c4b98edd');
+  assert.notEqual(packPropsHash({...file, format: 'webm', profile: 'delivery'}), packPropsHash({...file, format: 'webm'}));
 });
 
 test('pack: switching a finished pack to delivery renders its WebM again and skips its PNG', async () => {
