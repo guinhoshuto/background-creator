@@ -14,6 +14,7 @@
     "render:png": "node --import tsx scripts/render.ts --format png",
     "render:proof": "node --import tsx scripts/proof.ts",
     "render:pack": "node --import tsx scripts/pack.ts",
+    "pack:status": "node --import tsx scripts/pack-status.ts",
     "zip:pack": "tsx scripts/zip-pack.ts",
     "validate:pack": "node --import tsx scripts/validate-pack.ts",
     "ship:pack": "node --import tsx scripts/ship-pack.ts",
