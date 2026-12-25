@@ -12,14 +12,20 @@ import {LAYOUT_SIZES} from '../../src/stream-grid';
 export const CLASSIC_THEMES = ['neon', 'pastel', 'glass', 'halloween'] as const;
 export const KIT_THEMES = [
   'halloween-midnight', 'halloween-haunted-mansion', 'halloween-haunted-interior', 'halloween-cobweb', 'vaporwave-horizon',
-  'sand-terminal', 'sticker-pop',
+  'sand-terminal', 'sticker-pop', 'back-page-doodles',
 ] as const;
+/**
+ * Kits whose boxes are the line alone: no ornament set and so no plain twin, one file per size and format, the
+ * screens included (owner, 2026-12-21). A new line needs the owner's yes.
+ */
+export const BARE_KITS = ['back-page-doodles'] as const satisfies readonly (typeof KIT_THEMES)[number][];
 export type ClassicTheme = (typeof CLASSIC_THEMES)[number];
 export type KitTheme = (typeof KIT_THEMES)[number];
+export type DressedKit = Exclude<KitTheme, (typeof BARE_KITS)[number]>;
 export type OverlayTheme = ClassicTheme | KitTheme;
 
 /** The ornament set each kit's presets wear (`ornaments`): one kit per set, one set per kit. */
-export const KIT_SETS: Readonly<Record<KitTheme, OrnamentSetId>> = {
+export const KIT_SETS: Readonly<Record<DressedKit, OrnamentSetId>> = {
   'halloween-midnight': 'midnight',
   'halloween-haunted-mansion': 'haunted-mansion',
   'halloween-haunted-interior': 'haunted-interior',
@@ -29,9 +35,15 @@ export const KIT_SETS: Readonly<Record<KitTheme, OrnamentSetId>> = {
   'sticker-pop': 'sticker',
 };
 
+/** Whether a pack is a kit without ornaments (BARE_KITS). */
+export const isBareKit = (theme: string): boolean => (BARE_KITS as readonly string[]).includes(theme);
+
+/** What a kit's presets hold in `ornaments`: its set, or 'none' in a kit without any. */
+export const kitSetOf = (theme: KitTheme): OrnamentSetId | 'none' => (isBareKit(theme) ? 'none' : KIT_SETS[theme as DressedKit]);
+
 /** The kit theme that wears `set`; a set without its kit fails here, before any harness runs. */
 export const kitThemeOf = (set: OrnamentSetId): KitTheme => {
-  const themes = KIT_THEMES.filter((theme) => KIT_SETS[theme] === set);
+  const themes = KIT_THEMES.filter((theme) => kitSetOf(theme) === set);
   if (themes.length !== 1) throw new Error(`Ornament set "${set}" is worn by ${themes.length} kit themes (KIT_SETS), not 1.`);
   return themes[0]!;
 };
@@ -117,6 +129,8 @@ export const expectedPresetFiles = (): string[] =>
  */
 export const STATIC_ONLY: Readonly<Partial<Record<KitTheme, readonly string[]>>> = {
   'halloween-haunted-interior': ['ChatLoop', 'BorderLoop'],
+  // Back Page Doodles' sheet and its front towers stand still (owner, 2026-12-22).
+  'back-page-doodles': ['DoodleMazeLoop'],
 };
 
 /** Whether a pack ships that composition as a still PNG only. */
@@ -130,6 +144,8 @@ export const isStaticOnly = (pack: string, composition: string): boolean =>
 export const CHAT_STROKE_WIDTHS: Readonly<Partial<Record<KitTheme, number>>> = {
   // Sticker Pop's 6 px ink line, the same as its block and frames (owner, 2026-11-21).
   'sticker-pop': 6,
+  // Back Page Doodles' 5 px pen line, the same as its blocks and frames (owner, 2026-12-21).
+  'back-page-doodles': 5,
 };
 
 /**
@@ -138,6 +154,8 @@ export const CHAT_STROKE_WIDTHS: Readonly<Partial<Record<KitTheme, number>>> = {
  * owner's yes. A kit outside this list ships exactly one background, without a variant.
  */
 export const KIT_BACKGROUND_VARIANTS: Readonly<Partial<Record<KitTheme, readonly string[]>>> = {
+  // Back Page Doodles' sheet, and the three towers that go over the frames (owner, 2026-12-21).
+  'back-page-doodles': ['maze', 'front-towers'],
   // Sticker Pop's paper sunburst, pink sunburst, pink sticker stage, paper with stickers and cream grid (owner, 2026-11-22).
   'sticker-pop': ['paper-burst', 'pink-burst', 'pink-stage', 'paper-stickers', 'cream-grid'],
 };
@@ -164,13 +182,21 @@ export const KIT_ALERTS: Readonly<Partial<Record<KitTheme, readonly string[]>>> 
   'sticker-pop': ['alert', 'alert-plain'],
 };
 
+/**
+ * Kits whose layout bar also ships in other colours: the exact variants, in pack order, each the kit's block preset
+ * with its own fillColors and seed, and nothing else (owner, 2026-12-21). A new line needs the owner's yes.
+ */
+export const KIT_BAR_COLOURS: Readonly<Partial<Record<KitTheme, readonly string[]>>> = {
+  'back-page-doodles': ['yellow', 'pink'],
+};
+
 /** The kind's stroke weight: 2–3 px, or exactly the weight the theme's exception names. */
 export const chatStrokeWidthFits = (width: number, exact?: number): boolean =>
   (exact === undefined ? width >= 2 && width <= 3 : width === exact);
 
-/** WebMs a kit drops for its static-only compositions: chat 5 + 5 sizes, borders 9 + 11 (with and without ornaments). */
+/** WebMs a kit drops for its static-only compositions: chat 5 + 5 sizes, borders 9 + 11 (with and without ornaments), the maze and its towers. */
 export const droppedWebms = (pack: string): number =>
-  (STATIC_ONLY[pack as KitTheme] ?? []).reduce((sum, composition) => sum + ({ChatLoop: 5 + 5, BorderLoop: 9 + 11}[composition] ?? 0), 0);
+  (STATIC_ONLY[pack as KitTheme] ?? []).reduce((sum, composition) => sum + ({ChatLoop: 5 + 5, BorderLoop: 9 + 11, DoodleMazeLoop: 2}[composition] ?? 0), 0);
 
 /**
  * Packs of backgrounds only, sold apart from the kits, found by file name, so a new one needs no list:

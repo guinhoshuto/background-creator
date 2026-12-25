@@ -203,6 +203,16 @@ test('qa:kit: a pack with the layout grid sizes gets the grid scenes; a pack wit
   assert.deepEqual(without('layout-cam-16x9', 'layout-cam').map((layout) => layout.layers[0]!.size), ['layout-game', 'gameplay', 'fullscreen']);
 });
 
+// Dies with (.cache/overlay-back-page-doodles/kit/mutations.json): bareScene no longer tried in mockLayoutsFor.
+test('qa:kit: a kit without ornaments gets the 16:9 scenes with its pieces by their one name', () => {
+  const manifest = parsePackManifest(JSON.parse(readFileSync(path.join(import.meta.dirname, '../packs/back-page-doodles.json'), 'utf8')));
+  const job = parseJob(buildKitJob(planPack(manifest, realPackDeps), {frames: [0]}));
+  assert.deepEqual(job.mockups!.map((mockup) => [mockup.out, mockup.layers]), MOCK_LAYOUTS.map(({out, layers}) =>
+    [`${out}-0.png`, layers.map(({size, x, y}) => ({name: `${size}-0`, x, y}))]));
+  // The scenes sit on the sheet, never on the front towers, a transparent file.
+  assert.ok(job.mockups!.every((mockup) => mockup.base === 'bg-DoodleMazeLoop-maze-0'), 'mockup base');
+});
+
 // Dies with (mutations-K1.json): the scenes with a bar of each color not tried, or tried in place of the pack's own.
 test('qa:kit: only a pack that sells its bar in three colors gets the scene with one of each; every other keeps its own', () => {
   const folder = path.join(import.meta.dirname, '../packs');
@@ -213,6 +223,8 @@ test('qa:kit: only a pack that sells its bar in three colors gets the scene with
   const screen = LEGACY_MOCK_LAYOUTS[2]!;
   for (const file of readdirSync(folder).filter((name) => name.endsWith('.json'))) {
     const expected = file === 'corner-store.json' ? [...GRID_SCENES_BAR_COLORS, screen]
+      // The same scenes as a new kit's, with the pieces by their one name.
+      : file === 'back-page-doodles.json' ? MOCK_LAYOUTS.map(({out, layers}) => ({out, layers: layers.map(({size, x, y}) => ({size, x, y}))}))
       : file === 'pen-pal-post.json' ? [...ONE_LOOK_SCENES, {out: 'mock-screen', layers: [{size: 'fullscreen', x: 0, y: 0}, {size: 'layout-bar', variant: 'gold', x: 80, y: 880}]}]
       : file === 'cut-paste-zine.json' ? [...PAPER_BAR_SCENES, {out: 'mock-screen', layers: [{size: 'fullscreen', x: 0, y: 0}, {size: 'layout-bar', variant: 'blue', x: 80, y: 880}]}]
       : file === 'sunday-groove.json' ? [...SCHEME_SCENES, {out: 'mock-screen', layers: [

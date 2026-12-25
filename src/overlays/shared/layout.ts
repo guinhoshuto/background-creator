@@ -23,6 +23,8 @@ export type PanelLayoutInput = {
   strokeWidth: number;
   /** A band left between the box edge and the stroke, in px: stroke and content move inwards by it (strokeMargin). */
   strokeMargin?: number;
+  /** The band the stroke needs, centred on its track, when it is wider than the stroke (the trembling line, strokeBandOf). */
+  strokeBand?: number;
   /** Space between the inside of the stroke and the content, in px (one value or per axis). */
   padding: number | {x: number; y: number};
   /** Reach of the stroke's glow, outwards from the box edge (and inwards over the fill). */
@@ -63,8 +65,9 @@ export const layoutPanel = (input: PanelLayoutInput): PanelLayout => {
   const shape = roundRect(box, shapeRadius({shape: input.shape ?? 'rectangle', radius: input.radius, width: box.width, height: box.height}));
   const strokeWidth = Math.min(input.strokeWidth, Math.min(box.width, box.height) / 2);
   const margin = input.strokeMargin ?? 0;
-  const track = offsetRoundRect(shape, -(margin + strokeWidth / 2));
-  const inner = offsetRoundRect(shape, -(margin + strokeWidth));
+  const band = Math.max(strokeWidth, input.strokeBand ?? 0);
+  const track = offsetRoundRect(shape, -(margin + band / 2));
+  const inner = offsetRoundRect(shape, -(margin + band));
   const padding = typeof input.padding === 'number' ? {x: input.padding, y: input.padding} : input.padding;
   const extra = input.insets ?? {};
   const content = fitContent(inner, {

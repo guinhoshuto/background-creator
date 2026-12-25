@@ -359,6 +359,9 @@ const PAPER_BAR_SCREEN: StreamScene = {out: 'mock-screen', layers: [{size: 'full
 const SCHEME_SCREEN: StreamScene = {out: 'mock-screen', layers: [
   {size: 'fullscreen', variant: 'plain-orange-teal', x: 0, y: 0}, {size: 'label-sm', variant: 'orange-teal', x: 80, y: 960}]};
 
+/** The scene of a kit without ornaments, whose pieces have no plain twin: the same pieces, by their one name. */
+const bareScene = ({out, layers}: StreamScene): StreamScene => ({out, layers: layers.map(({size, x, y}) => ({size, x, y}))});
+
 /**
  * The scenes for a pack: for each name, the first scene whose every piece the pack has (`has`: size
  * and variant), from the one with a bar of each color, which only a kit that sells them has, to the
@@ -367,7 +370,7 @@ const SCHEME_SCREEN: StreamScene = {out: 'mock-screen', layers: [
  */
 export const mockLayoutsFor = (has: (size: string, variant: string | undefined) => boolean): StreamScene[] =>
   MOCK_LAYOUTS.map((layout) => [...GRID_SCENES_BAR_COLORS, layout, ...GRID_SCENES, ...ONE_LOOK_SCENES, ONE_LOOK_SCREEN, ...PAPER_BAR_SCENES, PAPER_BAR_SCREEN,
-    ...SCHEME_SCENES, SCHEME_SCREEN]
+    ...SCHEME_SCENES, SCHEME_SCREEN, ...(has('layout-cam-16x9', undefined) ? [bareScene(layout)] : [])]
     .filter((scene) => scene.out === layout.out)
     .find((scene) => scene.layers.every((layer) => has(layer.size, layer.variant)))
     ?? LEGACY_MOCK_LAYOUTS.find((legacy) => legacy.out === layout.out) ?? layout);

@@ -35,7 +35,7 @@ One string is the theme, the pack, the preset suffix and the `KIT_THEMES` entry:
 | Registration | the id in `ORNAMENT_CHOICES` (`src/overlays/shared/ornaments/types.ts`), the motifs in the `ornaments` description (`fields.ts:ornamentFields`), the set in `ORNAMENT_REGISTRY` (`registry.ts`) and its name in the harness `REFUSAL` regex (`tests/helpers/ornament-harness.ts`); no set id starts with another one plus `-` |
 | Presets | `presets/chat-<theme>.json`, `presets/block-<theme>.json`, `presets/border-<theme>.json` |
 | Pack | `packs/<theme>.json`, with `"version": 1` |
-| Theme list | `KIT_THEMES` and `KIT_SETS` (theme → set) in `tests/helpers/themes.ts` (and `STATIC_ONLY` if a composition ships as PNG only) |
+| Theme list | `KIT_THEMES` and `KIT_SETS` (theme → set) in `tests/helpers/themes.ts` (and `STATIC_ONLY` if a composition ships as PNG only; a kit without ornaments goes in `BARE_KITS` instead of `KIT_SETS`, with the owner's yes, and extra layout bar colours in `KIT_BAR_COLOURS`) |
 | Tests | `tests/ornaments-<set>.test.ts` and `tests/ornaments-harness-<set>.test.ts` (`registerOrnamentHarness`) |
 | Docs | the kit's rows in `docs/overlays.md`, the background's page in `docs/themes/` (buyer margin, OBS notes) |
 | Listing | `listings/<theme>.md` (`docs/packs.md`, Listing page) |

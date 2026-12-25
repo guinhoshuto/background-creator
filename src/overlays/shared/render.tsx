@@ -6,7 +6,7 @@ import type {AssetLayout} from './box';
 import {DAMASK} from '../../backgrounds/halloween/HauntedInteriorArtwork';
 import type {
   BandElement, CometElement, DamaskElement, FogElement, GlowElement, HaloElement, OverlayElement, RimElement, SheenElement,
-  StrokeElement, FillElement,
+  StrokeElement, TrembleElement, FillElement,
 } from './elements';
 import {FOG_SHAPE} from './fills';
 import type {StrokeSides} from './fields';
@@ -356,6 +356,13 @@ export const renderOverlayElement = (element: OverlayElement | {type: string}, k
       return <Rim key={key} element={known} id={`${context.idBase}-rim-${key}`} />;
     case 'arc':
       return <path key={key} d={arcBandPath(known)} fill={known.color} opacity={known.opacity} />;
+    case 'tremble':
+      return (
+        <g key={key} fill="none" stroke={known.color} strokeLinejoin="round" opacity={known.opacity}>
+          <path d={known.line} strokeWidth={known.width} />
+          <path d={known.second} strokeWidth={known.secondWidth} />
+        </g>
+      );
     case 'outline':
       return (
         <CoredPath key={key} d={roundRectPath(trackOf(context, known.track))} color={known.color} width={known.width}
@@ -376,6 +383,12 @@ export const renderOverlayElement = (element: OverlayElement | {type: string}, k
 
 /** A clip region: a rounded rect, or any path (a frame's ring, say) with its fill rule. */
 export type ClipShape = RoundRect | {path: string; fillRule?: 'nonzero' | 'evenodd'};
+
+/** What a panel's fill is clipped to: its shape, or the pen line itself when it trembles, so no colour shows past the ink. */
+export const fillClipOf = (stroke: readonly {type: string}[], shape: RoundRect): ClipShape => {
+  const pen = stroke.find((element): element is TrembleElement => element.type === 'tremble');
+  return pen ? {path: pen.line} : shape;
+};
 
 const clipPathOf = (clip: ClipShape) => ('path' in clip ? clip : {path: roundRectPath(clip), fillRule: 'nonzero' as const});
 

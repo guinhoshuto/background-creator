@@ -18,6 +18,7 @@ import {PenPalCrowdLoop, penPalCrowdLoopSchema} from './backgrounds/PenPalCrowdL
 import {PenPalMapLoop, penPalMapLoopSchema} from './backgrounds/PenPalMapLoop';
 import {SundayGrooveLoop, sundayGrooveLoopSchema} from './backgrounds/SundayGrooveLoop';
 import {StickerStageLoop, stickerStageLoopSchema} from './backgrounds/StickerStageLoop';
+import {DoodleMazeLoop, doodleMazeLoopSchema} from './backgrounds/DoodleMazeLoop';
 import {VaporwaveLoop, vaporwaveLoopSchema} from './backgrounds/VaporwaveLoop';
 import {WebGLLoop, webglLoopSchema} from './backgrounds/WebGLLoop';
 import {WatercolorLoop, watercolorLoopSchema} from './backgrounds/WatercolorLoop';
@@ -112,6 +113,13 @@ export const backgroundCatalog = {
     component: StickerStageLoop,
     schema: stickerStageLoopSchema,
     defaultProps: stickerStageLoopSchema.parse({}),
+  },
+  DoodleMazeLoop: {
+    id: 'DoodleMazeLoop',
+    kind: 'background',
+    component: DoodleMazeLoop,
+    schema: doodleMazeLoopSchema,
+    defaultProps: doodleMazeLoopSchema.parse({}),
   },
   PenPalCrowdLoop: {
     id: 'PenPalCrowdLoop',

@@ -1,0 +1,22 @@
+{
+  "durationSeconds": 12,
+  "seed": 0,
+  "transparent": true,
+  "backgroundColor": "#FFFFFF",
+  "outputFormat": "webm",
+  "radius": 0,
+  "paddingX": 24,
+  "paddingY": 8,
+  "fill": "solid",
+  "fillColors": ["#FFFFFF"],
+  "fillOpacity": 1,
+  "fillLight": 0,
+  "strokeMotion": "tremble",
+  "strokeColors": ["#2234B4"],
+  "strokeWidth": 5,
+  "strokeCore": 0,
+  "glow": 0,
+  "halo": 0,
+  "accent": "none",
+  "ornaments": "none"
+}

@@ -9,12 +9,13 @@ import {
   fitPeriod, getFillMotion, getStrokeMotion, glowFields, haloFields, lapsFor, layoutFrame, layoutPanel, maxSpeedFor,
   minBleedFor, offsetRoundRect, overlayBaseFields, paddingField, perimeterLength, perimeterPath, pointAt, radiusField,
   rectContains, refineContent, refineFill, refineHole, refineOutset, refineStroke, ringPath, roundRectPath, roundRectSdf,
-  rimLightField, samplePerimeter, strokeFields, swayShare, tangentAt, type FrameLayout, type RoundRect, type StrokeElement,
+  rimLightField, samplePerimeter, strokeFields, swayShare, tangentAt, trembleBand, type FrameLayout, type RoundRect, type StrokeElement,
 } from '../src/overlays/shared';
 import {blockLoopSchema, getBlockLayers, getBlockLayout} from '../src/overlays/block';
 import {chatLoopSchema, getChatLayers, getChatLayout} from '../src/overlays/chat';
 import {getCompositionMetadata} from '../src/settings';
 import {NAMED_SIZES, sizeProps, sizesForKind} from '../src/sizes';
+import {pathPoints} from './helpers/path-points';
 import {
   assertDeterministic, assertPeriodic, assertSeamVelocity, assertValidElements, type Sampler, type Scene, type SceneInput,
 } from './helpers/scene-scans';
@@ -307,6 +308,7 @@ const CASES: Case[] = [
   strokeCase('comets every 600 px, 2 colours', {strokeMotion: 'comets', cometSpacing: 600, cometTail: 900}, PANEL_TRACK),
   strokeCase('comets every 180 px on the pill, 3 colours', {strokeMotion: 'comets', cometSpacing: 180, strokeSpeed: 300, strokeColors: ['#67E8F9', '#F472B6', '#FDE68A']}, PILL_TRACK),
   strokeCase('gradient', {strokeMotion: 'gradient', strokeColors: ['#67E8F9', '#818CF8', '#F472B6'], glowPulses: 3}, FRAME.track, {}, {colorRepeats: 2}),
+  strokeCase('tremble', {strokeMotion: 'tremble', strokeColors: ['#2234B4'], strokeWidth: 5, glow: 0}, PANEL_TRACK),
   strokeCase('gradient still in place', {strokeMotion: 'gradient', strokeSpeed: 0, glow: 0}, PANEL_TRACK, {moving: false}),
 ];
 
@@ -458,6 +460,8 @@ test('Aliasing: dots and stripes that are too fast are refused with the maximum 
 /** Points on the centreline of what a stroke element draws, with its half width. */
 const strokeSamples = (element: StrokeElement, track: RoundRect) => {
   switch (element.type) {
+    case 'tremble':
+      return pathPoints(element.line);
     case 'outline':
       return samplePerimeter(track, 0, perimeterLength(track), 2);
     case 'dash':
@@ -476,7 +480,9 @@ test('Frames: nothing of the stroke enters the hole (window and screen, square a
   }
   for (const layout of frames) {
     for (const strokeMotion of STROKE_MOTIONS) {
-      const props = kit({strokeMotion, strokeWidth: layout.thickness, cometSpacing: 400, strokeColors: ['#FFF', '#F0F']});
+      // The trembling line needs a band wider than itself (trembleBand): the widest one these bands hold.
+      const strokeWidth = strokeMotion === 'tremble' ? layout.thickness - trembleBand(0) : layout.thickness;
+      const props = kit({strokeMotion, strokeWidth, cometSpacing: 400, strokeColors: ['#FFF', '#F0F']});
       for (const frame of [0, 97, 250, 479]) {
         for (const element of buildStrokeScene(props, layout.track, frame, 480, {trackOpacity: 0.2, pulseWidth: 0.3})) {
           for (const point of strokeSamples(element, layout.track)) {

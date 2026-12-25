@@ -16,7 +16,7 @@ import {bruteGlowAt, cornersOf} from './helpers/glow-brute';
 import {
   assertDeterministic, assertPeriodic, assertSeamVelocity, assertValidElements, type Sampler, type Scene, type SceneInput,
 } from './helpers/scene-scans';
-import {CHAT_STROKE_WIDTHS, OVERLAY_THEMES, boxStylesOf, chatStrokeWidthFits, type KitTheme} from './helpers/themes';
+import {CHAT_STROKE_WIDTHS, isBareKit, OVERLAY_THEMES, boxStylesOf, chatStrokeWidthFits, type KitTheme} from './helpers/themes';
 import {rootDefaultProps} from './helpers/find-composition';
 import {RemotionRoot} from '../src/Root';
 
@@ -89,8 +89,10 @@ test('Sizes: the 8 chat sizes, in every theme, give the table\'s file with the g
       assert.deepEqual(getCompositionMetadata(props, layout.canvas).width, layout.canvas.width);
       assert.ok(layout.outset <= size.bleed, `${label}: glow ${layout.outset} > bleed ${size.bleed}`);
       assert.ok(inside(layout.inner, layout.content), `${label}: content inside the stroke and the corners`);
-      assert.ok(layout.header && inside(layout.inner, layout.header), `${label}: title inside the stroke and the corners`);
-      for (const rect of [layout.content, layout.header!]) {
+      // A bare kit's chat is one clean sheet, with no header; every other theme has a title to check.
+      assert.equal(layout.header === null, isBareKit(theme), label);
+      if (layout.header) assert.ok(inside(layout.inner, layout.header), `${label}: title inside the stroke and the corners`);
+      for (const rect of [layout.content, ...(layout.header ? [layout.header] : [])]) {
         assert.ok(rect.width >= 1 && rect.height >= 1, label);
         for (const value of Object.values(rect)) assert.ok(Number.isInteger(value), `${label}: whole pixels`);
       }
@@ -329,7 +331,9 @@ test('Render: SVG at the file\'s size, no blend mode, alpha only in the formats 
   for (const input of [{}, ...Object.values(PRESETS), ...Object.values(STYLE_PRESETS), {headerHeight: 0}, {fill: 'stripes', strokeMotion: 'dashes'}]) {
     const markup = render(input);
     assert.match(markup, /<svg width="464" height="664" viewBox="0 0 464 664"/);
-    assert.match(markup, /<filter id="chat-stroke-glow" filterUnits="userSpaceOnUse" x="0" y="0" width="464" height="664"/);
+    // Only a bare kit has no glow at all.
+    if (input === PRESETS['back-page-doodles']) assert.doesNotMatch(markup, /<filter/);
+    else assert.match(markup, /<filter id="chat-stroke-glow" filterUnits="userSpaceOnUse" x="0" y="0" width="464" height="664"/);
     assert.match(markup, /clip-path="url\(#chat-fill-clip\)"/);
     assert.doesNotMatch(markup, /mix-blend-mode|NaN|Infinity|undefined/);
     assert.doesNotMatch(markup, /data-guides/);

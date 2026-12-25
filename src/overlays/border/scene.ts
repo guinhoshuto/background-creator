@@ -10,7 +10,7 @@ import {
   refineFill, refineHole, refineOutset, refineShape, refineStroke, reportSpeed, roundRectSdf, shapeField, shapeRadius, strokeFields,
   trackOpacityField, type AssetLayout, type FillElement,
   type AssetMotion, type FillOptions, type FrameLayout, type GlowElement, type HaloElement, type Rect, type RimElement, type RoundRect,
-  type StrokeElement, type StrokeMotionName, type StrokeOptions,
+  strokeBandOf, type StrokeElement, type StrokeMotionName, type StrokeOptions,
   buildFlashScene, buildOrnamentScene, frameOrnamentFrame, layoutOrnaments, layoutOutset, ornamentFields, refineLightning, refineOrnaments,
   type FlashElement, type OrnamentElement, type OrnamentLayout,
   buildTitleButtonScene, growTop, refineTitleButtons, titleBarElement, titleButtonFields, titleButtonRow, type TitleBarElement, type TitleButtonElement,
@@ -442,7 +442,7 @@ const refineReach = (props: BorderLoopProps, geometry: BorderGeometry, context: 
 
 /** What the second line draws: it never carries travelling pieces, only the colours and the breath. */
 const secondMotion = (motion: StrokeMotionName): StrokeMotionName =>
-  (motion === 'dashes' || motion === 'comets' ? 'still' : motion);
+  (motion === 'dashes' || motion === 'comets' || motion === 'tremble' ? 'still' : motion);
 
 /**
  * A mask is only the window, as big as the camera: it needs a window ('window'), no bleed, a PNG
@@ -490,6 +490,21 @@ export const borderLoopSchema = borderFields.superRefine((props, context) => {
       code: 'custom',
       path: ['strokeWidth'],
       message: `The stroke is wider than the band: use strokeWidth ≤ ${props.thickness} or increase thickness.`,
+    });
+    return;
+  }
+  const needed = strokeBandOf(props);
+  if (props.thickness < needed) {
+    context.addIssue({
+      code: 'custom',
+      path: ['thickness'],
+      message: `The trembling line needs a band of ${needed} px, so it never enters the window: use thickness ≥ ${Math.ceil(needed)} or reduce strokeWidth.`,
+    });
+    return;
+  }
+  if (props.strokeMotion === 'tremble' && titleBarExtra(props) > 0) {
+    context.addIssue({
+      code: 'custom', path: ['titleBarHeight'], message: 'The title bar needs a ruled outline: use titleBarHeight 0, or another strokeMotion.',
     });
     return;
   }

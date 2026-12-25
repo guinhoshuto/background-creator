@@ -3,13 +3,13 @@ import {useCurrentFrame, useVideoConfig} from 'remotion';
 import {z} from 'zod';
 import {getSize} from '../../sizes';
 import {
-  FillLayer, HaloLayer, MAX_CONTENT_OPACITY, MarginLayer, OverlayCanvas, RimLayer, StrokeLayer, buildFillScene, buildGlowScene, buildHaloScene,
+  FillLayer, fillClipOf, HaloLayer, MAX_CONTENT_OPACITY, MarginLayer, OverlayCanvas, RimLayer, StrokeLayer, buildFillScene, buildGlowScene, buildHaloScene,
   buildMarginScene, buildRimScene, buildStrokeScene, fillFields, fitClearContent, glowFields, glowOverArea, haloFields, layoutPanel, offsetRoundRect,
   overlayBaseFields, paddingField, radiusField, rimLightField, rectPath, refineCanvas, refineContent, refineFill, refineOutset, refineRim, refineStroke, reportSpeed, roundRectPath,
   strokeFields, strokeSidesField, trackOpacityField, useStage, getFillMotion, getStrokeMotion, type AssetMotion, type FillElement, type FillOptions, type GlowElement, type GlowSource, type HaloElement,
   type PanelLayout, type Rect, type RimElement, type RoundRect, type StrokeElement, type StrokeOptions,
   FLASH_PANEL_PEAK, FlashLayer, OrnamentLayer, buildFlashScene, buildOrnamentScene, layoutOrnaments, layoutOutset, ornamentFields, panelOrnamentFrame,
-  refineLightning, refineOrnaments, refineStrokeMargin, strokeMarginFields, type FlashElement, type MarginElement, type OrnamentElement, type OrnamentLayout,
+  refineLightning, refineOrnaments, refineStrokeMargin, refineTremble, strokeBandOf, strokeMarginFields, type FlashElement, type MarginElement, type OrnamentElement, type OrnamentLayout,
   TitleButtonLayer, buildTitleButtonScene, refineTitleButtons, titleButtonFields, titleButtonRow, titleButtonRowBox, type TitleButtonElement,
   SideLayer, buildSideScene, depthFields, refineSideFill, refineSideOutset, sideOutset, type SideElement,
 } from '../shared';
@@ -129,7 +129,7 @@ export type ChatLayout = PanelLayout & {
 };
 
 type LayoutProps = Pick<ChatLoopProps,
-  'width' | 'height' | 'bleed' | 'radius' | 'padding' | 'strokeWidth' | 'strokeSides' | 'strokeMargin' | 'glow' | 'halo' | 'depth' | 'headerHeight' | 'headerLineWidth'
+  'width' | 'height' | 'bleed' | 'radius' | 'padding' | 'strokeMotion' | 'strokeWidth' | 'strokeSides' | 'strokeMargin' | 'glow' | 'halo' | 'depth' | 'headerHeight' | 'headerLineWidth'
   | 'footerHeight' | 'footerLineWidth' | 'titleButtonSize' | 'titleButtonGap' | 'titleButtonInset' | 'ornaments' | 'ornamentSize' | 'ornamentScale'>;
 
 /**
@@ -169,7 +169,7 @@ const getPanelLayout = (props: LayoutProps): Omit<ChatLayout, 'ornamentLayout'> 
   const footerSpace = hasFooter ? props.footerHeight + footerLine : 0;
   const panel = layoutPanel({
     ...props, insets: {top: hasHeader ? props.headerHeight + line : 0, bottom: footerSpace},
-    extraOutset: sideOutset(props.depth),
+    extraOutset: sideOutset(props.depth), strokeBand: strokeBandOf(props),
   });
   const {inner} = panel;
   // Open sides draw no stroke there: the bands and lines reach the panel's own sides.
@@ -316,6 +316,7 @@ export const chatLoopSchema = chatFields.superRefine((props, context) => {
   refineCanvas(props, context);
   refineSideFill(props, context);
   refineStrokeMargin(props, context);
+  refineTremble(props, context);
   const layout = getChatLayout(props);
   // A side past the bleed is told as the side: the shared message speaks of the glow.
   if (refineSideOutset(props, context)) refineOutset(props, layout.outset, context);
@@ -497,7 +498,7 @@ export const ChatFrame = ({props, frame, durationInFrames}: {props: ChatLoopProp
       <HaloLayer elements={layers.halo} shape={layout.shape} />
       <SideLayer elements={layers.side} outline={layout.shape} />
       <OrnamentLayer elements={layers.ornamentBack} layout={layout.ornamentLayout} style={props} layer="back" />
-      <FillLayer elements={layers.fill} clip={layout.shape} />
+      <FillLayer elements={layers.fill} clip={fillClipOf(layers.stroke, layout.shape)} />
       <HeaderLayer elements={layers.header} layout={layout} />
       <TitleButtonLayer buttons={layers.titleButtons} clip={roundRectPath(layout.bandArea)} />
       <MarginLayer elements={layers.margin} layout={layout} />

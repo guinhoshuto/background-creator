@@ -648,6 +648,7 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['CheckerboardLoop', 'sticker-pop-cream-grid.json'],
     ['StickerStageLoop', 'sticker-pop-pink-stage.json'],
     ['StickerStageLoop', 'sticker-pop-paper-stickers.json'],
+    ['DoodleMazeLoop', 'back-page-doodles.json'],
     ['WildfireSmokeLoop', 'wildfire-smoke.json'],
     ['WildfireSmokeLoop', 'wildfire-smoke-sparks-corner.json'],
     ['WildfireSmokeLoop', 'wildfire-smoke-sparks-bottom.json'],

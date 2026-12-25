@@ -27,7 +27,7 @@ import {
 import {cornersOf} from './helpers/glow-brute';
 import {maskGroupsOf} from './helpers/masks';
 import {assertSeamVelocity, type Sampler} from './helpers/scene-scans';
-import {KIT_ALERTS, KIT_BACKGROUND_VARIANTS, KIT_STICKERS, KIT_THEMES, OVERLAY_THEMES, boxStylesOf, droppedWebms, isStaticOnly, layoutSizeCount} from './helpers/themes';
+import {KIT_ALERTS, KIT_BAR_COLOURS, isBareKit, KIT_BACKGROUND_VARIANTS, KIT_STICKERS, KIT_THEMES, OVERLAY_THEMES, boxStylesOf, droppedWebms, isStaticOnly, layoutSizeCount} from './helpers/themes';
 
 /**
  * Round blocks and round webcam borders: the shape prop, the round named sizes, the text area in
@@ -316,7 +316,9 @@ test('Round block: the fill, the halo and the glass glint follow the circle (cli
     const props = parseBlock({...presetOf('block', theme), ...sized('circle')});
     const layout = getBlockLayout(props);
     const markup = renderToStaticMarkup(createElement(BlockFrame, {props, frame: 100, durationInFrames: 480}));
-    const circle = roundRectPath(layout.shape);
+    // A trembling line is the circle's edge: the fill stops at the ink (fillClipOf).
+    const pen = getBlockLayers(props, 100, 480).stroke.find((element) => element.type === 'tremble');
+    const circle = pen ? pen.line : roundRectPath(layout.shape);
     assert.match(markup, new RegExp(`<clipPath id="block-fill-clip"[^>]*><path d="${circle.replace(/[.]/g, '\\.')}"`), theme);
     if (props.halo > 0) assert.ok(markup.includes(`<path d="${circle}" fill="#000000">`), `${theme}: the halo is masked by the circle`);
   }
@@ -533,14 +535,15 @@ test('Packs: the round sizes ship in webm and png (static borders only in png), 
     }
     // The kits also ship every size without ornaments (variant plain).
     const kit = (KIT_THEMES as readonly string[]).includes(name);
-    for (const id of ROUND_BLOCKS.filter(() => kit)) {
+    const twins = kit && !isBareKit(name);
+    for (const id of ROUND_BLOCKS.filter(() => twins)) {
       for (const format of ['webm', 'png']) assert.ok(files.includes(`text-boxes/${name}-${id}-plain.${format}`), `${name}: ${id} without ornaments`);
     }
     // A kit may ship its borders as still PNG only (STATIC_ONLY).
     const borderFormats = isStaticOnly(name, 'BorderLoop') ? ['png'] : ['webm', 'png'];
     for (const id of ROUND_BORDERS) {
       for (const format of borderFormats) assert.ok(files.includes(`borders/${name}-${id}.${format}`), `${name}: ${id}.${format}`);
-      if (kit) for (const format of borderFormats) assert.ok(files.includes(`borders/${name}-${id}-plain.${format}`), `${name}: ${id} without ornaments`);
+      if (twins) for (const format of borderFormats) assert.ok(files.includes(`borders/${name}-${id}-plain.${format}`), `${name}: ${id} without ornaments`);
       // OBS stretches the mask to the camera, so every round webcam shares one disc, named after
       // webcam-round and drawn at the widest round size.
       const mask = plan.find((file) => file.output.endsWith(`masks/${name}-webcam-round-mask.png`))!;
@@ -563,10 +566,12 @@ test('Packs: the round sizes ship in webm and png (static borders only in png), 
     const stickers = KIT_STICKERS[name as keyof typeof KIT_STICKERS]?.length ?? 0;
     // Each alert play (KIT_ALERTS) ships one WebM.
     const alerts = KIT_ALERTS[name as keyof typeof KIT_ALERTS]?.length ?? 0;
+    // A bare kit ships its sizes once, plus the layout bar in each extra colour (KIT_BAR_COLOURS).
+    const colours = KIT_BAR_COLOURS[name as keyof typeof KIT_BAR_COLOURS]?.length ?? 0;
     const stills = droppedWebms(name);
     // A pack after the layout grid adds its five sizes to each half (layoutSizeCount; PRE_GRID_PACKS keep theirs).
     const layout = layoutSizeCount('chat', name) + layoutSizeCount('block', name) + layoutSizeCount('border', name);
-    assert.equal(plan.length, (name === 'halloween' ? 67 : kit ? 2 * backgrounds + 2 * stickers + alerts + (1 + styles) * (2 * (24 + layout) + 2 * (26 + layout)) + maskGroupsOf(name).masks.length : 63) - stills, name);
+    assert.equal(plan.length, (name === 'halloween' ? 67 : kit ? 2 * backgrounds + 2 * stickers + alerts + (1 + styles) * ((twins ? 2 * (24 + layout) : 0) + 2 * (26 + layout) + 2 * colours) + maskGroupsOf(name).masks.length : 63) - stills, name);
   }
 });
 
