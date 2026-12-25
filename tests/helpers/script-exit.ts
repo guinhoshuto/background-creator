@@ -25,6 +25,15 @@ export type TestContext = {after: (fn: () => void) => void};
 export const aliveAmong = (pids: readonly number[]) => parseProcessList(execFileSync('ps', ['-Aww', '-o', 'pid=,ppid=,command='], {encoding: 'utf8', maxBuffer: 32 * 1024 * 1024}))
   .filter((p) => pids.includes(p.pid) && !p.command.includes('<defunct>')).map((p) => p.pid);
 
+/** This process's environment for a child of the tests, plus `extra`. */
+export const childEnv = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => {
+  const env = {...process.env, ...extra};
+  // A slot this process held would be inherited: the child would not take its own. With both colour variables set, node
+  // warns about them on stderr, which the tests compare whole.
+  for (const name of [HELD_ENV, CEDE_ENV, 'NO_COLOR', 'FORCE_COLOR']) delete env[name];
+  return env;
+};
+
 export type ScriptCase = {
   /** Under scripts/, e.g. render.ts. */
   script: string;
@@ -35,10 +44,12 @@ export type ScriptCase = {
   env?: (scratch: string) => NodeJS.ProcessEnv;
   /** Free disk the run starts on (default 100 GiB). */
   freeBytes?: number;
+  /** Removes what the run writes outside `scratch`, once the script is dead: before that, it could write it again. */
+  clean?: () => void;
 };
 
 /** Starts the script, and returns once its first fake browser is up. */
-export const startScript = async (t: TestContext, {script, fakes, args, env: extra, freeBytes = 100 * 1024 ** 3}: ScriptCase) => {
+export const startScript = async (t: TestContext, {script, fakes, args, env: extra, freeBytes = 100 * 1024 ** 3, clean}: ScriptCase) => {
   const scratch = mkdtempSync(path.join(os.tmpdir(), 'render-exit-'));
   const log = path.join(scratch, 'log');
   const slotDir = path.join(scratch, 'render-slot');
@@ -50,13 +61,10 @@ export const startScript = async (t: TestContext, {script, fakes, args, env: ext
   setFree(freeBytes);
   const machineCheck = path.join(scratch, 'machine-check.py');
   writeFileSync(machineCheck, 'print(\'{"livre": true, "reasons": []}\')\n');
-  const env: NodeJS.ProcessEnv = {
-    ...process.env, RENDER_SLOT_DIR: slotDir, RENDER_SLOT_CHECK: 'off', [MACHINE_CHECK_ENV]: machineCheck,
+  const env = childEnv({
+    RENDER_SLOT_DIR: slotDir, RENDER_SLOT_CHECK: 'off', [MACHINE_CHECK_ENV]: machineCheck,
     FAKE_FREE_FILE: path.join(scratch, 'free'), FAKE_EXPORT_LOG: log, FAKE_EXPORT_BROWSER: browser, ...extra?.(scratch),
-  };
-  // A slot this process held would be inherited: the child would not take its own.
-  delete env[HELD_ENV];
-  delete env[CEDE_ENV];
+  });
   const child = spawn(process.execPath, [
     ...NODE_ARGS, ...['fake-disk.ts', ...fakes].flatMap((file) => ['--import', path.join(root, 'tests/helpers', file)]),
     path.join('scripts', script), ...args(scratch),
@@ -67,6 +75,7 @@ export const startScript = async (t: TestContext, {script, fakes, args, env: ext
     child.kill('SIGKILL');
     for (const pid of browsers()) { try { process.kill(-pid, 'SIGKILL'); } catch { /* already gone */ } }
     rmSync(scratch, {recursive: true, force: true});
+    clean?.();
   });
   let stdout = '';
   let stderr = '';

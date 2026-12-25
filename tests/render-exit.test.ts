@@ -6,7 +6,7 @@ import path from 'node:path';
 import {describe, test} from 'node:test';
 import {parsePackManifest, planPack, realPackDeps} from '../scripts/pack-plan';
 import {renderSlotHolder, renderSlotQueue} from '../scripts/render-slot';
-import {EXIT_LIMIT_MS, aliveAmong, root, startScript, type ScriptCase, type TestContext} from './helpers/script-exit';
+import {EXIT_LIMIT_MS, aliveAmong, childEnv, root, startScript, type ScriptCase, type TestContext} from './helpers/script-exit';
 
 // Issue #37 (BGC-54): on 2026-12-21 a render that had exported its file and given the slot back stayed alive with its
 // Chrome for 14 minutes, and the machine check held every other render back for it. Issue #40 (BGC-57): the same end for
@@ -16,15 +16,14 @@ const KILLED = (pids: readonly number[]) => new RegExp(`^Killed the browser this
 
 const writeJson = (file: string, data: unknown) => { writeFileSync(file, JSON.stringify(data)); return file; };
 
-/** A pack of `formats` of one ChatLoop, under a name of the test's own, whose folders in out/ go at the end. */
-const testPack = (t: TestContext, name: string, formats: string[]) => {
+/** A pack of `formats` of one ChatLoop, under a name of the test's own, whose folders in out/ `clean` removes. */
+const testPack = (name: string, formats: string[]) => {
   const manifest = {name, items: [{composition: 'ChatLoop', formats}]};
   const clean = () => {
     for (const folder of [['packs', name], ['.scratch', 'packs', name]]) rmSync(path.join(root, 'out', ...folder), {recursive: true, force: true});
   };
   clean();
-  t.after(clean);
-  return {manifest, outputs: planPack(parsePackManifest(manifest), realPackDeps).map((file) => path.join(root, file.output))};
+  return {manifest, clean, outputs: planPack(parsePackManifest(manifest), realPackDeps).map((file) => path.join(root, file.output))};
 };
 
 /** out/review/<date>-qa-<name>, on either side of midnight. */
@@ -42,7 +41,7 @@ type Case = ScriptCase & {
   failure?: string;
 };
 
-const CASES: Record<string, (t: TestContext, name: string) => Case> = {
+const CASES: Record<string, (name: string) => Case> = {
   'render': () => ({
     script: 'render.ts', fakes: ['fake-export.ts'], args: (scratch) => ['ParticleLoop', '--out', path.join(scratch, 'clip.webm')],
     written: (scratch) => [path.join(scratch, 'clip.webm')],
@@ -53,9 +52,10 @@ const CASES: Record<string, (t: TestContext, name: string) => Case> = {
     written: (scratch) => [path.join(scratch, 'proof', 'chat.webm')],
     failure: 'Failed: chat (the errors are above). Run again with only that video in the list.',
   }),
-  'render:pack': (t, name) => {
-    const {manifest, outputs} = testPack(t, name, ['webm']);
+  'render:pack': (name) => {
+    const {manifest, clean, outputs} = testPack(name, ['webm']);
     return {
+      clean,
       script: 'pack.ts', fakes: ['fake-export.ts'], args: (scratch) => [writeJson(path.join(scratch, 'pack.json'), manifest)],
       written: () => outputs,
     };
@@ -71,12 +71,12 @@ const CASES: Record<string, (t: TestContext, name: string) => Case> = {
     args: (scratch) => [writeJson(path.join(scratch, 'job.json'), {outDir: 'stills', stills: [{name: 'chat', id: 'ChatLoop', frame: 0}]})],
     written: (scratch) => [path.join(scratch, 'stills', 'report.json')],
   }),
-  'qa:kit': (t, name) => {
-    const {manifest} = testPack(t, name, ['webm']);
-    const clean = () => { for (const folder of reviewFolders(name)) rmSync(folder, {recursive: true, force: true}); };
+  'qa:kit': (name) => {
+    const {manifest, clean: cleanPack} = testPack(name, ['webm']);
+    const clean = () => { cleanPack(); for (const folder of reviewFolders(name)) rmSync(folder, {recursive: true, force: true}); };
     clean();
-    t.after(clean);
     return {
+      clean,
       script: 'qa-kit.ts', fakes: ['fake-remotion.ts'], args: (scratch) => [writeJson(path.join(scratch, 'pack.json'), manifest), '--frames', '0'],
       written: () => reviewFolders(name).map((folder) => path.join(folder, 'report.json')),
     };
@@ -88,7 +88,7 @@ describe('each script that renders ends by itself', {concurrency: 3}, () => {
   for (const [label, make] of Object.entries(CASES)) {
     const id = label.replace(':', '-');
     test(`${label} exits 0 once its files are out, though its browser never closes, and leaves no browser and no slot behind`, async (t) => {
-      const {written, ...script} = make(t, `bgc-exit-${id}`);
+      const {written, ...script} = make(`bgc-exit-${id}`);
       const run = await startScript(t, script);
       const end = await run.ended();
       assert.equal(end.code, 0, end.said);
@@ -100,7 +100,7 @@ describe('each script that renders ends by itself', {concurrency: 3}, () => {
     });
 
     test(`${label} that fails exits 1 with its message, and leaves no browser and no slot behind either`, async (t) => {
-      const {written, failure = FAILURE, ...script} = make(t, `bgc-exit-${id}-fail`);
+      const {written, failure = FAILURE, ...script} = make(`bgc-exit-${id}-fail`);
       const run = await startScript(t, {...script, env: (scratch) => ({...script.env?.(scratch), FAKE_EXPORT_FAIL: FAILURE})});
       const end = await run.ended();
       assert.equal(end.code, 1, end.said);
@@ -115,11 +115,11 @@ describe('each script that renders ends by itself', {concurrency: 3}, () => {
 
 describe('the browser dies before the slot goes in the middle of a run too', () => {
   test('render:pack that gives way: file 1\'s browser is dead when the product job runs, and the pack lives on to write file 2', async (t) => {
-    const {manifest, outputs} = testPack(t, 'bgc-exit-give-way', ['png', 'webm']);
+    const {manifest, clean, outputs} = testPack('bgc-exit-give-way', ['png', 'webm']);
     assert.equal(outputs.length, 2);
     const gate = (scratch: string) => path.join(scratch, 'gate');
     const run = await startScript(t, {
-      script: 'pack.ts', fakes: ['fake-export.ts'],
+      script: 'pack.ts', fakes: ['fake-export.ts'], clean,
       args: (scratch) => [writeJson(path.join(scratch, 'pack.json'), manifest)],
       // File 1 stays in the renderer until the product job is in the queue.
       env: (scratch) => ({FAKE_EXPORT_GATE: gate(scratch)}),
@@ -146,7 +146,7 @@ describe('the browser dies before the slot goes in the middle of a run too', () 
 
   test('validate:exports --wait-disk: the browser is dead once the slot is lent out, and the run waits on', async (t) => {
     const run = await startScript(t, {
-      ...CASES['validate:exports']!(t, ''), fakes: ['early-browser.ts', 'fake-export.ts', 'fake-remotion.ts'], freeBytes: 1024 ** 3,
+      ...CASES['validate:exports']!(''), fakes: ['early-browser.ts', 'fake-export.ts', 'fake-remotion.ts'], freeBytes: 1024 ** 3,
       args: (scratch) => ['--composition', 'ChatLoop', '--only', 'png', '--out', path.join(scratch, 'validation'), '--wait-disk'],
     });
     await run.until('the waiting line', () => /^waiting for disk/m.test(run.stdout()));
@@ -176,7 +176,7 @@ describe('endProcess', {concurrency: 3}, () => {
       setInterval(() => undefined, 1000);
       ${code}`);
     const shell = spawn('/bin/bash', ['-c', `run() { '${process.execPath}' '${file}'; }; ${pipeline}; echo "code \${PIPESTATUS[0]}"`], {
-      cwd: root, env: {...process.env, WRITING: path.join(scratch, 'writing')}, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
+      cwd: root, env: childEnv({WRITING: path.join(scratch, 'writing')}), stdio: ['ignore', 'pipe', 'pipe'], detached: true,
     });
     // The whole pipeline: a process that never ends would outlive the shell.
     const stop = () => { try { process.kill(-shell.pid!, 'SIGKILL'); } catch { /* already gone */ } };
@@ -218,7 +218,7 @@ describe('endProcess', {concurrency: 3}, () => {
     const child = spawn(process.execPath, ['--input-type=module', '-e', `import {endProcess} from './scripts/process.ts';
       setInterval(() => undefined, 1000);
       console.log('first');
-      process.stdin.once('end', () => { void endProcess(3); }).resume();`], {cwd: root, stdio: ['pipe', 'pipe', 'pipe']});
+      process.stdin.once('end', () => { void endProcess(3); }).resume();`], {cwd: root, env: childEnv(), stdio: ['pipe', 'pipe', 'pipe']});
     t.after(() => { child.kill('SIGKILL'); });
     let stderr = '';
     child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
