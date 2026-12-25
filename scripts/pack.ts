@@ -3,6 +3,7 @@ import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {freeBytes as diskFreeBytes, existingAncestor, realWaitClock, type DiskWait} from './disk';
 import {createBundle, exportAsset, findScratchDirectories, projectRoot, removeScratchDirectories} from './export';
+import {watchPackCode} from './pack-code';
 import {dryRunReport, existingManifestFile, filterPlan, parsePackManifest, planPack, realPackDeps, runPack, scratchText} from './pack-plan';
 import {transcodeFromMaster} from './pack-master';
 import {checkSeedOptions, openSeed} from './pack-seed';
@@ -37,6 +38,10 @@ Between two files, a product job waiting for the render slot goes first, and the
 again in its first place. After 30 min of waiting it stops giving way for one window: 5 min and at
 least one file. Under render-slot run the slot stays the parent's.
 
+The run keeps the scripts it started with. When scripts/pack-slot.ts, scripts/render-slot.ts or
+scripts/pack.ts differs from the local origin/main, one line in the log says so, at the start and each
+time the pack takes the slot again. npm run pack:status lists every running pack.
+
 Exit codes: 0 done, 1 an error, 75 the render slot's queue gave up after 4 h (nothing failed: run it
 again, with --since to keep its place).`;
 
@@ -54,6 +59,8 @@ const exists = async (file: string) => {
 const main = async () => {
   // The first signal listener, before the slot's and the queue's: an outside signal is logged, then they exit.
   watchSignalLine();
+  // The scripts this process has loaded, hashed before anything can change them in the checkout.
+  const packCode = watchPackCode(projectRoot, (message) => console.log(message));
   const {values, positionals} = parseArgs({
     args: process.argv.slice(2), allowPositionals: true,
     options: {
@@ -98,6 +105,9 @@ const main = async () => {
   const statTarget = () => existingAncestor(packDirectory);
   // One bundle for the whole pack; exportAsset reuses its serveUrl for every file.
   let serveUrl: string | undefined;
+  // Before the first wait for the slot, which can last hours.
+  packCode.record(manifest.name);
+  packCode.compare();
   // Taken after --dry-run and --help have returned, as a waiter that cedes, up to a limit (scripts/pack-slot.ts):
   // between files it goes to a product job waiting for it, and --wait-disk lends it out while it waits. Each time it
   // comes back, the bundle is made again: meanwhile `npm run clean -- --apply` may have deleted .cache/bundle, or
@@ -108,6 +118,7 @@ const main = async () => {
     withoutSlot: async (wait) => {
       await slot.withoutSlot(wait);
       serveUrl = undefined;
+      packCode.compare();
     },
   };
   try {
@@ -155,7 +166,11 @@ const main = async () => {
         },
         sweepScratch: () => removeScratchDirectories(scratchRoots),
         ...(seed === undefined ? {} : {seedFile: (file, entry) => seed.copy(entry, fromRoot(file.output))}),
-        betweenFiles: async (wrote) => { if (await slot.giveWay(wrote)) serveUrl = undefined; },
+        betweenFiles: async (wrote) => {
+          if (!await slot.giveWay(wrote)) return;
+          serveUrl = undefined;
+          packCode.compare();
+        },
         log: (message) => console.log(message),
       },
     });
