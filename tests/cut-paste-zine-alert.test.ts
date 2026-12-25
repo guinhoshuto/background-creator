@@ -70,11 +70,14 @@ test('an alert of any length falls at its start and leaves before its end, and i
     return drawn.filter((drawing, i) => drawing !== drawn[i - 1]).length;
   };
   assert.deepEqual([0, 4, 6].map(prints), [1, 16, 24]);
-  // At another length the order of the prints is that length's.
-  const props = parse({durationSeconds: 2});
-  for (let step = 7; step < 17; step++) {
-    const markup = renderToStaticMarkup(createElement(CutPasteZineBlockFrame, {props, frame: step * 5, durationInFrames: 120}));
-    assert.ok(markup.includes(`<defs>${drawAlertSheet('pink', copyAt(3, step, 4, 2)).defs}</defs>`), `2 s, drawing ${step}`);
+  // At another length the order of the prints is that length's: a longer one parts from the order of 5 s at drawing 63.
+  assert.notEqual(copyAt(3, 63, 4, 8), copyAt(3, 63, 4, 5));
+  for (const [seconds, from, to] of [[2, 7, 17], [8, 58, 89]]) {
+    const props = parse({durationSeconds: seconds});
+    for (let step = from; step < to; step++) {
+      const markup = renderToStaticMarkup(createElement(CutPasteZineBlockFrame, {props, frame: step * 5, durationInFrames: seconds * 60}));
+      assert.ok(markup.includes(`<defs>${drawAlertSheet('pink', copyAt(3, step, 4, seconds)).defs}</defs>`), `${seconds} s, drawing ${step}`);
+    }
   }
 });
 
@@ -120,6 +123,7 @@ test('an alert is refused off its bar, without its bleed, too short or as anothe
   refuses({durationSeconds: 1.2}, /^durationSeconds: An alert needs 1\.34 s or more/);
   refuses({width: 480, height: 96}, /^alert: An alert drops on a bar of the layout grid, 456×112 \(the box is 480×96\): use --size layout-bar/);
   refuses({height: 114}, /^alert: An alert drops on a bar .*the box is 456×114/);
+  refuses({width: 458}, /^alert: An alert drops on a bar .*the box is 458×112/);
   refuses({bleed: 46}, /^bleed: .* \(the bleed is 46 px\): use bleed 48 or more\.$/);
   refuses({build: 'news'}, /^alert: An alert is a sheet of its own/);
   refuses({shape: 'circle', width: 160, height: 160}, /alert: An alert is a sheet of its own/);

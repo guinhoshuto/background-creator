@@ -44,6 +44,19 @@ test('waiting: the pages change print four times a second, and the loop closes',
   }
 });
 
+test('waiting: its root is new when the zine changes print or a sheet moves, and only then', () => {
+  const scenes = Array.from({length: 96}, (_, step) => sceneAt(step)), before = (step: number) => scenes[(step + 95) % 96]!;
+  let turns = 0, prints = 0;
+  scenes.forEach((scene, step) => {
+    const moved = JSON.stringify(scene) !== JSON.stringify(before(step)), piles = (sheets: typeof scene) => JSON.stringify(sheets.filter(({kind}) => kind === 'pile'));
+    assert.equal(drawingOf(scene) !== drawingOf(before(step)), moved, `step ${step}`);
+    turns += Number(moved);
+    prints += Number(moved && piles(scene) === piles(before(step)));
+  });
+  // 42 drawings of a fall and 32 prints, 13 of them at once.
+  assert.deepEqual([turns, prints], [42 + 32 - 13, 32 - 13]);
+});
+
 test('waiting: the three other prints are the ones the snapshot of the files looks at', () => {
   assert.deepEqual([0, 15, 45, 60].map((frame) => getCutPasteZineScene(parse(), frame, FRAMES).find(({kind}) => kind === 'zine')!.id).sort(), ['zine-0', 'zine-1', 'zine-2', 'zine-3']);
 });
@@ -57,7 +70,9 @@ test('waiting: another seed cuts the mat anew and moves the loose sheets where t
 });
 
 test('waiting: the preset is the waiting screen, and its words go where the guide says', () => {
-  assert.equal(JSON.parse(readFileSync(new URL('../presets/cut-paste-zine-waiting.json', import.meta.url), 'utf8')).scene, 'waiting');
+  const preset = JSON.parse(readFileSync(new URL('../presets/cut-paste-zine-waiting.json', import.meta.url), 'utf8')), read = cutPasteZineLoopSchema.safeParse(preset);
+  assert.ok(read.success, read.error?.message);
+  assert.equal(read.data.scene, 'waiting');
   assert.deepEqual(WAITING_TEXT, {x: 430, y: 440, width: 1070, height: 184});
 });
 

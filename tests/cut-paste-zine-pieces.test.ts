@@ -132,6 +132,16 @@ test('no paper and no shadow falls in the window of a frame', () => {
   assert.ok(depth > 50 && depth <= SCREEN_HOLE, `the paper comes ${depth.toFixed(1)} px in`);
 });
 
+test('a cutout without bleed loses the shadow of the papers that lie on nothing, and no other', () => {
+  // side: of the paper, which a file without bleed draws 12 px in.
+  const shadows = (side: number, flat: boolean) => {
+    const input = {shape: 'circle', width: side + (flat ? 24 : 0), height: side + (flat ? 24 : 0), bleed: flat ? 0 : 48};
+    return new Set(outlinePoints(block('disc', input).markup).filter(({shadow}) => shadow).map(({sheet}) => sheet)).size;
+  };
+  // Up to 238 px, the photocopy; from 240 px up, the two scraps and the pink sheet.
+  assert.deepEqual([160, 238, 240, 480].map((side) => [shadows(side, false), shadows(side, true)]), [[2, 1], [2, 1], [6, 3], [6, 3]]);
+});
+
 test('a file without bleed holds its paper whole, and its shadow but for the last 2 px, where it is all but gone', () => {
   for (const input of [sized('twitch-panel'), sized('circle', {bleed: 0}), sized('circle-sm', {bleed: 0})]) {
     const props = cutPasteZineBlockSchema.parse(input), drawn = block('flat', input), points = outlinePoints(drawn.markup), file = {x: 0, y: 0, width: props.width, height: props.height};

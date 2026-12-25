@@ -43,6 +43,13 @@ const needsBleed = (schema: Parser, input: Record<string, unknown>, need: number
   accepts(schema, {...input, bleed: need});
 };
 
+test('every named size is accepted as it is sold', () => {
+  for (const [schema, kind] of [[cutPasteZineChatSchema, 'chat'], [cutPasteZineBlockSchema, 'block'], [cutPasteZineFrameSchema, 'border']] as const) {
+    for (const {id} of sizesForKind(kind)) accepts(schema, sized(id));
+  }
+  accepts(cutPasteZineBlockSchema, {shape: 'circle', width: 344, height: 344, bleed: 0});
+});
+
 test('a sheet turns as approved up to the approved width, and less on a wider box', () => {
   assert.deepEqual(TURN_REF, {chat: 364, strip: 456, label: 480, frame: 640, game: 1408, cam: 340});
   assert.equal(turnFor(-0.6, 364, 364), -0.6);
@@ -208,7 +215,8 @@ test('frame: on the grid the game starts at 1200 px, and a bleed of 64 unfolds b
   assert.equal(framePiece(frame({width: 1200, height: 700})), 'single');
   assert.equal(framePiece(frame({...grid, width: 400, height: 400, shape: 'circle'})), 'round');
   const fold = (id: string, bleed: number) => topFold(frame(sized(id, {bleed})));
-  assert.deepEqual([48, 50, 64, 80].map((bleed) => fold('layout-game', bleed)), [16, 14, 0, 0]);
+  // At 62 the paper ends where the file does: there is nothing to fold.
+  assert.deepEqual([48, 50, 60, 62, 64, 80].map((bleed) => fold('layout-game', bleed)), [16, 14, 4, 0, 0, 0]);
   assert.deepEqual([48, 64].map((bleed) => fold('layout-cam-16x9', bleed)), [13, 0]);
   assert.equal(topFold(frame(sized('webcam-16x9'))), 0);
   assert.deepEqual(sides(frameReach(frame(sized('layout-game', {bleed: 64})))), [41, 62, 48, 48]);
@@ -247,7 +255,7 @@ test('frame: only a round camera has an OBS mask, with the radius that tells it 
   assert.deepEqual(mask, {
     width: 400, height: 400, shape: 'circle', radius: 200, fit: 'window', mask: true, bleed: 0, outputFormat: 'png', transparent: true,
   });
-  assert.equal(getMaskOf(overlayCatalog.CutPasteZineFrame)!(frame(sized('webcam-round-lg')))!.radius, 280);
+  assert.equal(getMaskOf(overlayCatalog.CutPasteZineFrame)?.(frame(sized('webcam-round-lg')))?.radius, 280);
   for (const id of ['webcam-16x9', 'webcam-square', 'layout-game', 'layout-cam-16x9', 'fullscreen']) assert.equal(getCutPasteZineMask(frame(sized(id))), null, id);
   const props = frame(mask!);
   assert.equal(getCutPasteZineMask(props), null);
@@ -266,7 +274,7 @@ test('the schemas take what the kit draws and nothing else', () => {
     const props = schema.parse({});
     assert.deepEqual([props.durationSeconds, props.copies, props.transparent, props.backgroundColor, props.outputFormat], [8, 4, true, '#1F4F43', 'webm']);
     for (const copies of [0, 4, 6]) assert.equal(schema.parse({copies}).copies, copies);
-    for (const extra of [{copies: 5}, {copies: 12}, {seed: 1}, {colors: ['#FFFFFF']}, {alert: true}]) {
+    for (const extra of [{copies: 5}, {copies: 12}, {seed: 1}, {colors: ['#FFFFFF', '#000000']}, {alert: true}]) {
       assert.equal(schema.strict().safeParse(extra).success, false, JSON.stringify(extra));
     }
   }
@@ -333,6 +341,9 @@ test('every piece draws in the kit\'s own way: shapes only, moved by the bleed',
   ].map((picture) => renderToStaticMarkup(picture));
   for (const svg of pictures) assert.doesNotMatch(svg, /<text|<image|mix-blend|animation|transition|NaN|undefined/);
   assert.match(pictures[0]!, /<svg width="424" height="544".*<g transform="translate\(32 32\)">/);
+  // Every piece starts at its box; a block without bleed, 12 px in.
+  const starts = (['chat', 'block', 'border'] as const).flatMap((kind) => sizesForKind(kind).map((size) => size.bleed || (size.id === 'twitch-panel' ? 12 : 0)));
+  assert.deepEqual(pictures.map((svg) => /<g transform="translate\((\S+) (\S+)\)">/.exec(svg)?.slice(1).map(Number)), starts.map((px) => [px, px]));
 });
 
 test('table: the mat, nine loose sheets and three piles, bottom sheet first', () => {
@@ -355,18 +366,22 @@ test('table: the mat, nine loose sheets and three piles, bottom sheet first', ()
 
 test('table: another seed pushes each loose sheet up to 8 px and 1.5 degrees, and no other', () => {
   const at = (seed: number) => getCutPasteZineScene(cutPasteZineLoopSchema.parse({seed}), 0, 480);
-  const approved = at(1), most = {x: 0, y: 0, turn: 0};
+  const approved = at(1), most = {x: 0, y: 0, turn: 0}, least = {x: 0, y: 0, turn: 0};
   for (let seed = 2; seed < 80; seed++) {
     at(seed).forEach((sheet, i) => {
       for (const key of ['x', 'y', 'turn'] as const) {
-        const drift = Math.abs(sheet[key] - approved[i]![key]);
+        const drift = sheet[key] - approved[i]![key];
         if (sheet.kind !== 'loose') assert.equal(drift, 0, `${sheet.id}.${key}`);
         most[key] = Math.max(most[key], drift);
+        least[key] = Math.min(least[key], drift);
       }
     });
   }
   assert.ok(most.x > 7.8 && most.x <= 8 && most.y > 7.8 && most.y <= 8, `${most.x}, ${most.y}`);
   assert.ok(most.turn > 1.45 && most.turn <= 1.5, `${most.turn}`);
+  // As far the other way.
+  assert.ok(least.x < -7.8 && least.x >= -8 && least.y < -7.8 && least.y >= -8, `${least.x}, ${least.y}`);
+  assert.ok(least.turn < -1.45 && least.turn >= -1.5, `${least.turn}`);
 });
 
 test('table: its root is the drawing, new 42 times a loop and at rest across the seam', () => {

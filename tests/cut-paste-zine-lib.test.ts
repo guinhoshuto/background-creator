@@ -148,6 +148,30 @@ test('a copied photograph passes through the copier, and only it changes with th
   assert.equal(draw(2, true).replace('#toner12', '#toner10'), draw(0, true));
   const rest = (text: string) => text.slice(text.lastIndexOf('<g fill="none" stroke="#1B191A">'));
   assert.equal(rest(draw(0, true)), rest(draw(0, false)), 'the writing stays where it was');
+  // The photograph itself, on a page whose letters are too big to write any: black toner, with more contrast than the ink of the press.
+  for (const [copied, contrast, color] of [[true, 3, '#000'], [false, 2.3, TONER]] as const) {
+    const s = createSketch('t-', {seed: 8, copy: 2});
+    s.random(); // where the photograph goes
+    s.random(); // where the first paragraph ends
+    const photo = halftone(s, 200, 100, photoBlot(s, 200, 100, contrast), 6, color, {x0: 14, y0: 14});
+    const whole = page(createSketch('t-', {seed: 8, copy: 2}), 228, 214, {cols: 1, k: 1000, head: 0, photo: 0.5, pitch: 6, copied});
+    assert.ok(photo.length > 2000 && whole.startsWith(copied ? `<g filter="url(#toner12)">${photo}</g>` : photo + '<rect '), `copied ${copied}`);
+  }
+});
+
+test('what a call leaves out: 26 facets, a sheet of newspaper torn on every side, an original 1.4 degrees crooked', () => {
+  const same = (given: (s: Sketch) => string, left: (s: Sketch) => string) => assert.equal(drawn(8, 0, left), drawn(8, 0, given));
+  same((s) => halftone(s, 200, 160, photoCrumple(s, 200, 160, 26), 6, TONER), (s) => halftone(s, 200, 160, photoCrumple(s, 200, 160), 6, TONER));
+  same((s) => newsprint(s, 300, 200, PAPER.news, 5, {sides: [4, 11, 8, 3]}), (s) => newsprint(s, 300, 200, PAPER.news, 5));
+  same((s) => toner(s, 300, 200, {turn: 1.4, glass: [9, 9, 9, 9]}), (s) => toner(s, 300, 200, {glass: [9, 9, 9, 9]}));
+});
+
+test('a piece carries every def it points at, and another seed draws another piece', () => {
+  const piece = (seed: number) => drawPiece('chat', {w: 364, h: 710, seed}, (s) => torn(s, 160, 120, PAPER.pink, 9)), markup = piece(1);
+  const ids = new Set([...markup.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])), used = [...markup.matchAll(/(?:href="|url\()#(chat-[^")]+)/g)].map((m) => m[1]);
+  assert.ok(used.length > 5, `${used.length} references`);
+  for (const id of used) assert.ok(ids.has(id), id);
+  assert.notEqual(piece(2).replaceAll('chat-364-710-2-', 'chat-364-710-1-'), markup);
 });
 
 test('two drawings made in turns are the two made alone, and no id is shared', () => {
