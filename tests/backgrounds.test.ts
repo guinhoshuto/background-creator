@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import {readdirSync, readFileSync} from 'node:fs';
 import {test} from 'node:test';
+import {isDeepStrictEqual} from 'node:util';
 import {getCheckerboardScene, checkerboardLoopSchema} from '../src/backgrounds/CheckerboardLoop';
 import {christmasLoopSchema, getChristmasScene} from '../src/backgrounds/ChristmasLoop';
 import {getCobwebScene, cobwebLoopSchema} from '../src/backgrounds/CobwebLoop';
 import {cornerStoreLoopSchema} from '../src/backgrounds/CornerStoreLoop';
 import {getCornerStoreScene} from '../src/backgrounds/corner-store/scene';
+import {cutPasteZineLoopSchema} from '../src/backgrounds/CutPasteZineLoop';
+import {getCutPasteZineScene} from '../src/backgrounds/cut-paste-zine/scene';
 import {getDotGridScene, dotGridLoopSchema} from '../src/backgrounds/DotGridLoop';
 import {getGalaxyScene, galaxyLoopSchema} from '../src/backgrounds/GalaxyLoop';
 import {getGrooveScene, grooveLoopSchema} from '../src/backgrounds/GrooveLoop';
@@ -37,7 +40,13 @@ type Scene = Record<string, string | number>[];
 /** Fields a scene checks elsewhere, because the element they belong to is not the thing that lasts. */
 type SeamExempt = (element: Record<string, string | number>, key: string) => boolean;
 
-const scenes: {id: string; sample: (input: unknown, frame: number, length: number) => Scene; seamExempt?: SeamExempt}[] = [
+const scenes: {
+  id: string; sample: (input: unknown, frame: number, length: number) => Scene; seamExempt?: SeamExempt;
+  /** A scene drawn in steps that rests across the seam: its last frame is its first on purpose. */
+  restsAtSeam?: true;
+  /** Two frames of 480 that show different drawings; 137 and 180 for a scene that never stops. */
+  frames?: readonly [number, number];
+}[] = [
   {
     id: 'WutheringWavesLoop',
     sample: (input: unknown, frame: number, length: number): Scene =>
@@ -74,6 +83,13 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
     id: 'CornerStoreLoop (ending)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getCornerStoreScene(cornerStoreLoopSchema.parse({scene: 'ending', ...(input as object)}), frame, length),
+  },
+  {
+    id: 'CutPasteZineLoop',
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getCutPasteZineScene(cutPasteZineLoopSchema.parse(input), frame, length),
+    restsAtSeam: true,
+    frames: [137, 30],
   },
   {
     id: 'GradientLoop',
@@ -361,13 +377,13 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
   // the same scans on it as a still (moving: false, seeded: false) instead of faking a motion.
 ];
 
-for (const {id, sample, seamExempt} of scenes) {
+for (const {id, sample, seamExempt, restsAtSeam, frames: [one, other] = [137, 180]} of scenes) {
   test(`${id}: seed and frame determine the scene independently of render order`, () => {
-    const first = sample({seed: 42}, 137, 480);
+    const first = sample({seed: 42}, one, 480);
     sample({seed: -7}, 350, 480);
-    assert.deepEqual(sample({seed: 42}, 137, 480), first);
-    assert.notDeepEqual(sample({seed: 43}, 137, 480), first);
-    assert.notDeepEqual(sample({seed: 42}, 180, 480), first);
+    assert.deepEqual(sample({seed: 42}, one, 480), first);
+    assert.notDeepEqual(sample({seed: 43}, one, 480), first);
+    assert.notDeepEqual(sample({seed: 42}, other, 480), first);
   });
 
   test(`${id}: complete cycles repeat exactly across durations, cadences, and seeds`, () => {
@@ -379,7 +395,13 @@ for (const {id, sample, seamExempt} of scenes) {
           assert.deepEqual(sample(props, 0, length), sample(props, length, length));
           assert.deepEqual(sample(props, 17, length), sample(props, length + 17, length));
           assert.deepEqual(sample(props, length - 1, length), sample(props, -1, length));
-          assert.notDeepEqual(sample(props, 0, length), sample(props, length - 1, length), 'Do not duplicate the first frame at the end');
+          if (!restsAtSeam) {
+            assert.notDeepEqual(sample(props, 0, length), sample(props, length - 1, length), 'Do not duplicate the first frame at the end');
+            continue;
+          }
+          const first = sample(props, 0, length);
+          assert.deepEqual(sample(props, length - 1, length), first, 'The scene rests across the seam');
+          assert.ok(Array.from({length}, (_, frame) => frame).some((frame) => !isDeepStrictEqual(sample(props, frame, length), first)), 'Something moves in between');
         }
       }
     }
@@ -638,6 +660,8 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['SundayGrooveLoop', 'sunday-groove-break.json'],
     ['SundayGrooveLoop', 'sunday-groove-ending.json'],
     ['CornerStoreLoop', 'corner-store-ending.json'],
+    ['CutPasteZineLoop', 'cut-paste-zine-table.json'],
+    ['CutPasteZineLoop', 'cut-paste-zine-waiting.json'],
   ];
   for (const entry of Object.values(backgroundCatalog)) {
     assert.deepEqual(entry.schema.parse(entry.defaultProps), entry.defaultProps);

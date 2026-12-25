@@ -9,6 +9,7 @@ import {KawaiiLoop, kawaiiLoopSchema} from './backgrounds/KawaiiLoop';
 import {CobwebLoop, cobwebLoopSchema} from './backgrounds/CobwebLoop';
 import {CornerStoreLoop, cornerStoreLoopSchema} from './backgrounds/CornerStoreLoop';
 import {ChristmasLoop, christmasLoopSchema} from './backgrounds/ChristmasLoop';
+import {CutPasteZineLoop, cutPasteZineLoopSchema} from './backgrounds/CutPasteZineLoop';
 import {DotGridLoop, dotGridLoopSchema} from './backgrounds/DotGridLoop';
 import {CheckerboardLoop, checkerboardLoopSchema} from './backgrounds/CheckerboardLoop';
 import {TerminalGridLoop, terminalGridLoopSchema} from './backgrounds/TerminalGridLoop';
@@ -36,6 +37,9 @@ import {
 import {
   sundayGrooveBlockCatalogEntry, sundayGrooveChatCatalogEntry, sundayGrooveFrameCatalogEntry, sundayGrooveStickerCatalogEntry,
 } from './overlays/sunday-groove';
+import {
+  cutPasteZineBlockCatalogEntry, cutPasteZineChatCatalogEntry, cutPasteZineFrameCatalogEntry,
+} from './overlays/cut-paste-zine';
 import type {AssetLayout} from './overlays/shared/box';
 import type {AssetMotion} from './overlays/shared/motion';
 import {stickerCatalogEntry} from './overlays/stickers';
@@ -249,6 +253,13 @@ export const backgroundCatalog = {
     // Its wallpaper is GrooveLoop's shader.
     gl: 'angle',
   },
+  CutPasteZineLoop: {
+    id: 'CutPasteZineLoop',
+    kind: 'background',
+    component: CutPasteZineLoop,
+    schema: cutPasteZineLoopSchema,
+    defaultProps: cutPasteZineLoopSchema.parse({}),
+  },
 } as const satisfies Record<string, CatalogEntry>;
 
 /**
@@ -282,7 +293,7 @@ export type Background = (typeof backgroundCatalog)[BackgroundId];
  * its own (StampFrameLoop, AirmailLoop, ParcelTagLoop); the vertical kind (fixed
  * 1080×1920) has its frame, its safe-zone guide and two QA-only interface mocks; the sticker kind
  * (fixed 304×304) has one loose sticker. A kit whose pieces are drawn whole, not set by parameters,
- * brings compositions of its own, one per kind (Corner Store, Sunday Groove).
+ * brings compositions of its own, one per kind (Corner Store, Sunday Groove, Cut and Paste Zine).
  */
 export const overlayCatalog = {
   ChatLoop: chatCatalogEntry,
@@ -306,6 +317,9 @@ export const overlayCatalog = {
   SundayGrooveBlock: sundayGrooveBlockCatalogEntry,
   SundayGrooveFrame: sundayGrooveFrameCatalogEntry,
   SundayGrooveSticker: sundayGrooveStickerCatalogEntry,
+  CutPasteZineChat: cutPasteZineChatCatalogEntry,
+  CutPasteZineBlock: cutPasteZineBlockCatalogEntry,
+  CutPasteZineFrame: cutPasteZineFrameCatalogEntry,
 } as const satisfies Record<string, CatalogEntry>;
 
 /** Every composition of every kind: the backgrounds, then the overlays. */

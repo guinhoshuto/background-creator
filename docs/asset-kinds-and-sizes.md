@@ -7,9 +7,9 @@ Every composition belongs to a kind, defined in `src/kinds.ts`. The kind sets th
 | Kind | Studio folder | Compositions | Size | Default `transparent` |
 | --- | --- | --- | --- | --- |
 | `background` (backgrounds) | `backgrounds` | the ones in the first table of [Compositions](parameters-and-presets.md#compositions) | Fixed, 1920×1080 | `false` |
-| `chat` (chat backgrounds) | `chat` | `ChatLoop`, `AirmailLoop`, `CornerStoreChat`, `SundayGrooveChat` | Free; starts at `chat-standard` | `true` |
-| `block` (text boxes) | `text-boxes` | `BlockLoop`, `ParcelTagLoop`, `CornerStoreBlock`, `SundayGrooveBlock` | Free; starts at `card` | `true` |
-| `border` (borders and frames) | `borders` | `BorderLoop`, `StampFrameLoop`, `CornerStoreFrame`, `SundayGrooveFrame` | Free; starts at `webcam-16x9` | `true` |
+| `chat` (chat backgrounds) | `chat` | `ChatLoop`, `AirmailLoop`, `CornerStoreChat`, `SundayGrooveChat`, `CutPasteZineChat` | Free; starts at `chat-standard` | `true` |
+| `block` (text boxes) | `text-boxes` | `BlockLoop`, `ParcelTagLoop`, `CornerStoreBlock`, `SundayGrooveBlock`, `CutPasteZineBlock` | Free; starts at `card` | `true` |
+| `border` (borders and frames) | `borders` | `BorderLoop`, `StampFrameLoop`, `CornerStoreFrame`, `SundayGrooveFrame`, `CutPasteZineFrame` | Free; starts at `webcam-16x9` | `true` |
 | `vertical` (vertical overlays) | `vertical` | `LiveFrameLoop`, `SafeZoneGuide` and the QA-only `LiveUiMock`, `FeedUiMock` | Fixed, 1080×1920; files tagged `live-frame` | `true` |
 | `sticker` (stickers) | `stickers` | `StickerLoop`, `LooseStampLoop`, `CornerStoreSticker`, `SundayGrooveSticker` | Fixed, 304×304; files tagged `sticker` | `true` |
 

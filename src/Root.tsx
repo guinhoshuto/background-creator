@@ -34,6 +34,7 @@ const galaxy = backgroundCatalog.GalaxyLoop;
 const cornerStore = backgroundCatalog.CornerStoreLoop;
 const groove = backgroundCatalog.GrooveLoop;
 const sundayGroove = backgroundCatalog.SundayGrooveLoop;
+const cutPasteZine = backgroundCatalog.CutPasteZineLoop;
 const chat = overlayCatalog.ChatLoop;
 const block = overlayCatalog.BlockLoop;
 const border = overlayCatalog.BorderLoop;
@@ -57,6 +58,9 @@ const sundayGrooveChat = overlayCatalog.SundayGrooveChat;
 const sundayGrooveBlock = overlayCatalog.SundayGrooveBlock;
 const sundayGrooveFrame = overlayCatalog.SundayGrooveFrame;
 const sundayGrooveSticker = overlayCatalog.SundayGrooveSticker;
+const cutPasteZineChat = overlayCatalog.CutPasteZineChat;
+const cutPasteZineBlock = overlayCatalog.CutPasteZineBlock;
+const cutPasteZineFrame = overlayCatalog.CutPasteZineFrame;
 
 type MetadataProps = Pick<BaseBackgroundProps, 'durationSeconds' | 'outputFormat' | 'transparent'>
   & {width?: number; height?: number; bleed?: number};
@@ -365,6 +369,16 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(sundayGroove.defaultProps)}
         calculateMetadata={({props}: {props: typeof sundayGroove.defaultProps}) => metadataFor(sundayGroove.id, sundayGroove.schema.parse(props))}
       />
+      <Composition
+        id="CutPasteZineLoop"
+        component={cutPasteZine.component}
+        schema={cutPasteZine.schema}
+        defaultProps={{
+          durationSeconds: 8, seed: 1, transparent: false, backgroundColor: '#1F4F43', outputFormat: 'webm', scene: 'table',
+        }}
+        {...getCompositionMetadata(cutPasteZine.defaultProps)}
+        calculateMetadata={({props}: {props: typeof cutPasteZine.defaultProps}) => metadataFor(cutPasteZine.id, cutPasteZine.schema.parse(props))}
+      />
     </Folder>
     {/* Sized overlays: the Studio size is the layout's canvas (box + 2·bleed), as in the export. */}
     <Folder name={kindPolicies.chat.folder}>
@@ -400,6 +414,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(sundayGrooveChat.defaultProps, sundayGrooveChat.getLayout(sundayGrooveChat.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof sundayGrooveChat.defaultProps}) => metadataFor(sundayGrooveChat.id, sundayGrooveChat.schema.parse(props))}
       />
+      <Composition
+        id="CutPasteZineChat"
+        component={cutPasteZineChat.component}
+        schema={cutPasteZineChat.schema}
+        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#1F4F43","outputFormat":"webm" as const,"width":400,"height":600,"bleed":32,"guides":false,"copies":4 as const,"ornamentOpenSides":[]}}
+        {...getCompositionMetadata(cutPasteZineChat.defaultProps, cutPasteZineChat.getLayout(cutPasteZineChat.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof cutPasteZineChat.defaultProps}) => metadataFor(cutPasteZineChat.id, cutPasteZineChat.schema.parse(props))}
+      />
     </Folder>
     <Folder name={kindPolicies.block.folder}>
       <Composition
@@ -434,6 +456,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(sundayGrooveBlock.defaultProps, sundayGrooveBlock.getLayout(sundayGrooveBlock.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof sundayGrooveBlock.defaultProps}) => metadataFor(sundayGrooveBlock.id, sundayGrooveBlock.schema.parse(props))}
       />
+      <Composition
+        id="CutPasteZineBlock"
+        component={cutPasteZineBlock.component}
+        schema={cutPasteZineBlock.schema}
+        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#1F4F43","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"copies":4 as const,"ornamentOpenSides":[],"shape":"rectangle" as const,"glow":0 as const,"halo":0 as const,"depth":0 as const,"build":"auto" as const,"alert":"none" as const}}
+        {...getCompositionMetadata(cutPasteZineBlock.defaultProps, cutPasteZineBlock.getLayout(cutPasteZineBlock.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof cutPasteZineBlock.defaultProps}) => metadataFor(cutPasteZineBlock.id, cutPasteZineBlock.schema.parse(props))}
+      />
     </Folder>
     <Folder name={kindPolicies.border.folder}>
       <Composition
@@ -467,6 +497,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#F1AE2B","outputFormat":"webm" as const,"scheme":"orange-teal" as const,"width":640,"height":360,"bleed":48,"guides":false,"ornaments":"groove" as const,"ornamentOpenSides":[],"glow":0 as const,"halo":0 as const,"depth":0 as const,"fit":"window" as const,"shape":"rectangle" as const,"mask":false,"radius":30}}
         {...getCompositionMetadata(sundayGrooveFrame.defaultProps, sundayGrooveFrame.getLayout(sundayGrooveFrame.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof sundayGrooveFrame.defaultProps}) => metadataFor(sundayGrooveFrame.id, sundayGrooveFrame.schema.parse(props))}
+      />
+      <Composition
+        id="CutPasteZineFrame"
+        component={cutPasteZineFrame.component}
+        schema={cutPasteZineFrame.schema}
+        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#1F4F43","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"copies":4 as const,"ornamentOpenSides":[],"fit":"window" as const,"shape":"rectangle" as const,"mask":false,"radius":0}}
+        {...getCompositionMetadata(cutPasteZineFrame.defaultProps, cutPasteZineFrame.getLayout(cutPasteZineFrame.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof cutPasteZineFrame.defaultProps}) => metadataFor(cutPasteZineFrame.id, cutPasteZineFrame.schema.parse(props))}
       />
     </Folder>
     {/* Vertical overlays: the kind's fixed 1080×1920 screen, passed explicitly (the default is 1920×1080). */}

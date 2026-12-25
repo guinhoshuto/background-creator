@@ -95,6 +95,7 @@ test('the real catalog: every sample of a composition without a seed resolves fo
     'PenPalCrowdLoop', 'PenPalMapLoop', 'StampFrameLoop', 'AirmailLoop', 'ParcelTagLoop', 'StickerLoop', 'LooseStampLoop',
     'CornerStoreChat', 'CornerStoreBlock', 'CornerStoreFrame', 'CornerStoreSticker',
     'SundayGrooveChat', 'SundayGrooveBlock', 'SundayGrooveFrame', 'SundayGrooveSticker',
+    'CutPasteZineChat', 'CutPasteZineBlock', 'CutPasteZineFrame',
   ]);
   const fixtures = planFixtures({assets: seedless, kinds: ASSET_KINDS, presets: false, pairs: [], durationSeconds: 0.4});
   assert.equal(new Set(fixtures.map((fixture) => fixture.asset.id)).size, seedless.length);
@@ -164,6 +165,13 @@ test('a composition that refuses the sample length or alpha is sampled over its 
 
 test('the real catalog: the Corner Store background keeps its seed and is sampled opaque in every format', () => {
   const [asset] = catalogFixtureAssets().filter(({id}) => id === 'CornerStoreLoop');
+  const fixtures = planFixtures({assets: [asset!], kinds: ['background'], presets: false, pairs: [], durationSeconds: 0.4});
+  assert.deepEqual(fixtures.map(({profile}) => [profile.format, profile.transparent]), [['mp4', false], ['webm', false], ['gif', false]]);
+  assert.equal(fixtureProps(fixtures[0]!, sizeProps).seed, 17);
+});
+
+test('the real catalog: the Cut and Paste Zine table keeps its seed and is sampled opaque in every format', () => {
+  const [asset] = catalogFixtureAssets().filter(({id}) => id === 'CutPasteZineLoop');
   const fixtures = planFixtures({assets: [asset!], kinds: ['background'], presets: false, pairs: [], durationSeconds: 0.4});
   assert.deepEqual(fixtures.map(({profile}) => [profile.format, profile.transparent]), [['mp4', false], ['webm', false], ['gif', false]]);
   assert.equal(fixtureProps(fixtures[0]!, sizeProps).seed, 17);

@@ -4,7 +4,7 @@ import path from 'node:path';
 import {test} from 'node:test';
 import {parsePackManifest, planPack, realPackDeps} from '../scripts/pack-plan';
 import {getAsset, getOpenGlRenderer} from '../src/catalog';
-import {GRID_SCENES, GRID_SCENES_BAR_COLORS, ONE_LOOK_SCENES, SCHEME_SCENES, STREAM_LAYOUT} from '../src/stream-grid';
+import {GRID_SCENES, GRID_SCENES_BAR_COLORS, ONE_LOOK_SCENES, PAPER_BAR_SCENES, SCHEME_SCENES, STREAM_LAYOUT} from '../src/stream-grid';
 import {
   LEGACY_MOCK_LAYOUTS, MAX_SHEET_WIDTH, MOCK_LAYOUTS, buildKitJob, mockLayoutsFor, contactSheet, diffImages, mergeStillProps, parseJob, regionProblems, regionReport, resolveOutDir,
   seamVerdict, sequenceVerdict, sheetGeometry, streamMockup, wrapFrame, type Rgba,
@@ -226,6 +226,7 @@ test('qa:kit: only a pack that sells its bar in three colors gets the scene with
       // The same scenes as a new kit's, with the pieces by their one name.
       : file === 'back-page-doodles.json' ? MOCK_LAYOUTS.map(({out, layers}) => ({out, layers: layers.map(({size, x, y}) => ({size, x, y}))}))
       : file === 'pen-pal-post.json' ? [...ONE_LOOK_SCENES, {out: 'mock-screen', layers: [{size: 'fullscreen', x: 0, y: 0}, {size: 'layout-bar', variant: 'gold', x: 80, y: 880}]}]
+      : file === 'cut-paste-zine.json' ? [...PAPER_BAR_SCENES, {out: 'mock-screen', layers: [{size: 'fullscreen', x: 0, y: 0}, {size: 'layout-bar', variant: 'blue', x: 80, y: 880}]}]
       : file === 'sunday-groove.json' ? [...SCHEME_SCENES, {out: 'mock-screen', layers: [
         {size: 'fullscreen', variant: 'plain-orange-teal', x: 0, y: 0}, {size: 'label-sm', variant: 'orange-teal', x: 80, y: 960}]}]
       : file === 'sticker-pop.json' ? [...GRID_SCENES, screen] : LEGACY_MOCK_LAYOUTS;
@@ -246,7 +247,7 @@ test('qa:kit: the light sheet shows the pieces without a variant or, in a pack w
   };
   const sizes = ['chat-standard', 'card', 'webcam-16x9', 'webcam-round-sm'];
   assert.deepEqual(lightOf('sunday-groove.json'), sizes.map((size) => `${size}-orange-teal-0`));
-  for (const file of ['corner-store.json', 'sticker-pop.json', 'halloween-midnight.json', 'pen-pal-post.json', 'neon.json']) {
+  for (const file of ['corner-store.json', 'sticker-pop.json', 'halloween-midnight.json', 'pen-pal-post.json', 'cut-paste-zine.json', 'neon.json']) {
     assert.deepEqual(lightOf(file), sizes.map((size) => `${size}-0`), file);
   }
   assert.equal(lightOf('groove-backgrounds.json'), undefined);

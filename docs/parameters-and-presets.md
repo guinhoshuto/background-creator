@@ -28,12 +28,13 @@ Backgrounds (`backgrounds` folder) fill the whole screen:
 | `PenPalMapLoop` | The Pen Pal Post waiting screens: a map of islands with the stamps on it and an envelope for the title, with light motion | `screen` (`starting`, `brb` or `ending`) |
 | `CornerStoreLoop` | A convenience store in blue contour and halftone: shelves over a conveyor belt, or one of three screens with a blank card for text | `scene` (`store`, `waiting`, `break`, `ending`); no `colors`, and always opaque |
 | `SundayGrooveLoop` | A seventies living room with a blank place for text, on the Groove wallpaper: a TV, a record sleeve or a rainbow sun | `scene` (`waiting`, `break`, `ending`), `scheme` (`orange-teal`, `green-mustard`, `tomato-pink`), `pattern` (`flowers`, `bands`); no `colors`, and always opaque |
+| `CutPasteZineLoop` | A green cutting mat with loose paper round its edges and a clear center, where a sheet falls on one of three piles now and then, in twelve drawings a second; or the same mat with an open zine and a blank strip for the words of a waiting screen | `scene` (`table` or `waiting`) |
 | `WebGLLoop` | WebGL shader experiments: aurora, lava, silk, sea floor (caustics), cells, contour lines, nebula, the pastel series (wave, sphere, neon fold, layers, dusk and eclipse), watercolor and mesh gradient | `experiment` (see [WebGL](themes/webgl.md)), `speed` (0–3), `scale` (0.5–2), `intensity` (0–2), `centerFade` (0–1) |
 | `GradientLoop` | Gradient blobs with organic motion | `scale` (0.25–3), `intensity` (0–2) |
 | `ParticleLoop` | Particles on periodic paths | `count` (1–600), `size` (0.5–24), `distribution` (`uniform` or `center`) |
 | `GeometricLoop` | Geometric shapes rotating and drifting | `count` (1–100), `scale` (0.15–3) |
 
-The overlays live in the other three folders, with one parametric composition each:
+The overlays live in the other three folders, with one parametric composition each, plus the ones of a kit that draws its own boxes:
 
 | Composition | Folder | What it is |
 | --- | --- | --- |
@@ -48,12 +49,13 @@ The overlays live in the other three folders, with one parametric composition ea
 | `SundayGrooveBlock` | `text-boxes` | The Sunday Groove record sleeve, card or record label, by the box |
 | `SundayGrooveFrame` | `borders` | The Sunday Groove TV, plastic shell, record or full screen, by the box |
 | `SundayGrooveSticker` | `stickers` | One Sunday Groove flower, record or sleeve |
+| `CutPasteZineChat`, `CutPasteZineBlock`, `CutPasteZineFrame` | `chat`, `text-boxes`, `borders` | The same three kinds of box as pasted-up paper, with controls of their own ([Cut and Paste Zine](themes/cut-paste-zine.md)) |
 
-The [Pen Pal Post](themes/pen-pal-post.md) kit adds a composition of its own to each of those folders (`AirmailLoop`, `ParcelTagLoop`, `StampFrameLoop`). The overlay controls are in [Overlays](overlays.md) and the ready-made styles in [Themes](overlays.md#themes); the Corner Store compositions have their own, in [Corner Store](themes/corner-store.md#compositions), and so do the Sunday Groove ones, in [Sunday Groove](themes/sunday-groove.md#compositions).
+The [Pen Pal Post](themes/pen-pal-post.md) kit adds a composition of its own to each of those folders (`AirmailLoop`, `ParcelTagLoop`, `StampFrameLoop`). The overlay controls are in [Overlays](overlays.md) and the ready-made styles in [Themes](overlays.md#themes); the Corner Store compositions have their own, in [Corner Store](themes/corner-store.md#compositions), and so do the Sunday Groove ones, in [Sunday Groove](themes/sunday-groove.md#compositions), and the Cut and Paste Zine ones, in [Cut and Paste Zine](themes/cut-paste-zine.md#options).
 
 ## Parameters
 
-Every background shares these parameters; the overlays use the same ones except `colors`, and start with `transparent: true` (the Corner Store and Sunday Groove ones have no `seed` either, and start at 12 seconds). `HalloweenLoop`, `CobwebLoop` and `KawaiiLoop` start at 12 seconds, `HauntedMansionLoop`, `HauntedInteriorLoop` and `VaporwaveLoop` at 16 and `SunburstLoop` at 10; these seven compositions have their own palette and background color. `CobwebLoop`, `KawaiiLoop`, `HauntedMansionLoop`, `HauntedInteriorLoop`, `SunburstLoop` and `VaporwaveLoop` also carry their own seed in the schema. `DotGridLoop` uses the default 8 seconds and seed, has its own background color and replaces the `colors` palette with a single color, `dotColor`. `CheckerboardLoop` also uses the default 8 seconds and seed and has its own background color; instead of `colors`, it paints the squares with `squareColor`, and `backgroundColor` forms the other cells. `WebGLLoop` starts at 16 seconds, seed 7, with its own palette and background color. `CornerStoreLoop` starts at 12 seconds, seed 21, with its own background color and no `colors`. `SundayGrooveLoop` starts at 12 seconds, with its own background color and a `scheme` in place of `colors`. The gradient, particle and geometric compositions use the defaults below:
+Every background shares these parameters; the overlays use the same ones except `colors`, and start with `transparent: true` (the Corner Store and Sunday Groove ones have no `seed` either, and start at 12 seconds; the Cut and Paste Zine ones have none and start at 8). `HalloweenLoop`, `CobwebLoop` and `KawaiiLoop` start at 12 seconds, `HauntedMansionLoop`, `HauntedInteriorLoop` and `VaporwaveLoop` at 16 and `SunburstLoop` at 10; these seven compositions have their own palette and background color. `CobwebLoop`, `KawaiiLoop`, `HauntedMansionLoop`, `HauntedInteriorLoop`, `SunburstLoop` and `VaporwaveLoop` also carry their own seed in the schema. `DotGridLoop` uses the default 8 seconds and seed, has its own background color and replaces the `colors` palette with a single color, `dotColor`. `CheckerboardLoop` also uses the default 8 seconds and seed and has its own background color; instead of `colors`, it paints the squares with `squareColor`, and `backgroundColor` forms the other cells. `WebGLLoop` starts at 16 seconds, seed 7, with its own palette and background color. `CornerStoreLoop` starts at 12 seconds, seed 21, with its own background color and no `colors`. `SundayGrooveLoop` starts at 12 seconds, with its own background color and a `scheme` in place of `colors`. The gradient, particle and geometric compositions use the defaults below:
 
 | Parameter | Default | Use |
 | --- | --- | --- |
@@ -100,6 +102,8 @@ A parameter file may hold only the options you want to change; the others keep t
 - `checkerboard-diamonds.json`: board turned 45°, with pink diamonds over light pink, moving right.
 - `checkerboard-tilted.json`: dark green board tilted 15° counterclockwise, sliding along the rows to the left.
 - `checkerboard-alpha.json`: transparent WebM with translucent white squares, rising slowly, to lay over other videos.
+- `cut-paste-zine-table.json`: the cutting mat of the Cut and Paste Zine kit in cutting-mat green, with newspaper, pink, blue and photocopied sheets round the edges, in an 8-second loop and MP4 output.
+- `cut-paste-zine-waiting.json`: the waiting screen of the same kit, an open photocopied zine with a blank strip taped across it, in an 8-second loop and MP4 output. The kit's overlays have presets of the same prefix: `cut-paste-zine-chat.json`, `cut-paste-zine-block.json` and `cut-paste-zine-frame.json`.
 - `webgl-aurora.json`: green and cyan aurora with violet and pink rays over near-black blue, in 24 s, with the center half dimmed for the webcam or the game.
 - `webgl-lava.json`: a warm lava lamp, with amber and orange wax at the bottom rising to magenta and violet, over near-black plum.
 - `webgl-silk.json`: champagne, pink and plum silk over a near-black background, with a softened core for text.
