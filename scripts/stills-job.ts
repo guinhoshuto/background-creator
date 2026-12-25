@@ -7,7 +7,7 @@ import {z} from 'zod';
 import {outputFormatSchema, type OutputFormat} from '../src/settings';
 import type {PlannedFile} from './pack-plan';
 import {MAX_CROP, backdropColor, boxProblem, cropImage, regionStats, type RegionStats} from './pixel-stats';
-import {GRID_SCENES, GRID_SCENES_16X9, GRID_SCENES_BAR_COLORS, type StreamScene} from '../src/stream-grid';
+import {GRID_SCENES, GRID_SCENES_16X9, GRID_SCENES_BAR_COLORS, ONE_LOOK_SCENES, SCHEME_SCENES, type StreamScene} from '../src/stream-grid';
 
 /** Sheets and mockups are for people and for agents that read images: never wider than this. */
 export const MAX_SHEET_WIDTH = 1600;
@@ -138,8 +138,12 @@ export const regionReport = (png: Rgba, still: string, regions: readonly Region[
   return {stats: Object.keys(stats).length > 0 ? stats : undefined, crops};
 };
 
-/** Where the PNGs land: the job's outDir (relative to the job file) or out/review/<date>-<job>/. */
-export const resolveOutDir = (job: StillsJob, jobFile: string, projectRoot: string, today: string) =>
+/** Today in local time, as the default review folder's name starts. */
+export const localDate = (now = new Date()) =>
+  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+/** Where the PNGs land: the job's outDir (relative to the job file) or out/review/<date>-<job>/. render:proof's videos too. */
+export const resolveOutDir = (job: Pick<StillsJob, 'outDir'>, jobFile: string, projectRoot: string, today: string) =>
   (job.outDir !== undefined
     ? path.resolve(path.dirname(jobFile), job.outDir)
     : path.join(projectRoot, 'out', 'review', `${today}-${path.basename(jobFile).replace(/\.json$/, '').replace(/^job$/, 'stills')}`));
@@ -345,17 +349,25 @@ export const LEGACY_MOCK_LAYOUTS: StreamScene[] = [
  */
 export const MOCK_LAYOUTS: StreamScene[] = [...GRID_SCENES_16X9, LEGACY_MOCK_LAYOUTS.find((layout) => layout.out === 'mock-screen')!];
 
+/** The screen scene of a one-look kit (ONE_LOOK_SCENES has the other two), told from the older packs' by its gold bar. */
+const ONE_LOOK_SCREEN: StreamScene = {out: 'mock-screen', layers: [{size: 'fullscreen', x: 0, y: 0}, {size: 'layout-bar', variant: 'gold', x: 80, y: 880}]};
+
+/** The screen scene of a kit whose files name their color scheme (SCHEME_SCENES has the other two), where the other kits' is. */
+const SCHEME_SCREEN: StreamScene = {out: 'mock-screen', layers: [
+  {size: 'fullscreen', variant: 'plain-orange-teal', x: 0, y: 0}, {size: 'label-sm', variant: 'orange-teal', x: 80, y: 960}]};
+
 /** The scene of a kit without ornaments, whose pieces have no plain twin: the same pieces, by their one name. */
 const bareScene = ({out, layers}: StreamScene): StreamScene => ({out, layers: layers.map(({size, x, y}) => ({size, x, y}))});
 
 /**
  * The scenes for a pack: for each name, the first scene whose every piece the pack has (`has`: size
  * and variant), from the one with a bar of each color, which only a kit that sells them has, to the
- * 16:9 cam, the 4:3 one and the legacy scenes, so a new kit gets the 16:9 cam and a pack sold with
- * the 4:3 cam, or before the grid, keeps its scenes. With no scene whole, the legacy one.
+ * 16:9 cam, the 4:3 one, the one-look kits', the color schemes' and the legacy scenes, so a new kit gets the 16:9 cam and
+ * a pack sold with the 4:3 cam, or before the grid, keeps its scenes. With no scene whole, the legacy one.
  */
 export const mockLayoutsFor = (has: (size: string, variant: string | undefined) => boolean): StreamScene[] =>
-  MOCK_LAYOUTS.map((layout) => [...GRID_SCENES_BAR_COLORS, layout, ...(has('layout-cam-16x9', undefined) ? [bareScene(layout)] : []), ...GRID_SCENES]
+  MOCK_LAYOUTS.map((layout) => [...GRID_SCENES_BAR_COLORS, layout, ...GRID_SCENES, ...ONE_LOOK_SCENES, ONE_LOOK_SCREEN, ...SCHEME_SCENES, SCHEME_SCREEN,
+    ...(has('layout-cam-16x9', undefined) ? [bareScene(layout)] : [])]
     .filter((scene) => scene.out === layout.out)
     .find((scene) => scene.layers.every((layer) => has(layer.size, layer.variant)))
     ?? LEGACY_MOCK_LAYOUTS.find((legacy) => legacy.out === layout.out) ?? layout);
@@ -389,6 +401,8 @@ export const buildKitJob = (plan: readonly PlannedFile[], {frames}: {frames?: re
     files.push({stem, file});
   }
   const background = files.find(({file}) => file.kind === 'background');
+  // The kit's own look on the light sheet: the pieces without a variant or, where every file names its color (sunday-groove), the first color's.
+  const look = files.find(({file}) => file.size !== undefined)?.file.variant;
   const loopFrames = background?.file.frames ?? files[0]?.file.frames ?? 1;
   const at = frames ?? [0, Math.round(loopFrames * 0.43)];
   const stills: StillSpec[] = [];
@@ -428,7 +442,7 @@ export const buildKitJob = (plan: readonly PlannedFile[], {frames}: {frames?: re
       }
       for (const [group, names] of groups) sheets.push({out: `sheet-vertical-${group}-${frame}.png`, names, cols: Math.min(4, names.length), width: 360, bg: 'checker'});
     }
-    const light = ['chat-standard', 'card', 'webcam-16x9', 'webcam-round-sm'].flatMap((size) => bySize.get(size) ?? []);
+    const light = ['chat-standard', 'card', 'webcam-16x9', 'webcam-round-sm'].flatMap((size) => bySize.get(look === undefined ? size : `${size}:${look}`) ?? []);
     if (light.length > 0) sheets.push({out: `sheet-light-${frame}.png`, names: light, cols: light.length, width: 390, bg: 'light'});
     const backgroundStill = background ? `${background.stem}-${frame}` : null;
     for (const layout of mockLayoutsFor((size, variant) => bySize.has(variant === undefined ? size : `${size}:${variant}`))) {

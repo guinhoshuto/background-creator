@@ -99,6 +99,15 @@ export const commonsSearchUrl = (query: string, limit: number, width: number) =>
 
 export const commonsFileUrl = (title: string, width: number) => `${COMMONS_API}?${commonsParams({titles: title}, width)}`;
 
+/**
+ * The error Commons reports inside a 200 answer ("Search is currently too busy"), or null. Without this check such an
+ * answer has no pages and reads as a search that found nothing (2026-12-21).
+ */
+export const commonsError = (data: unknown): string | null => {
+  const error = (data as {error?: {code?: string; info?: string}} | null)?.error;
+  return error ? error.info || error.code || 'unknown error' : null;
+};
+
 /** Every file of a Commons query response, in the search's own order. */
 export const parseCommons = (data: unknown): Reference[] => {
   const pages = Object.values(((data as {query?: {pages?: Record<string, CommonsPage>}})?.query?.pages) ?? {});
@@ -155,7 +164,8 @@ export const parseOpenverse = (data: unknown): Reference[] =>
   ((data as {results?: OpenverseImage[]})?.results ?? []).map(parseOpenverseImage);
 
 export type SearchOptions = {sources: readonly Source[]; limit: number; width: number; licenses: readonly License[]};
-export type SearchResult = {query: string; source: Source; kept: Reference[]; dropped: Reference[]};
+/** `error` is the service's own message: the query was not answered, which is not the same as finding nothing. */
+export type SearchResult = {query: string; source: Source; kept: Reference[]; dropped: Reference[]; error?: string};
 
 const allowed = (reference: Reference, licenses: readonly License[]) =>
   reference.license !== null && licenses.includes(reference.license);
@@ -168,9 +178,15 @@ export const searchReferences = async (
   for (const query of queries) {
     for (const source of options.sources) {
       if (results.length > 0) await pause(PAUSE_MS);
-      const found = source === 'commons'
-        ? parseCommons(await http.getJson(commonsSearchUrl(query, options.limit, options.width)))
-        : parseOpenverse(await http.getJson(openverseSearchUrl(query, options.limit, options.licenses)));
+      const data = await http.getJson(source === 'commons'
+        ? commonsSearchUrl(query, options.limit, options.width)
+        : openverseSearchUrl(query, options.limit, options.licenses));
+      const error = source === 'commons' ? commonsError(data) : null;
+      if (error !== null) {
+        results.push({query, source, kept: [], dropped: [], error});
+        continue;
+      }
+      const found = source === 'commons' ? parseCommons(data) : parseOpenverse(data);
       results.push({
         query, source,
         kept: found.filter((reference) => allowed(reference, options.licenses)),
@@ -183,8 +199,9 @@ export const searchReferences = async (
 
 const short = (text: string, size: number) => text.length > size ? `${text.slice(0, size - 1)}…` : text;
 
-export const formatSearch = (results: readonly SearchResult[], licenses: readonly License[]): string => results.map(({query, source, kept, dropped}) => {
+export const formatSearch = (results: readonly SearchResult[], licenses: readonly License[]): string => results.map(({query, source, kept, dropped, error}) => {
   const lines = [`== ${query} (${source})`];
+  if (error !== undefined) return [...lines, `  (not answered: ${error} Run this query again.)`].join('\n');
   for (const item of kept) {
     const size = item.width && item.height ? `${item.width}x${item.height}` : '?';
     lines.push(`  ${item.id} | ${size} | ${item.licenseLabel} (${item.license}) | ${short(item.creator || item.credit, 70)} | ${item.page}`);
@@ -240,9 +257,15 @@ export const fetchReferences = async (
   };
   for (const item of items) {
     const width = item.width ?? options.width;
-    const found = item.commons !== undefined
-      ? parseCommons(await get(() => effects.getJson(commonsFileUrl(item.commons!, width))))[0]
-      : parseOpenverseImage(await get(() => effects.getJson(openverseImageUrl(item.openverse!))) as OpenverseImage);
+    const data = await get(() => effects.getJson(item.commons !== undefined
+      ? commonsFileUrl(item.commons, width)
+      : openverseImageUrl(item.openverse!)));
+    const error = item.commons !== undefined ? commonsError(data) : null;
+    if (error !== null) {
+      outcome.refused.push({name: item.name, why: `Commons did not answer: ${error}`});
+      continue;
+    }
+    const found = item.commons !== undefined ? parseCommons(data)[0] : parseOpenverseImage(data as OpenverseImage);
     if (!found?.download) {
       outcome.refused.push({name: item.name, why: `nothing to download on ${item.commons !== undefined ? 'Commons' : 'Openverse'}`});
       continue;

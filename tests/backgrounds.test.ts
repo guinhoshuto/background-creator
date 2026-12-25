@@ -8,6 +8,9 @@ import {cornerStoreLoopSchema} from '../src/backgrounds/CornerStoreLoop';
 import {getCornerStoreScene} from '../src/backgrounds/corner-store/scene';
 import {getDotGridScene, dotGridLoopSchema} from '../src/backgrounds/DotGridLoop';
 import {getGalaxyScene, galaxyLoopSchema} from '../src/backgrounds/GalaxyLoop';
+import {getGrooveScene, grooveLoopSchema} from '../src/backgrounds/GrooveLoop';
+import {SUNDAY_GROOVE_SCENES, sundayGrooveLoopSchema} from '../src/backgrounds/SundayGrooveLoop';
+import {getSundayGrooveScene} from '../src/backgrounds/sunday-groove/scene';
 import {getTerminalGridScene, terminalGridLoopSchema} from '../src/backgrounds/TerminalGridLoop';
 import {getGeometricScene, geometricLoopSchema} from '../src/backgrounds/GeometricLoop';
 import {getGradientScene, gradientLoopSchema} from '../src/backgrounds/GradientLoop';
@@ -257,6 +260,25 @@ const scenes: {id: string; sample: (input: unknown, frame: number, length: numbe
         speed: 3, clouds: 1, stars: 1, twinkle: 1, centerCalm: 1, transparent: true, ...(input as object),
       }), frame, length),
   },
+  // Both prints move by two clocks and a breath, all in the shader's uniforms.
+  ...(['bands', 'flowers'] as const).map((pattern) => ({
+    id: `GrooveLoop (${pattern})`,
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getGrooveScene(grooveLoopSchema.parse({pattern, ...(input as object)}), frame, length),
+  })),
+  {
+    id: 'GrooveLoop (maximum speed)',
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getGrooveScene(grooveLoopSchema.parse({pattern: 'flowers', speed: 3, transparent: true, ...(input as object)}), frame, length),
+  },
+  // The three screens of the listening room, over the Groove wallpaper. A petal, a record, a flower and a rainbow start over
+  // once a loop on the same drawing (tests/sunday-groove-screens.test.ts).
+  ...SUNDAY_GROOVE_SCENES.map((scene) => ({
+    id: `SundayGrooveLoop (${scene})`,
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getSundayGrooveScene(sundayGrooveLoopSchema.parse({scene, ...(input as object)}), frame, length),
+    seamExempt: (element: Record<string, string | number>, key: string) => (['petal', 'record', 'flower'].includes(String(element.type)) && key === 'angle') || (element.type === 'arcs' && key === 'shift'),
+  })),
   // The sized overlays list every moving piece by place (dots, dashes, comets, sparks) and wrap
   // their sheens and embers only out of sight, so the scans run with no exemption. Their own
   // tests cover sizes, themes and the hole; here each runs at its defaults and at its busiest.
@@ -521,6 +543,12 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['GalaxyLoop', 'galaxy-cosmic.json'],
     ['GalaxyLoop', 'galaxy-candy.json'],
     ['GalaxyLoop', 'galaxy-ember.json'],
+    ['GrooveLoop', 'groove-bands-orange-teal.json'],
+    ['GrooveLoop', 'groove-bands-green-mustard.json'],
+    ['GrooveLoop', 'groove-bands-tomato-pink.json'],
+    ['GrooveLoop', 'groove-flowers-orange-teal.json'],
+    ['GrooveLoop', 'groove-flowers-green-mustard.json'],
+    ['GrooveLoop', 'groove-flowers-tomato-pink.json'],
     ['GradientLoop', 'gradient-aurora.json'],
     ['ParticleLoop', 'particles-alpha.json'],
     ['GeometricLoop', 'geometric-orbit.json'],
@@ -606,6 +634,9 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['CornerStoreLoop', 'corner-store-background.json'],
     ['CornerStoreLoop', 'corner-store-waiting.json'],
     ['CornerStoreLoop', 'corner-store-break.json'],
+    ['SundayGrooveLoop', 'sunday-groove-waiting.json'],
+    ['SundayGrooveLoop', 'sunday-groove-break.json'],
+    ['SundayGrooveLoop', 'sunday-groove-ending.json'],
     ['CornerStoreLoop', 'corner-store-ending.json'],
   ];
   for (const entry of Object.values(backgroundCatalog)) {

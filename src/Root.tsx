@@ -19,6 +19,8 @@ const christmas = backgroundCatalog.ChristmasLoop;
 const sunburst = backgroundCatalog.SunburstLoop;
 const stickerStage = backgroundCatalog.StickerStageLoop;
 const doodleMaze = backgroundCatalog.DoodleMazeLoop;
+const penPalCrowd = backgroundCatalog.PenPalCrowdLoop;
+const penPalMap = backgroundCatalog.PenPalMapLoop;
 const vaporwave = backgroundCatalog.VaporwaveLoop;
 const dotGrid = backgroundCatalog.DotGridLoop;
 const checkerboard = backgroundCatalog.CheckerboardLoop;
@@ -30,9 +32,14 @@ const wutheringWaves = backgroundCatalog.WutheringWavesLoop;
 const watercolor = backgroundCatalog.WatercolorLoop;
 const galaxy = backgroundCatalog.GalaxyLoop;
 const cornerStore = backgroundCatalog.CornerStoreLoop;
+const groove = backgroundCatalog.GrooveLoop;
+const sundayGroove = backgroundCatalog.SundayGrooveLoop;
 const chat = overlayCatalog.ChatLoop;
 const block = overlayCatalog.BlockLoop;
 const border = overlayCatalog.BorderLoop;
+const stampFrame = overlayCatalog.StampFrameLoop;
+const airmail = overlayCatalog.AirmailLoop;
+const parcelTag = overlayCatalog.ParcelTagLoop;
 const liveFrame = overlayCatalog.LiveFrameLoop;
 const prismaticPop = overlayCatalog.PrismaticPopLoop;
 const safeZoneGuide = overlayCatalog.SafeZoneGuide;
@@ -40,11 +47,16 @@ const liveUiMock = overlayCatalog.LiveUiMock;
 const feedUiMock = overlayCatalog.FeedUiMock;
 const vertical = {...VERTICAL_CANVAS};
 const stickerLoop = overlayCatalog.StickerLoop;
+const looseStamp = overlayCatalog.LooseStampLoop;
 const stickerCanvas = {...STICKER_CANVAS};
 const cornerStoreChat = overlayCatalog.CornerStoreChat;
 const cornerStoreBlock = overlayCatalog.CornerStoreBlock;
 const cornerStoreFrame = overlayCatalog.CornerStoreFrame;
 const cornerStoreSticker = overlayCatalog.CornerStoreSticker;
+const sundayGrooveChat = overlayCatalog.SundayGrooveChat;
+const sundayGrooveBlock = overlayCatalog.SundayGrooveBlock;
+const sundayGrooveFrame = overlayCatalog.SundayGrooveFrame;
+const sundayGrooveSticker = overlayCatalog.SundayGrooveSticker;
 
 type MetadataProps = Pick<BaseBackgroundProps, 'durationSeconds' | 'outputFormat' | 'transparent'>
   & {width?: number; height?: number; bleed?: number};
@@ -126,6 +138,19 @@ export const RemotionRoot = () => (
         }}
         {...getCompositionMetadata(galaxy.defaultProps)}
         calculateMetadata={({props}: {props: typeof galaxy.defaultProps}) => metadataFor(galaxy.id, galaxy.schema.parse(props))}
+      />
+      <Composition
+        id="GrooveLoop"
+        component={groove.component}
+        schema={groove.schema}
+        defaultProps={{
+          durationSeconds: 12, seed: 1, transparent: false, backgroundColor: '#33170C',
+          colors: ['#E2611F', '#FBE6BE', '#1E8C86', '#F1AE2B', '#A93A12'], outputFormat: 'webm',
+          shades: ['#B8430F', '#EFC27A', '#13625F', '#D98514', '#7C2509'],
+          pattern: 'bands', speed: 1, halftone: 1, grain: 0.5,
+        }}
+        {...getCompositionMetadata(groove.defaultProps)}
+        calculateMetadata={({props}: {props: typeof groove.defaultProps}) => metadataFor(groove.id, groove.schema.parse(props))}
       />
       <Composition
         id="KawaiiLoop"
@@ -229,6 +254,22 @@ export const RemotionRoot = () => (
         calculateMetadata={({props}: {props: typeof doodleMaze.defaultProps}) => metadataFor(doodleMaze.id, doodleMaze.schema.parse(props))}
       />
       <Composition
+        id="PenPalCrowdLoop"
+        component={penPalCrowd.component}
+        schema={penPalCrowd.schema}
+        defaultProps={{"durationSeconds":12,"transparent":false,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"thread":true}}
+        {...getCompositionMetadata(penPalCrowd.defaultProps)}
+        calculateMetadata={({props}: {props: typeof penPalCrowd.defaultProps}) => metadataFor(penPalCrowd.id, penPalCrowd.schema.parse(props))}
+      />
+      <Composition
+        id="PenPalMapLoop"
+        component={penPalMap.component}
+        schema={penPalMap.schema}
+        defaultProps={{"durationSeconds":12,"transparent":false,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"screen":"starting" as const}}
+        {...getCompositionMetadata(penPalMap.defaultProps)}
+        calculateMetadata={({props}: {props: typeof penPalMap.defaultProps}) => metadataFor(penPalMap.id, penPalMap.schema.parse(props))}
+      />
+      <Composition
         id="VaporwaveLoop"
         component={vaporwave.component}
         schema={vaporwave.schema}
@@ -313,6 +354,17 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(cornerStore.defaultProps)}
         calculateMetadata={({props}: {props: typeof cornerStore.defaultProps}) => metadataFor(cornerStore.id, cornerStore.schema.parse(props))}
       />
+      <Composition
+        id="SundayGrooveLoop"
+        component={sundayGroove.component}
+        schema={sundayGroove.schema}
+        defaultProps={{
+          durationSeconds: 12, seed: 1, transparent: false, backgroundColor: '#33170C', outputFormat: 'webm',
+          scene: 'waiting', scheme: 'orange-teal', pattern: 'flowers',
+        }}
+        {...getCompositionMetadata(sundayGroove.defaultProps)}
+        calculateMetadata={({props}: {props: typeof sundayGroove.defaultProps}) => metadataFor(sundayGroove.id, sundayGroove.schema.parse(props))}
+      />
     </Folder>
     {/* Sized overlays: the Studio size is the layout's canvas (box + 2·bleed), as in the export. */}
     <Folder name={kindPolicies.chat.folder}>
@@ -325,12 +377,28 @@ export const RemotionRoot = () => (
         calculateMetadata={({props}: {props: typeof chat.defaultProps}) => metadataFor(chat.id, chat.schema.parse(props))}
       />
       <Composition
+        id="AirmailLoop"
+        component={airmail.component}
+        schema={airmail.schema}
+        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"width":400,"height":600,"bleed":32,"guides":false,"extras":true,"ornamentOpenSides":[]}}
+        {...getCompositionMetadata(airmail.defaultProps, airmail.getLayout(airmail.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof airmail.defaultProps}) => metadataFor(airmail.id, airmail.schema.parse(props))}
+      />
+      <Composition
         id="CornerStoreChat"
         component={cornerStoreChat.component}
         schema={cornerStoreChat.schema}
         defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#FFC631","outputFormat":"webm" as const,"width":400,"height":600,"bleed":32,"guides":false,"ornaments":"store" as const,"ornamentOpenSides":[]}}
         {...getCompositionMetadata(cornerStoreChat.defaultProps, cornerStoreChat.getLayout(cornerStoreChat.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof cornerStoreChat.defaultProps}) => metadataFor(cornerStoreChat.id, cornerStoreChat.schema.parse(props))}
+      />
+      <Composition
+        id="SundayGrooveChat"
+        component={sundayGrooveChat.component}
+        schema={sundayGrooveChat.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#F1AE2B","outputFormat":"webm" as const,"scheme":"orange-teal" as const,"width":400,"height":600,"bleed":32,"guides":false,"ornaments":"groove" as const,"ornamentOpenSides":[],"glow":0 as const,"halo":0 as const,"depth":0 as const}}
+        {...getCompositionMetadata(sundayGrooveChat.defaultProps, sundayGrooveChat.getLayout(sundayGrooveChat.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof sundayGrooveChat.defaultProps}) => metadataFor(sundayGrooveChat.id, sundayGrooveChat.schema.parse(props))}
       />
     </Folder>
     <Folder name={kindPolicies.block.folder}>
@@ -343,12 +411,28 @@ export const RemotionRoot = () => (
         calculateMetadata={({props}: {props: typeof block.defaultProps}) => metadataFor(block.id, block.schema.parse(props))}
       />
       <Composition
+        id="ParcelTagLoop"
+        component={parcelTag.component}
+        schema={parcelTag.schema}
+        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"shape":"rectangle" as const,"tone":"paper" as const,"postmark":"heart" as const,"thread":true,"alert":false,"ornamentOpenSides":[],"glow":0,"halo":0,"depth":0}}
+        {...getCompositionMetadata(parcelTag.defaultProps, parcelTag.getLayout(parcelTag.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof parcelTag.defaultProps}) => metadataFor(parcelTag.id, parcelTag.schema.parse(props))}
+      />
+      <Composition
         id="CornerStoreBlock"
         component={cornerStoreBlock.component}
         schema={cornerStoreBlock.schema}
         defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#FFC631","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"ornaments":"store" as const,"ornamentOpenSides":[],"shape":"rectangle" as const,"glow":0 as const,"halo":0 as const,"depth":0 as const,"tone":"auto" as const,"alert":false}}
         {...getCompositionMetadata(cornerStoreBlock.defaultProps, cornerStoreBlock.getLayout(cornerStoreBlock.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof cornerStoreBlock.defaultProps}) => metadataFor(cornerStoreBlock.id, cornerStoreBlock.schema.parse(props))}
+      />
+      <Composition
+        id="SundayGrooveBlock"
+        component={sundayGrooveBlock.component}
+        schema={sundayGrooveBlock.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#F1AE2B","outputFormat":"webm" as const,"scheme":"orange-teal" as const,"width":640,"height":360,"bleed":32,"guides":false,"ornaments":"groove" as const,"ornamentOpenSides":[],"glow":0 as const,"halo":0 as const,"depth":0 as const,"shape":"rectangle" as const,"tone":"auto" as const,"alert":false}}
+        {...getCompositionMetadata(sundayGrooveBlock.defaultProps, sundayGrooveBlock.getLayout(sundayGrooveBlock.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof sundayGrooveBlock.defaultProps}) => metadataFor(sundayGrooveBlock.id, sundayGrooveBlock.schema.parse(props))}
       />
     </Folder>
     <Folder name={kindPolicies.border.folder}>
@@ -361,12 +445,28 @@ export const RemotionRoot = () => (
         calculateMetadata={({props}: {props: typeof border.defaultProps}) => metadataFor(border.id, border.schema.parse(props))}
       />
       <Composition
+        id="StampFrameLoop"
+        component={stampFrame.component}
+        schema={stampFrame.schema}
+        defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#0E3F40","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"fit":"window" as const,"shape":"rectangle" as const,"accentColor":"#F2674A","ornamentOpenSides":[]}}
+        {...getCompositionMetadata(stampFrame.defaultProps, stampFrame.getLayout(stampFrame.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof stampFrame.defaultProps}) => metadataFor(stampFrame.id, stampFrame.schema.parse(props))}
+      />
+      <Composition
         id="CornerStoreFrame"
         component={cornerStoreFrame.component}
         schema={cornerStoreFrame.schema}
         defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#FFC631","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"ornaments":"store" as const,"ornamentOpenSides":[],"fit":"window" as const,"shape":"rectangle" as const,"look":"store" as const,"mask":false,"radius":8}}
         {...getCompositionMetadata(cornerStoreFrame.defaultProps, cornerStoreFrame.getLayout(cornerStoreFrame.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof cornerStoreFrame.defaultProps}) => metadataFor(cornerStoreFrame.id, cornerStoreFrame.schema.parse(props))}
+      />
+      <Composition
+        id="SundayGrooveFrame"
+        component={sundayGrooveFrame.component}
+        schema={sundayGrooveFrame.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#F1AE2B","outputFormat":"webm" as const,"scheme":"orange-teal" as const,"width":640,"height":360,"bleed":48,"guides":false,"ornaments":"groove" as const,"ornamentOpenSides":[],"glow":0 as const,"halo":0 as const,"depth":0 as const,"fit":"window" as const,"shape":"rectangle" as const,"mask":false,"radius":30}}
+        {...getCompositionMetadata(sundayGrooveFrame.defaultProps, sundayGrooveFrame.getLayout(sundayGrooveFrame.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof sundayGrooveFrame.defaultProps}) => metadataFor(sundayGrooveFrame.id, sundayGrooveFrame.schema.parse(props))}
       />
     </Folder>
     {/* Vertical overlays: the kind's fixed 1080×1920 screen, passed explicitly (the default is 1920×1080). */}
@@ -423,12 +523,28 @@ export const RemotionRoot = () => (
         calculateMetadata={({props}: {props: typeof stickerLoop.defaultProps}) => ({...metadataFor(stickerLoop.id, stickerLoop.schema.parse(props)), ...stickerCanvas})}
       />
       <Composition
+        id="LooseStampLoop"
+        component={looseStamp.component}
+        schema={looseStamp.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#0B0F19","outputFormat":"webm" as const,"stamp":"light" as const}}
+        {...getCompositionMetadata(looseStamp.defaultProps, stickerCanvas)}
+        calculateMetadata={({props}: {props: typeof looseStamp.defaultProps}) => ({...metadataFor(looseStamp.id, looseStamp.schema.parse(props)), ...stickerCanvas})}
+      />
+      <Composition
         id="CornerStoreSticker"
         component={cornerStoreSticker.component}
         schema={cornerStoreSticker.schema}
         defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#FFC631","outputFormat":"webm" as const,"product":"can" as const}}
         {...getCompositionMetadata(cornerStoreSticker.defaultProps, stickerCanvas)}
         calculateMetadata={({props}: {props: typeof cornerStoreSticker.defaultProps}) => ({...metadataFor(cornerStoreSticker.id, cornerStoreSticker.schema.parse(props)), ...stickerCanvas})}
+      />
+      <Composition
+        id="SundayGrooveSticker"
+        component={sundayGrooveSticker.component}
+        schema={sundayGrooveSticker.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#F1AE2B","outputFormat":"webm" as const,"scheme":"orange-teal" as const,"item":"flower" as const}}
+        {...getCompositionMetadata(sundayGrooveSticker.defaultProps, stickerCanvas)}
+        calculateMetadata={({props}: {props: typeof sundayGrooveSticker.defaultProps}) => ({...metadataFor(sundayGrooveSticker.id, sundayGrooveSticker.schema.parse(props)), ...stickerCanvas})}
       />
     </Folder>
   </>

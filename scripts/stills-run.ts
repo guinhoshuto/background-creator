@@ -18,7 +18,7 @@ import {acquireRenderSlot, currentCommand} from './render-slot';
 import {busyOutsideSlot, busyProcesses, releaseAfterOwnBrowsers, takeRenderTurn} from './render-turn';
 import {writeRunIndex} from './stills-index';
 import {
-  alphaStats, contactSheet, diffImages, meanLuma, mergeStillProps, parseJob, regionProblems, regionReport, resolveOutDir,
+  alphaStats, contactSheet, diffImages, localDate, meanLuma, mergeStillProps, parseJob, regionProblems, regionReport, resolveOutDir,
   seamVerdict, sequenceVerdict, streamMockup, wrapFrame, type Rgba, type StillSpec, type StillsJob,
 } from './stills-job';
 
@@ -28,10 +28,6 @@ type Prepared = {spec: StillSpec; props: Record<string, unknown>; canvas: {width
 const readPng = (file: string): Rgba => PNG.sync.read(readFileSync(file));
 const writePng = (file: string, png: PNG) => { mkdirSync(path.dirname(file), {recursive: true}); writeFileSync(file, PNG.sync.write(png)); };
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-const localDate = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};
 
 /** Resolves every still to parsed props before anything heavy starts: a bad preset fails in a second. */
 const prepare = (job: StillsJob): Prepared[] => {

@@ -3,7 +3,7 @@ import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {z} from 'zod';
-import {getAsset, getLayoutOf, getMaskOf, getMotionOf, isQaOnly} from '../src/catalog';
+import {getAsset, getLayoutOf, getMaskCompositionOf, getMaskOf, getMotionOf, isQaOnly} from '../src/catalog';
 import {ASSET_KINDS, getKindPolicy, kindPolicies, type AssetKind} from '../src/kinds';
 import type {AssetLayout, Rect} from '../src/overlays/shared/box';
 import type {AssetMotion} from '../src/overlays/shared/motion';
@@ -96,6 +96,8 @@ export type PackAsset = {
   motion?: ((props: Record<string, unknown>) => AssetMotion) | null;
   /** The props of the still mask that goes with a file (a window border's OBS mask), or null. */
   mask?: ((props: Record<string, unknown>) => Record<string, unknown> | null) | null;
+  /** The composition those mask props belong to, when it is not this one. */
+  maskComposition?: string;
 };
 
 export type PackDeps = {
@@ -400,7 +402,10 @@ export const planPack = (manifest: PackManifest, deps: PackDeps): PlannedFile[] 
           const radius = Number(maskProps.radius);
           const width = Number(maskProps.width);
           const key = maskShapeKey(width, Number(maskProps.height), radius);
-          const request: MaskRequest = masks.get(key) ?? {asset, sizes: new Map(), after: 0, users: [], where};
+          const request: MaskRequest = masks.get(key) ?? {
+            asset: asset.maskComposition === undefined ? asset : withContext(() => deps.getAsset(asset.maskComposition!)),
+            sizes: new Map(), after: 0, users: [], where,
+          };
           if (!request.sizes.has(sizeId)) request.sizes.set(sizeId, {props: maskProps, radius, width});
           // The mask comes right after the last format of the first item that needs it.
           if (request.where === where) request.after = planned.length;
@@ -844,6 +849,7 @@ export const realPackDeps: PackDeps = {
       layout: getLayoutOf(asset),
       motion: getMotionOf(asset),
       mask: getMaskOf(asset),
+      maskComposition: getMaskCompositionOf(asset),
     };
   },
   readPreset: (name) => {

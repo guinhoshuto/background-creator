@@ -42,6 +42,18 @@ export const estimateFile = (file: Costed): {bytes: number; seconds: number} | n
 };
 
 /**
+ * Seconds an MP4 takes per megapixel-frame, for render:proof's time limit: a line through the origin over
+ * seven 1920×1080 renders of 2026-12-21 and 22, from the times the render slot's history kept (4 s: 92 s;
+ * 8 s: 167, 192, 193 and 438 s; 12 s: 506 and 543 s). The drawing, not the size, makes the spread. Their
+ * bytes were not measured, so estimateFile still answers null for an MP4 and a pack still names it.
+ */
+export const MP4_SECONDS_PER_MEGAPIXEL_FRAME = 0.3;
+
+/** The estimated render time of one file, or null for a format whose time was never measured (MOV). */
+export const estimateSeconds = (file: Costed): number | null =>
+  (file.format === 'mp4' ? MP4_SECONDS_PER_MEGAPIXEL_FRAME * megapixelFrames(file) : estimateFile(file)?.seconds ?? null);
+
+/**
  * The most one render takes from the disk while it runs: its frames before the encode plus the
  * file it writes (none for a format never measured). The disk floor checks against this. A file
  * transcoded from a master keeps no frames: FFmpeg streams them from the master to the encoder.
@@ -58,7 +70,7 @@ export const sizeText = (bytes: number) => {
   return mebibytes >= 10 ? `~${Math.round(mebibytes)} MiB` : `~${mebibytes.toFixed(1)} MiB`;
 };
 
-const timeText = (seconds: number) => {
+export const timeText = (seconds: number) => {
   const minutes = Math.round(seconds / 60);
   if (minutes < 1) return 'under 1 min';
   return minutes < 60 ? `~${minutes} min` : `~${Math.floor(minutes / 60)} h ${minutes % 60} min`;

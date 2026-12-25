@@ -86,6 +86,7 @@ const main = async () => {
       sources: sourcesOf(flags.get('--source')), limit: positiveInt(flags.get('--limit'), 8, '--limit', MAX_LIMIT), width, licenses,
     }, httpWith(fetch), effects.pause);
     console.log(flags.has('--json') ? JSON.stringify(results, null, 2) : formatSearch(results, licenses));
+    if (results.some((result) => result.error !== undefined)) process.exitCode = 1;
     return;
   }
   if (command === 'fetch') {

@@ -4,7 +4,9 @@ Controls shared by the three overlays, the controls of each one, the themed orna
 
 The loose stickers (`StickerLoop`, the `sticker` kind) draw the Sticker Pop ornament glyph alone on a fixed 304×304 square, with `motif` (`star`, `sparkle`, `bolt`), `fill`, `ink`, `rimColor` and `rim` (0–8 px, inside the 256 px); they have no box, no seed and none of the controls below.
 
-The [Corner Store](themes/corner-store.md) kit draws its overlays with compositions of its own (`CornerStoreChat`, `CornerStoreBlock`, `CornerStoreFrame`, `CornerStoreSticker`), whose controls, ornaments and movement are on that page: everything below is about `ChatLoop`, `BlockLoop` and `BorderLoop`.
+The Pen Pal Post pieces (`AirmailLoop`, `ParcelTagLoop`, `StampFrameLoop` and the loose stamps of `LooseStampLoop`) are drawn in one look, with a few controls of their own and none of the ones below but the box, `fit` and `shape`: see [Pen Pal Post](themes/pen-pal-post.md).
+
+The [Corner Store](themes/corner-store.md) kit draws its overlays with compositions of its own (`CornerStoreChat`, `CornerStoreBlock`, `CornerStoreFrame`, `CornerStoreSticker`), whose controls, ornaments and movement are on that page, and so does [Sunday Groove](themes/sunday-groove.md) (`SundayGrooveChat`, `SundayGrooveBlock`, `SundayGrooveFrame`, `SundayGrooveSticker`): everything below is about `ChatLoop`, `BlockLoop` and `BorderLoop`.
 
 ## Controls
 

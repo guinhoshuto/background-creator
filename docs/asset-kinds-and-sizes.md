@@ -7,13 +7,13 @@ Every composition belongs to a kind, defined in `src/kinds.ts`. The kind sets th
 | Kind | Studio folder | Compositions | Size | Default `transparent` |
 | --- | --- | --- | --- | --- |
 | `background` (backgrounds) | `backgrounds` | the ones in the first table of [Compositions](parameters-and-presets.md#compositions) | Fixed, 1920×1080 | `false` |
-| `chat` (chat backgrounds) | `chat` | `ChatLoop`, `CornerStoreChat` | Free; starts at `chat-standard` | `true` |
-| `block` (text boxes) | `text-boxes` | `BlockLoop`, `CornerStoreBlock` | Free; starts at `card` | `true` |
-| `border` (borders and frames) | `borders` | `BorderLoop`, `CornerStoreFrame` | Free; starts at `webcam-16x9` | `true` |
+| `chat` (chat backgrounds) | `chat` | `ChatLoop`, `AirmailLoop`, `CornerStoreChat`, `SundayGrooveChat` | Free; starts at `chat-standard` | `true` |
+| `block` (text boxes) | `text-boxes` | `BlockLoop`, `ParcelTagLoop`, `CornerStoreBlock`, `SundayGrooveBlock` | Free; starts at `card` | `true` |
+| `border` (borders and frames) | `borders` | `BorderLoop`, `StampFrameLoop`, `CornerStoreFrame`, `SundayGrooveFrame` | Free; starts at `webcam-16x9` | `true` |
 | `vertical` (vertical overlays) | `vertical` | `LiveFrameLoop`, `SafeZoneGuide` and the QA-only `LiveUiMock`, `FeedUiMock` | Fixed, 1080×1920; files tagged `live-frame` | `true` |
-| `sticker` (stickers) | `stickers` | `StickerLoop`, `CornerStoreSticker` | Fixed, 304×304; files tagged `sticker` | `true` |
+| `sticker` (stickers) | `stickers` | `StickerLoop`, `LooseStampLoop`, `CornerStoreSticker`, `SundayGrooveSticker` | Fixed, 304×304; files tagged `sticker` | `true` |
 
-Backgrounds, vertical overlays and stickers have no size controls: a vertical overlay is the whole portrait screen, and its layout places the transparent windows (zones, layouts and rules in [Vertical overlays](vertical-overlays.md)); a sticker is one loose Corner Store product ([Corner Store](themes/corner-store.md)) or one loose Sticker Pop sticker, the latter 256 px tall at rest (a 6 px ink line and a 4 px cream rim included), centred on a square that holds its largest pose at any turn, with no seed: frame 0 is its rest pose. In the other three kinds, size follows a single model:
+Backgrounds, vertical overlays and stickers have no size controls: a vertical overlay is the whole portrait screen, and its layout places the transparent windows (zones, layouts and rules in [Vertical overlays](vertical-overlays.md)); a sticker is one loose Corner Store product ([Corner Store](themes/corner-store.md)), one Sunday Groove flower, record or sleeve ([Sunday Groove](themes/sunday-groove.md)) or one loose Sticker Pop sticker, the latter 256 px tall at rest (a 6 px ink line and a 4 px cream rim included), centred on a square that holds its largest pose at any turn, with no seed: frame 0 is its rest pose. In the other three kinds, size follows a single model:
 
 - **Box** (`width` × `height`): in the chat and the block, the visible panel; in the border, the transparent window the camera or the game shows through.
 - **Bleed** (`bleed`): an equal transparent margin on the four sides of the box, which holds the stroke glow, the halo and, in the border, the frame itself. The final file measures **box + 2·bleed** in each direction, with the box in the center: `chat-standard` has a 400×600 box and a bleed of 32, so the file is 464×664 and the box starts at (32, 32). Nothing is drawn past the bleed: if the glow does not fit, the schema refuses and gives the smallest bleed that works (`The glow goes past the margin: use bleed ≥ N or reduce the glow.`). With bleed 0, nothing leaves the box. The file may be up to 3840 px on a side and up to the area of 3840×2160.

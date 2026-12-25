@@ -73,7 +73,7 @@ test('WebGL: the Studio has a valid literal defaultProps and the catalog uses th
 
 test('WebGL: shader compositions request the ANGLE backend', () => {
   for (const background of Object.values(backgroundCatalog)) {
-    assert.equal(getOpenGlRenderer(background), ['WebGLLoop', 'WutheringWavesLoop', 'WatercolorLoop', 'GalaxyLoop', 'TokyoFutureLoop'].includes(background.id) ? 'angle' : null, background.id);
+    assert.equal(getOpenGlRenderer(background), ['WebGLLoop', 'WutheringWavesLoop', 'WatercolorLoop', 'GalaxyLoop', 'GrooveLoop', 'SundayGrooveLoop', 'TokyoFutureLoop'].includes(background.id) ? 'angle' : null, background.id);
   }
   const resolved = resolveExport({compositionId: 'WebGLLoop', format: 'mp4'});
   assert.deepEqual(resolved.chromiumOptions, {gl: 'angle'});

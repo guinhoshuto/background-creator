@@ -85,6 +85,28 @@ ChatLoop: 464×664, 60 fps, 480 frames (8.000 s).
 Actual speed: stroke 163.6 px/s, fill 16 px/s (rounded to whole periods per cycle).
 ```
 
+### Several short videos in one turn
+
+Each `render:*` takes its own place in the [render slot](../README.md#known-pitfalls)'s queue: on 2026-12-22 a proof of four short videos waited 24, 70, 50 and 26 minutes, one queue per video. `render:proof` renders a list in one process, with one bundle, and enters the queue once:
+
+```sh
+npm run render:proof -- .cache/my-task/proof.json --dry-run
+npm run render:proof -- .cache/my-task/proof.json
+```
+
+```json
+{
+  "videos": [
+    {"name": "chat", "id": "ChatLoop", "format": "webm", "preset": "chat-neon", "size": "chat-standard", "props": {"durationSeconds": 4}},
+    {"name": "night", "id": "HalloweenLoop", "format": "mp4", "preset": "halloween-midnight", "props": {"durationSeconds": 4}, "profile": "delivery"}
+  ]
+}
+```
+
+The fields are those of a `stills` job (`name`, `id`, `preset`, `props`, `size`), plus `format` (`webm` by default, `mp4` or `gif`) and `profile` (`master` by default). Each video is the file `render:<format>` makes from the same parameters, position JSON included. They go to `out/review/<date>-<list>/`, or to `outDir`, relative to the list.
+
+The list is checked before it queues. Above 15 minutes of estimated rendering it is refused, with the time of each video and the ways out: shorter videos, a smaller size, or two lists. So are a wrong parameter, two videos with one name and an existing file (`--overwrite` replaces it). The estimate comes from `scripts/pack-estimate.ts`, and a single video can be off by half or three times: the limit bounds the estimate, not the clock. Stills go in `npm run stills`; MOV has no measured time, so it renders alone. A video that fails does not stop the others: the run goes on, ends with code 1 and names it.
+
 ### Position JSON
 
 Every exported overlay gets, next to it, a position JSON with the same name and `.json` at the end (`out/ChatLoop-chat-standard.webm.json`). It says where each thing is inside the file, in pixels from the top left corner, to place the text, the chat widget or the camera without measuring on screen:

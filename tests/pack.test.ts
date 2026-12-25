@@ -11,7 +11,7 @@ import {
   deliveryVersion, dryRunText, existingManifestFile, filterPlan, packFileEntry, packManifestSchema, packPropsHash, parsePackManifest, planPack,
   realPackDeps, runPack, scratchText, type PackAsset, type PackDeps, type PackManifest, type PlannedFile, type PackRunEffects,
 } from '../scripts/pack-plan';
-import {assetCatalog, getAsset, getMotionOf} from '../src/catalog';
+import {assetCatalog, getAsset, getMaskCompositionOf, getMotionOf} from '../src/catalog';
 import {doodleMazeLoopSchema, doodlePalette} from '../src/backgrounds/DoodleMazeLoop';
 import {DOODLE_PALETTE} from '../src/backgrounds/doodle-maze/pen';
 import {getBoxCanvas} from '../src/overlays/shared/box';
@@ -996,6 +996,20 @@ test('packs: galaxy-backgrounds carries the galaxy pattern in the three palettes
   for (const file of plan) assert.deepEqual(file.canvas, {width: 1920, height: 1080}, file.output);
 });
 
+test('packs: groove-backgrounds carries the two seventies prints in the same three colour sets, in mp4 and png only, on the delivery profile', () => {
+  const pack = parsePackManifest(readPack('groove-backgrounds'));
+  // Both prints in every colour set (owner, 2026-12-21): each preset as it is, its variant the preset minus `groove-`.
+  assert.deepEqual(pack.items.map((item) => [item.composition, item.preset, item.variant, item.props]),
+    ['bands', 'flowers'].flatMap((print) => ['orange-teal', 'green-mustard', 'tomato-pink'].map((colours) =>
+      ['GrooveLoop', `groove-${print}-${colours}`, `${print}-${colours}`, undefined])));
+  assert.equal(pack.version, 1);
+  assert.equal(pack.profile, 'delivery');
+  const plan = planPack(pack, realPackDeps);
+  assert.deepEqual(plan.map((file) => file.output), pack.items.flatMap((item) => ['mp4', 'png'].map((format) =>
+    `out/packs/groove-backgrounds/backgrounds/groove-backgrounds-background-${item.variant}.${format}`)));
+  for (const file of plan) assert.deepEqual(file.canvas, {width: 1920, height: 1080}, file.output);
+});
+
 /** What every background pack keeps, listed or not: backgrounds only, each at the catalog's 1920×1080, in backgrounds/. */
 const checkBackgroundPack = (pack: PackManifest, name: string) => {
   assert.equal(pack.name, name);
@@ -1096,7 +1110,7 @@ test('packs: in every kit a mask is a still of the window alone, right after the
     for (const mask of masks) {
       const frames = plan.filter((file) => file.mask === mask.output);
       assert.ok(frames.length > 0, mask.output);
-      assert.ok(plan.indexOf(mask) > 0 && frames.every((file) => getAsset(file.composition).kind === 'border' && file.composition === mask.composition), mask.output);
+      assert.ok(plan.indexOf(mask) > 0 && frames.every((file) => getAsset(file.composition).kind === 'border' && (getMaskCompositionOf(getAsset(file.composition)) ?? file.composition) === mask.composition), mask.output);
       const before = plan[plan.indexOf(mask) - 1]!;
       assert.equal(before.mask, mask.output);
       assert.equal(before.format, 'png', `${mask.output}: after its frame's last format`);
@@ -1235,8 +1249,9 @@ test('every real pack plans only buyer-rule names', () => {
       if (base!.length > longest.length) longest = base!;
     }
   }
-  assert.equal(longest, 'halloween-haunted-mansion-fullscreen-vertical-plain.webm');
-  assert.equal(longest.length, 56);
+  // The color scheme every Sunday Groove file names takes it past halloween-haunted-mansion-fullscreen-vertical-plain.webm, 56.
+  assert.equal(longest, 'sunday-groove-fullscreen-vertical-plain-green-mustard.webm');
+  assert.equal(longest.length, 58);
 });
 
 // A refusal points the way out: an unknown pack name lists the packs that exist (plan rule 4.1.10).

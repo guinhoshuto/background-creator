@@ -54,7 +54,10 @@ Options:
                      must start with its folder name) and checks the public link; writes only state.json.
   --remote <remote>  rclone remote and bucket (default ${DEFAULT_REMOTE})
   --dry-run          says which state.json it reads and what each pack would do, running nothing
-  -h, --help         shows this help`;
+  -h, --help         shows this help
+
+Exit codes: 0 done, 1 a failure, 75 the render slot's queue gave up on render:pack after 4 h (nothing
+failed: run it again to go on), 128 + the signal number after a signal.`;
 
 // SHIP_PACK_LOG_DIR: the tests' own folder, so a test run never writes the real log and state.
 const LOG_DIRECTORY = process.env.SHIP_PACK_LOG_DIR || path.join(projectRoot, '.cache', 'ship-pack');

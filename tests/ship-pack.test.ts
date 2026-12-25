@@ -245,6 +245,21 @@ test('a failed step stops before the next one and before the next pack', async (
   assert(w.logs.some((line) => /FAILED kit: validate:pack kit failed \(exit 1\); see \.cache\/ship-pack\/kit-validate-pack\.log/.test(line)));
 });
 
+test('a render slot queue that gives up stops the chain with 75, not as a failure', async () => {
+  const w = world({npmCodes: {'render:pack': 75}});
+  const {code} = await shipPacks([KIT, NEXT], options, w.effects);
+  assert.equal(code, 75);
+  assert.deepEqual(w.calls, ['npm render:pack kit --wait-disk']);
+  assert.deepEqual(w.logs.slice(-2), [
+    "STOPPED kit: render:pack kit: the render slot's queue gave up (exit 75); nothing failed, run ship:pack again to go on. See .cache/ship-pack/kit-render-pack.log.",
+    'not started: next',
+  ]);
+  // A render error is still a failure.
+  const failed = world({npmCodes: {'render:pack': 1}});
+  assert.equal((await shipPacks([KIT], options, failed.effects)).code, 1);
+  assert(failed.logs.some((line) => line.startsWith('FAILED kit: render:pack kit failed (exit 1);')), failed.logs.join('\n'));
+});
+
 test('a remote folder that already holds something else is never written to', async () => {
   const w = world();
   w.remote.set('cf-r2:etsy/packs/kit/abcdef01', [{name: 'other.zip', size: 5}]);

@@ -1,0 +1,13 @@
+{
+  "durationSeconds": 12,
+  "seed": 1,
+  "transparent": false,
+  "backgroundColor": "#33170C",
+  "colors": ["#E2611F", "#FBE6BE", "#1E8C86", "#F1AE2B", "#A93A12"],
+  "outputFormat": "mp4",
+  "shades": ["#B8430F", "#EFC27A", "#13625F", "#D98514", "#7C2509"],
+  "pattern": "flowers",
+  "speed": 1,
+  "halftone": 1,
+  "grain": 0.5
+}

@@ -1,0 +1,527 @@
+{
+  "name": "sunday-groove",
+  "version": 1,
+  "archiveFolder": "Sunday Groove",
+  "profile": "delivery",
+  "items": [
+    {
+      "composition": "GrooveLoop",
+      "preset": "groove-flowers-orange-teal",
+      "formats": ["mp4", "png"],
+      "variant": "flowers-orange-teal"
+    },
+    {
+      "composition": "GrooveLoop",
+      "preset": "groove-bands-orange-teal",
+      "formats": ["mp4", "png"],
+      "variant": "bands-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveLoop",
+      "preset": "sunday-groove-waiting",
+      "formats": ["mp4", "png"],
+      "props": {"scheme": "orange-teal"},
+      "variant": "waiting-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveLoop",
+      "preset": "sunday-groove-break",
+      "formats": ["mp4", "png"],
+      "props": {"scheme": "orange-teal"},
+      "variant": "break-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveLoop",
+      "preset": "sunday-groove-ending",
+      "formats": ["mp4", "png"],
+      "props": {"scheme": "orange-teal"},
+      "variant": "ending-orange-teal"
+    },
+    {
+      "composition": "GrooveLoop",
+      "preset": "groove-flowers-green-mustard",
+      "formats": ["mp4", "png"],
+      "variant": "flowers-green-mustard"
+    },
+    {
+      "composition": "GrooveLoop",
+      "preset": "groove-bands-green-mustard",
+      "formats": ["mp4", "png"],
+      "variant": "bands-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveLoop",
+      "preset": "sunday-groove-waiting",
+      "formats": ["mp4", "png"],
+      "props": {"scheme": "green-mustard"},
+      "variant": "waiting-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveLoop",
+      "preset": "sunday-groove-break",
+      "formats": ["mp4", "png"],
+      "props": {"scheme": "green-mustard"},
+      "variant": "break-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveLoop",
+      "preset": "sunday-groove-ending",
+      "formats": ["mp4", "png"],
+      "props": {"scheme": "green-mustard"},
+      "variant": "ending-green-mustard"
+    },
+    {
+      "composition": "GrooveLoop",
+      "preset": "groove-flowers-tomato-pink",
+      "formats": ["mp4", "png"],
+      "variant": "flowers-tomato-pink"
+    },
+    {
+      "composition": "GrooveLoop",
+      "preset": "groove-bands-tomato-pink",
+      "formats": ["mp4", "png"],
+      "variant": "bands-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveLoop",
+      "preset": "sunday-groove-waiting",
+      "formats": ["mp4", "png"],
+      "props": {"scheme": "tomato-pink"},
+      "variant": "waiting-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveLoop",
+      "preset": "sunday-groove-break",
+      "formats": ["mp4", "png"],
+      "props": {"scheme": "tomato-pink"},
+      "variant": "break-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveLoop",
+      "preset": "sunday-groove-ending",
+      "formats": ["mp4", "png"],
+      "props": {"scheme": "tomato-pink"},
+      "variant": "ending-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveChat",
+      "preset": "sunday-groove-chat",
+      "sizes": ["chat-compact", "chat-standard", "chat-tall", "chat-column", "chat-vertical", "layout-chat-lg", "layout-chat-tall"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal"},
+      "variant": "orange-teal"
+    },
+    {
+      "composition": "SundayGrooveChat",
+      "preset": "sunday-groove-chat",
+      "sizes": ["chat-compact", "chat-standard", "chat-tall", "chat-column", "chat-vertical", "layout-chat-lg", "layout-chat-tall"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal", "ornaments": "none"},
+      "variant": "plain-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveChat",
+      "preset": "sunday-groove-chat",
+      "sizes": ["chat-compact", "chat-standard", "chat-tall", "chat-column", "chat-vertical", "layout-chat-lg", "layout-chat-tall"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard"},
+      "variant": "green-mustard"
+    },
+    {
+      "composition": "SundayGrooveChat",
+      "preset": "sunday-groove-chat",
+      "sizes": ["chat-compact", "chat-standard", "chat-tall", "chat-column", "chat-vertical", "layout-chat-lg", "layout-chat-tall"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard", "ornaments": "none"},
+      "variant": "plain-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveChat",
+      "preset": "sunday-groove-chat",
+      "sizes": ["chat-compact", "chat-standard", "chat-tall", "chat-column", "chat-vertical", "layout-chat-lg", "layout-chat-tall"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink"},
+      "variant": "tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveChat",
+      "preset": "sunday-groove-chat",
+      "sizes": ["chat-compact", "chat-standard", "chat-tall", "chat-column", "chat-vertical", "layout-chat-lg", "layout-chat-tall"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink", "ornaments": "none"},
+      "variant": "plain-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["label-sm", "label", "lower-third", "title", "card", "square", "list", "circle-sm", "circle", "circle-lg", "layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal"},
+      "variant": "orange-teal"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["label-sm", "label", "lower-third", "title", "card", "square", "list", "circle-sm", "circle", "circle-lg", "layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal", "ornaments": "none"},
+      "variant": "plain-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal", "tone": "cool"},
+      "variant": "cool-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal", "tone": "cool", "ornaments": "none"},
+      "variant": "cool-plain-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal", "tone": "warm"},
+      "variant": "warm-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal", "tone": "warm", "ornaments": "none"},
+      "variant": "warm-plain-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["lower-third", "layout-bar"],
+      "formats": ["webm"],
+      "props": {"scheme": "orange-teal", "alert": true, "durationSeconds": 5},
+      "variant": "alert-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"scheme": "orange-teal", "tone": "cool", "alert": true, "durationSeconds": 5},
+      "variant": "alert-cool-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"scheme": "orange-teal", "tone": "warm", "alert": true, "durationSeconds": 5},
+      "variant": "alert-warm-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["label-sm", "label", "lower-third", "title", "card", "square", "list", "circle-sm", "circle", "circle-lg", "layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard"},
+      "variant": "green-mustard"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["label-sm", "label", "lower-third", "title", "card", "square", "list", "circle-sm", "circle", "circle-lg", "layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard", "ornaments": "none"},
+      "variant": "plain-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard", "tone": "cool"},
+      "variant": "cool-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard", "tone": "cool", "ornaments": "none"},
+      "variant": "cool-plain-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard", "tone": "warm"},
+      "variant": "warm-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard", "tone": "warm", "ornaments": "none"},
+      "variant": "warm-plain-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["lower-third", "layout-bar"],
+      "formats": ["webm"],
+      "props": {"scheme": "green-mustard", "alert": true, "durationSeconds": 5},
+      "variant": "alert-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"scheme": "green-mustard", "tone": "cool", "alert": true, "durationSeconds": 5},
+      "variant": "alert-cool-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"scheme": "green-mustard", "tone": "warm", "alert": true, "durationSeconds": 5},
+      "variant": "alert-warm-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["label-sm", "label", "lower-third", "title", "card", "square", "list", "circle-sm", "circle", "circle-lg", "layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink"},
+      "variant": "tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["label-sm", "label", "lower-third", "title", "card", "square", "list", "circle-sm", "circle", "circle-lg", "layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink", "ornaments": "none"},
+      "variant": "plain-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink", "tone": "cool"},
+      "variant": "cool-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink", "tone": "cool", "ornaments": "none"},
+      "variant": "cool-plain-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink", "tone": "warm"},
+      "variant": "warm-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink", "tone": "warm", "ornaments": "none"},
+      "variant": "warm-plain-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["lower-third", "layout-bar"],
+      "formats": ["webm"],
+      "props": {"scheme": "tomato-pink", "alert": true, "durationSeconds": 5},
+      "variant": "alert-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"scheme": "tomato-pink", "tone": "cool", "alert": true, "durationSeconds": 5},
+      "variant": "alert-cool-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveBlock",
+      "preset": "sunday-groove-block",
+      "sizes": ["layout-bar"],
+      "formats": ["webm"],
+      "props": {"scheme": "tomato-pink", "tone": "warm", "alert": true, "durationSeconds": 5},
+      "variant": "alert-warm-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveFrame",
+      "preset": "sunday-groove-frame",
+      "sizes": ["webcam-16x9", "webcam-16x9-lg", "webcam-4x3", "webcam-square", "webcam-round-sm", "webcam-vertical", "gameplay", "layout-game", "layout-cam-16x9"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal", "bleed": 84},
+      "variant": "orange-teal"
+    },
+    {
+      "composition": "SundayGrooveFrame",
+      "preset": "sunday-groove-frame",
+      "sizes": ["webcam-round", "webcam-round-lg"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal"},
+      "variant": "orange-teal"
+    },
+    {
+      "composition": "SundayGrooveFrame",
+      "preset": "sunday-groove-frame",
+      "sizes": ["webcam-16x9", "webcam-16x9-lg", "webcam-4x3", "webcam-square", "webcam-round-sm", "webcam-round", "webcam-round-lg", "webcam-vertical", "gameplay", "fullscreen", "fullscreen-vertical", "layout-game", "layout-cam-16x9"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal", "ornaments": "none"},
+      "variant": "plain-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveFrame",
+      "preset": "sunday-groove-frame",
+      "sizes": ["webcam-16x9", "webcam-16x9-lg", "webcam-4x3", "webcam-square", "webcam-round-sm", "webcam-vertical", "gameplay", "layout-game", "layout-cam-16x9"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard", "bleed": 84},
+      "variant": "green-mustard"
+    },
+    {
+      "composition": "SundayGrooveFrame",
+      "preset": "sunday-groove-frame",
+      "sizes": ["webcam-round", "webcam-round-lg"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard"},
+      "variant": "green-mustard"
+    },
+    {
+      "composition": "SundayGrooveFrame",
+      "preset": "sunday-groove-frame",
+      "sizes": ["webcam-16x9", "webcam-16x9-lg", "webcam-4x3", "webcam-square", "webcam-round-sm", "webcam-round", "webcam-round-lg", "webcam-vertical", "gameplay", "fullscreen", "fullscreen-vertical", "layout-game", "layout-cam-16x9"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard", "ornaments": "none"},
+      "variant": "plain-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveFrame",
+      "preset": "sunday-groove-frame",
+      "sizes": ["webcam-16x9", "webcam-16x9-lg", "webcam-4x3", "webcam-square", "webcam-round-sm", "webcam-vertical", "gameplay", "layout-game", "layout-cam-16x9"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink", "bleed": 84},
+      "variant": "tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveFrame",
+      "preset": "sunday-groove-frame",
+      "sizes": ["webcam-round", "webcam-round-lg"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink"},
+      "variant": "tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveFrame",
+      "preset": "sunday-groove-frame",
+      "sizes": ["webcam-16x9", "webcam-16x9-lg", "webcam-4x3", "webcam-square", "webcam-round-sm", "webcam-round", "webcam-round-lg", "webcam-vertical", "gameplay", "fullscreen", "fullscreen-vertical", "layout-game", "layout-cam-16x9"],
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink", "ornaments": "none"},
+      "variant": "plain-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveSticker",
+      "preset": "sunday-groove-sticker",
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal", "item": "flower"},
+      "variant": "flower-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveSticker",
+      "preset": "sunday-groove-sticker",
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal", "item": "flower-cool"},
+      "variant": "flower-cool-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveSticker",
+      "preset": "sunday-groove-sticker",
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal", "item": "record"},
+      "variant": "record-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveSticker",
+      "preset": "sunday-groove-sticker",
+      "formats": ["webm", "png"],
+      "props": {"scheme": "orange-teal", "item": "sleeve"},
+      "variant": "sleeve-orange-teal"
+    },
+    {
+      "composition": "SundayGrooveSticker",
+      "preset": "sunday-groove-sticker",
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard", "item": "flower"},
+      "variant": "flower-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveSticker",
+      "preset": "sunday-groove-sticker",
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard", "item": "flower-cool"},
+      "variant": "flower-cool-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveSticker",
+      "preset": "sunday-groove-sticker",
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard", "item": "record"},
+      "variant": "record-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveSticker",
+      "preset": "sunday-groove-sticker",
+      "formats": ["webm", "png"],
+      "props": {"scheme": "green-mustard", "item": "sleeve"},
+      "variant": "sleeve-green-mustard"
+    },
+    {
+      "composition": "SundayGrooveSticker",
+      "preset": "sunday-groove-sticker",
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink", "item": "flower"},
+      "variant": "flower-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveSticker",
+      "preset": "sunday-groove-sticker",
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink", "item": "flower-cool"},
+      "variant": "flower-cool-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveSticker",
+      "preset": "sunday-groove-sticker",
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink", "item": "record"},
+      "variant": "record-tomato-pink"
+    },
+    {
+      "composition": "SundayGrooveSticker",
+      "preset": "sunday-groove-sticker",
+      "formats": ["webm", "png"],
+      "props": {"scheme": "tomato-pink", "item": "sleeve"},
+      "variant": "sleeve-tomato-pink"
+    }
+  ]
+}
