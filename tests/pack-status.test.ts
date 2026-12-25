@@ -16,7 +16,7 @@ test('the running packs in ps: node running scripts/pack.ts, not npm, a shell, t
   assert.deepEqual(packCommand('/opt/homebrew/bin/node --import tsx /w/scripts/pack.ts --seed old packs/groove.json'), {script: '/w/scripts/pack.ts', pack: 'groove'});
   for (const command of [
     'npm run render:pack groove', 'sh -c node --import tsx scripts/pack.ts groove', 'node scripts/zip-pack.ts groove', 'node --import tsx scripts/pack.ts',
-    'node --import tsx scripts/pack.ts groove --dry-run', 'node --import tsx scripts/pack.ts --help', 'grep scripts/pack.ts groove', 'node other-scripts/pack.ts groove',
+    ...['--dry-run', '--help', '-h'].map((flag) => `node --import tsx scripts/pack.ts groove ${flag}`), 'grep scripts/pack.ts groove', 'node other-scripts/pack.ts groove',
   ]) assert.equal(packCommand(command), undefined, command);
   assert.deepEqual(['05:07', '01:05:07', '2-01:05:07', '?'].map(parseEtime), [307_000, 3_907_000, 176_707_000, NaN]);
   const processes = parseProcesses([
