@@ -195,6 +195,16 @@ export const releaseAfterOwnBrowsers = (slot: SlotHandle, {kill = () => killOwnB
   slot.release();
 };
 
+/**
+ * `slot` with a release that kills this run's own browsers first (releaseAfterOwnBrowsers), for every script that gives
+ * the slot back while Remotion may have left one open (issue #40). Under a parent's slot it stays `inherited`: the
+ * browsers die, and the parent keeps the slot.
+ */
+export const ownBrowsersFirst = (slot: SlotHandle, options: Parameters<typeof releaseAfterOwnBrowsers>[1] = {}): SlotHandle => ({
+  inherited: slot.inherited,
+  release: releaseAfterOwnBrowsers(slot, options),
+});
+
 export type TurnEffects = {
   /** Why to wait right now with the slot held, one line per reason (busyProcesses), never waiting; empty when free. */
   busy: () => string[];

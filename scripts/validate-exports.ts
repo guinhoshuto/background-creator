@@ -11,8 +11,9 @@ import {sizeProps} from '../src/sizes';
 import {FREE_SPACE_HINT, assertCanStart, freeBytes, realWaitClock, startWaitingLine, waitForFloor} from './disk';
 import {createBundle, exportAsset, projectRoot, resolveExport} from './export';
 import {compositedRgbError} from './image-comparison';
-import {assertFullFfmpeg, ffmpegPath, ffprobePath, runProcess} from './process';
+import {assertFullFfmpeg, ffmpegPath, ffprobePath, runProcess, runToEnd} from './process';
 import {acquireRenderSlot, currentCommand, type SlotHandle} from './render-slot';
+import {ownBrowsersFirst} from './render-turn';
 import {VALIDATE_HELP_TEXT, parseValidateArgs} from './validate-args';
 import {catalogFixtureAssets, fixtureProps, planFixtures, shippedPresetPairs} from './validate-fixtures';
 
@@ -53,7 +54,7 @@ const main = async () => {
   for (const note of new Set(fixtures.flatMap((fixture) => fixture.notes))) console.log(note);
   await assertFullFfmpeg();
   // Arguments and tools are checked first: a typo never waits hours for the slot.
-  const takeSlot = () => acquireRenderSlot({command: currentCommand()});
+  const takeSlot = async () => ownBrowsersFirst(await acquireRenderSlot({command: currentCommand()}));
   slot = await takeSlot();
   // The same disk floor as every render, measured once the slot is held.
   const assertFloor = (free: number) => assertCanStart({free, where: path.relative(process.cwd(), destination) || '.', then: FREE_SPACE_HINT});
@@ -207,6 +208,4 @@ const main = async () => {
   console.log(`Validation done: ${report.length} exports. Report in ${path.relative(process.cwd(), reportPath) || reportPath}.`);
 };
 
-main()
-  .catch((error: unknown) => {console.error(error instanceof Error ? error.message : error); process.exitCode = 1;})
-  .finally(() => slot?.release());
+runToEnd(main, {finish: () => slot?.release()});

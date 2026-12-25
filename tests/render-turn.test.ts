@@ -6,7 +6,7 @@ import path from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {HELD_ENV, acquireRenderSlot, renderSlotHolder} from '../scripts/render-slot';
-import {killOwnBrowsers, otherRenders, ownBrowsers, parseProcessList, releaseAfterOwnBrowsers, takeRenderTurn, type TurnEffects} from '../scripts/render-turn';
+import {killOwnBrowsers, otherRenders, ownBrowsers, ownBrowsersFirst, parseProcessList, releaseAfterOwnBrowsers, takeRenderTurn, type TurnEffects} from '../scripts/render-turn';
 
 const MINUTE = 60_000;
 // The fake clock starts far from 0, like Date.now(): a `since` of 0 would stand out.
@@ -284,6 +284,16 @@ test('a stills gives its render slot back only after its Chrome is dead, and say
   assert.deepEqual(aliveAtRelease, [], 'the slot was released with this run\'s Chrome alive');
   assert.equal(existsSync(dir), false, 'the slot was not released');
   assert.deepEqual(lines, [`Killed the browser this run left open, before releasing the render slot: PID ${mainPid}.`]);
+});
+
+test('ownBrowsersFirst: the handle releases through releaseAfterOwnBrowsers, and stays inherited under a parent\'s slot', () => {
+  for (const inherited of [false, true]) {
+    const steps: string[] = [];
+    const slot = ownBrowsersFirst({inherited, release: () => { steps.push('release'); }}, {kill: () => { steps.push('kill'); return {killed: [], alive: []}; }});
+    assert.equal(slot.inherited, inherited);
+    slot.release();
+    assert.deepEqual(steps, ['kill', 'release']);
+  }
 });
 
 test('stills gives its render slot back only through releaseAfterOwnBrowsers', () => {

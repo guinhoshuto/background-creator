@@ -9,6 +9,7 @@
 // stops ceding: its ticket, in the same place, goes ahead of the product jobs that came after it, for one window of
 // PACK_WINDOW_MS and at least one file. Then it cedes again, and the next wait counts from zero.
 import {RenderSlotError, acquireRenderSlot, currentCommand, renderSlotQueue, slotDir, slotHistory, type QueueTicket, type SlotHandle} from './render-slot';
+import {ownBrowsersFirst} from './render-turn';
 
 /** How long a pack waits for the slot, ceding to every product job, before its ticket stops ceding. */
 export const PACK_CEDE_LIMIT_MS = 30 * 60_000;
@@ -122,7 +123,9 @@ export const takePackSlot = async (options: PackSlotOptions = {}): Promise<PackS
     if (!ceded || products.size > 0 || waitedMs >= 60_000) {
       log(`render slot: taken after ${minutes(waitedMs)} of waiting; this pack ${gaveWayTo()}.`);
     }
-    return handle;
+    // Every release of the pack goes through this handle: no Chrome a file left open outlives the hold it was opened in,
+    // beside the next job's (issue #40).
+    return ownBrowsersFirst(handle, {log});
   };
 
   let slot = await take();

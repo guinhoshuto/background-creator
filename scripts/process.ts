@@ -19,6 +19,45 @@ export const runProcess = (executable: string, args: string[]): Promise<Buffer> 
     });
   });
 
+/** Resolves once everything written to `stream` so far has left the process, or its reader has gone (EPIPE). */
+const drained = (stream: NodeJS.WriteStream) => new Promise<void>((resolve) => {
+  stream.on('error', () => resolve());
+  stream.write('', () => resolve());
+});
+
+/**
+ * Ends the process with `code`, whatever is still open in it, once its output is out: process.exit alone drops what a
+ * slow pipe has not read yet (65,536 of 500,001 bytes arrived, Node 26 on macOS).
+ */
+export const endProcess = async (code: number): Promise<never> => {
+  await Promise.all([drained(process.stdout), drained(process.stderr)]);
+  process.exit(code);
+};
+
+export type RunEnd = {
+  /** The exit code of a run that failed (default 1). */
+  exitCodeOf?: (error: unknown) => number;
+  /** Runs last, on success and on failure, after the error's message. */
+  finish?: () => void;
+};
+
+/**
+ * Runs a script's `main` and ends the process: 0, or the error's message on stderr and `exitCodeOf(error)`. Setting
+ * process.exitCode instead waits for whatever Remotion left open: on 2026-12-21 a finished render stayed alive for 14
+ * minutes with its Chrome, and the machine check held every other render back for it (issues #37 and #40).
+ */
+export const runToEnd = async (main: () => Promise<unknown>, {exitCodeOf = () => 1, finish}: RunEnd = {}): Promise<never> => {
+  let code = 0;
+  try {
+    await main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    code = exitCodeOf(error);
+  }
+  finish?.();
+  return endProcess(code);
+};
+
 /** Encoders and decoders the validators read alpha back with; the FFmpeg bundled with Remotion lacks them. */
 export const missingCodecs = (encoders: string, decoders: string) => [
   ...['libvpx-vp9', 'prores_ks', 'gif'].filter((name) => !new RegExp(`\\b${name}\\b`).test(encoders)).map((name) => `encoder ${name}`),
