@@ -12,6 +12,8 @@ import {gitIn, scratchFolder} from './helpers/scratch-repo';
 // disk of tests/pack-give-way.test.ts and a render slot of its own.
 const root = fileURLToPath(new URL('../', import.meta.url));
 const [SLOT_FILE] = PACK_CODE_FILES;
+// By name, not from the list: the test must fail when the list loses it (issue #44).
+const TURN_FILE = 'scripts/render-turn.ts';
 
 const waitFor = async (condition: () => boolean, what: () => string) => {
   for (let i = 0; i < 1200; i += 1) {
@@ -32,9 +34,11 @@ test('render:pack logs the difference at the start and when it takes the slot ag
   git('add', 'scripts');
   git('commit', '-qm', 'base');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-  const slotFile = path.join(repo, SLOT_FILE);
-  const current = readFileSync(slotFile);
-  appendFileSync(slotFile, '// an older version\n');
+  const older = [SLOT_FILE, TURN_FILE].map((name) => {
+    const file = path.join(repo, name);
+    return {file, current: readFileSync(file)};
+  });
+  for (const {file} of older) appendFileSync(file, '// an older version\n');
 
   const at = (name: string) => path.join(aside, name);
   const [gate, exportLog, packLog, slotDir] = [at('gate'), at('export.log'), at('pack.log'), at('render-slot')];
@@ -88,20 +92,26 @@ test('render:pack logs the difference at the start and when it takes the slot ag
   const pack = startPack('bgc-pack-status', packLog);
   await queued(pack.pid);
   // The checkout takes origin/main's version now; the pack still runs the one it started with.
-  writeFileSync(slotFile, current);
+  for (const {file, current} of older) writeFileSync(file, current);
   const atStart = status(pack.pid);
   assert.equal(atStart.files, 'none started yet', 'the lines of the run before are not this one\'s');
   assert.match(atStart.slot!, /^waiting for \d+ min, 1 of 1 in the queue; .* taken 0 times$/);
-  assert.deepEqual([atStart.code, atStart.in, atStart.log], [`DIFFERS from origin/main: ${SLOT_FILE}`, repo, packLog]);
+  assert.deepEqual([atStart.code, atStart.in, atStart.log], [`DIFFERS from origin/main: ${SLOT_FILE}, ${TURN_FILE}`, repo, packLog]);
+  // The record as a pack that started with three files in the list left it.
+  const recordFile = path.join(repo, '.cache', 'pack-status', `${pack.pid}.json`);
+  const record = JSON.parse(readFileSync(recordFile, 'utf8')) as {code: Record<string, string>};
+  delete record.code[TURN_FILE];
+  writeFileSync(recordFile, JSON.stringify(record));
+  assert.equal(status(pack.pid).code, `DIFFERS from origin/main: ${SLOT_FILE}; cannot compare, not in the pack's record: ${TURN_FILE}`);
   writeFileSync(at('first-gate'), '');
 
   await waitFor(() => existsSync(exportLog) && readFileSync(exportLog, 'utf8').includes('export start'), log);
   // Without its record, as a pack that started before records existed: the file changed after the start says nothing.
-  rmSync(path.join(repo, '.cache', 'pack-status', `${pack.pid}.json`));
+  rmSync(recordFile);
   const inFile1 = status(pack.pid);
   assert.match(inFile1.files!, /^0 of 2 done, 0\.0 files\/h/);
   assert.match(inFile1.slot!, /^holds it; .* taken 1 time$/);
-  assert.equal(inFile1.code, `not known, changed in the checkout after the pack started: ${SLOT_FILE}`);
+  assert.equal(inFile1.code, `not known, changed in the checkout after the pack started: ${SLOT_FILE}, ${TURN_FILE}`);
 
   const job = productJob(at('job-gate'));
   await queued(job.pid);
@@ -115,7 +125,7 @@ test('render:pack logs the difference at the start and when it takes the slot ag
   assert.equal(await job.exited, 0);
   assert.equal(await pack.exited, 0, log());
 
-  const line = `pack code: ${SLOT_FILE} differs from origin/main (${git('rev-parse', 'HEAD').slice(0, 7)});`;
+  const line = `pack code: ${SLOT_FILE}, ${TURN_FILE} differ from origin/main (${git('rev-parse', 'HEAD').slice(0, 7)});`;
   const steps = log().split('\n').flatMap((said) => (said.startsWith(line) ? ['code'] : /^\[\d\/2\]/.test(said) ? [said.slice(0, 5)] : said.startsWith('render slot: a product job waits') ? ['gives way'] : []));
   assert.deepEqual(steps, ['code', '[1/2]', 'gives way', 'code', '[2/2]'], log());
 

@@ -17,8 +17,9 @@ Lists each render:pack running on this machine, from any checkout of this repo:
          it wrote per hour over the last 3 hours, or since it started
   slot   whether it holds the render slot or waits for it, and how long it has been without it since it
          started (the waits of --wait-disk count too)
-  code   whether the scripts/pack-slot.ts, scripts/render-slot.ts and scripts/pack.ts it started with
-         differ from the local origin/main, by content
+  code   whether the scripts/pack-slot.ts, scripts/render-slot.ts, scripts/pack.ts and
+         scripts/render-turn.ts it started with differ from the local origin/main, by content; a file
+         that the pack did not record as it started cannot be compared, and the line says so
 
 It fetches nothing: run it after the push, or after git fetch. A pack that differs keeps its code until
 somebody updates its checkout and runs it again (finished files are skipped).`;
@@ -184,11 +185,12 @@ const slotText = ({slot, times, startedAt}: PackStatus, now: number) => {
   return `neither holds it nor waits in its queue, for ${wait} (starting, or a wait for disk); ${total}`;
 };
 
-const codeText = ({problem, differs, unknown}: PackCode) => {
+const codeText = ({problem, differs, unknown, notRecorded = []}: PackCode) => {
   if (problem !== undefined) return `could not compare with origin/main: ${problem}`;
   const parts = [
     ...(differs.length === 0 ? [] : [`DIFFERS from origin/main: ${differs.join(', ')}`]),
     ...(unknown.length === 0 ? [] : [`not known, changed in the checkout after the pack started: ${unknown.join(', ')}`]),
+    ...(notRecorded.length === 0 ? [] : [`cannot compare, not in the pack's record: ${notRecorded.join(', ')}`]),
   ];
   return parts.length === 0 ? 'same as origin/main' : parts.join('; ');
 };
