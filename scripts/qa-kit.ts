@@ -6,7 +6,7 @@ import {FREE_SPACE_HINT, assertCanStart, freeBytes, realWaitClock, startWaitingL
 import {projectRoot} from './export';
 import {listingCutArgs, mockVideoArgs, parseMockNames, planMockVideos} from './mock-video';
 import {parsePackManifest, planPack, realPackDeps, type PlannedFile} from './pack-plan';
-import {ffmpegPath, runProcess} from './process';
+import {ffmpegPath, runProcess, runToEnd} from './process';
 import {acquireRenderSlot, currentCommand} from './render-slot';
 import {buildKitJob} from './stills-job';
 import {runStills} from './stills-run';
@@ -131,7 +131,4 @@ const main = async () => {
   await runStills({jobFile, dryRun: values['dry-run'], wait: !values['no-wait']});
 };
 
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-});
+runToEnd(main);

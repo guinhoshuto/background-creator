@@ -8,6 +8,7 @@ import {dryRunReport, existingManifestFile, filterPlan, parsePackManifest, planP
 import {transcodeFromMaster} from './pack-master';
 import {checkSeedOptions, openSeed} from './pack-seed';
 import {packExitCode, parseSince, takePackSlot} from './pack-slot';
+import {runToEnd} from './process';
 import {watchSignalLine} from './signal-line';
 
 const PACK_HELP_TEXT = `usage: npm run render:pack -- <name|file.json> [options]
@@ -179,7 +180,4 @@ const main = async () => {
   }
 };
 
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = packExitCode(error);
-});
+runToEnd(main, {exitCodeOf: packExitCode});

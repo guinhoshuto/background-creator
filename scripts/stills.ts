@@ -1,5 +1,6 @@
 import path from 'node:path';
 import {parseArgs} from 'node:util';
+import {runToEnd} from './process';
 
 const HELP_TEXT = `npm run stills -- <job.json> [options]
 
@@ -40,7 +41,4 @@ const main = async () => {
   await runStills({jobFile: path.resolve(positionals[0]!), dryRun: values['dry-run'], wait: !values['no-wait']});
 };
 
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-});
+runToEnd(main);
