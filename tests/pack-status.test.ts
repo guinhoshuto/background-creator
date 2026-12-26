@@ -10,6 +10,7 @@ import {scratchFolder} from './helpers/scratch-repo';
 
 // Issue #43: npm run pack:status, what it reads and what it prints. Against a pack that runs: tests/pack-status-run.test.ts.
 const [SLOT_FILE, , PACK_FILE] = PACK_CODE_FILES;
+const TURN_FILE = 'scripts/render-turn.ts';
 
 test('the running packs in ps: node running scripts/pack.ts, not npm, a shell, tsx\'s launcher or a dry run', () => {
   assert.deepEqual(packCommand('node --import tsx scripts/pack.ts --only a --since 2026-12-23T16:03:00Z groove --wait-disk'), {script: 'scripts/pack.ts', pack: 'groove'});
@@ -156,6 +157,8 @@ test('what pack:status prints', () => {
   const text = (change: Partial<PackStatus>) => packStatusText([{...pack, ...change}], main, now);
   assert.match(text({code: {differs: [], unknown: []}}), /code {3}same as origin\/main$/m);
   assert.match(text({code: {differs: [PACK_FILE], unknown: [SLOT_FILE]}}), /code {3}DIFFERS from origin\/main: scripts\/pack\.ts; not known, changed in the checkout after the pack started: scripts\/pack-slot\.ts$/m);
+  assert.match(text({code: {differs: [], unknown: [], notRecorded: [TURN_FILE]}}), /code {3}cannot compare, not in the pack's record: scripts\/render-turn\.ts$/m);
+  assert.match(text({code: {differs: [SLOT_FILE], unknown: [], notRecorded: [TURN_FILE]}}), /code {3}DIFFERS from origin\/main: scripts\/pack-slot\.ts; cannot compare, not in the pack's record: scripts\/render-turn\.ts$/m);
   assert.match(text({slot: {state: 'holds'}}), /slot {3}holds it; without it 4 h 40 min/);
   assert.match(text({slot: {state: 'neither'}}), /slot {3}neither holds it nor waits in its queue, for 45 min /);
   assert.match(text({slot: {state: 'parent', pid: 5}}), /slot {3}runs under the slot of its parent \(pid 5\)$/m);

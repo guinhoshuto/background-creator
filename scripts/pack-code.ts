@@ -10,8 +10,11 @@ import {createHash} from 'node:crypto';
 import {fstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 
-/** The scripts that decide how a pack takes and gives back the render slot: a pack with other versions behaves differently. */
-export const PACK_CODE_FILES = ['scripts/pack-slot.ts', 'scripts/render-slot.ts', 'scripts/pack.ts'] as const;
+/**
+ * The scripts that decide how a pack takes and gives back the render slot: a pack with other versions behaves differently.
+ * render-turn.ts kills the browsers the pack left open before each release (ownBrowsersFirst, issue #44).
+ */
+export const PACK_CODE_FILES = ['scripts/pack-slot.ts', 'scripts/render-slot.ts', 'scripts/pack.ts', 'scripts/render-turn.ts'] as const;
 export const MAIN_REF = 'refs/remotes/origin/main';
 const GIT_TIMEOUT_MS = 10_000;
 
@@ -137,6 +140,8 @@ export type PackCode = {
   differs: string[];
   /** Files changed in the checkout after a pack with no record started: which version it runs cannot be known. */
   unknown: string[];
+  /** Files the pack's record does not have: it started before they joined PACK_CODE_FILES. Set only when there are any. */
+  notRecorded?: string[];
 };
 
 /** What pack:status says of a pack's code: from its record, or, for a pack started before records existed, from its checkout. */
@@ -146,7 +151,11 @@ export const comparePackCode = ({main, record, checkout}: {
   checkout: () => {code: CodeHashes; changedSince: string[]};
 }): PackCode => {
   if (main instanceof Error) return {problem: main.message, differs: [], unknown: []};
-  if (record !== undefined) return {differs: differingFiles(record.code, main), unknown: []};
+  if (record !== undefined) {
+    const notRecorded = PACK_CODE_FILES.filter((file) => record.code[file] === undefined);
+    const differs = differingFiles(record.code, main).filter((file) => !notRecorded.includes(file));
+    return {differs, unknown: [], ...(notRecorded.length === 0 ? {} : {notRecorded})};
+  }
   try {
     const {code, changedSince} = checkout();
     return {differs: differingFiles(code, main).filter((file) => !changedSince.includes(file)), unknown: changedSince};

@@ -39,9 +39,10 @@ Between two files, a product job waiting for the render slot goes first, and the
 again in its first place. After 30 min of waiting it stops giving way for one window: 5 min and at
 least one file. Under render-slot run the slot stays the parent's.
 
-The run keeps the scripts it started with. When scripts/pack-slot.ts, scripts/render-slot.ts or
-scripts/pack.ts differs from the local origin/main, one line in the log says so, at the start and each
-time the pack takes the slot again. npm run pack:status lists every running pack.
+The run keeps the scripts it started with. When scripts/pack-slot.ts, scripts/render-slot.ts,
+scripts/pack.ts or scripts/render-turn.ts differs from the local origin/main, one line in the log says
+so, at the start and each time the pack takes the slot again. npm run pack:status lists every running
+pack.
 
 Exit codes: 0 done, 1 an error, 75 the render slot's queue gave up after 4 h (nothing failed: run it
 again, with --since to keep its place).`;

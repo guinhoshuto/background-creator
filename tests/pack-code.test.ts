@@ -8,11 +8,13 @@ import {PACK_CODE_FILES, blobHash, codeHashes, comparePackCode, mainCode, packCo
 import {gitIn, scratchFolder, type TestContext} from './helpers/scratch-repo';
 
 // Issue #43: a pack says when the slot code it started with is not origin/main's. On throwaway repos that hold only the
-// three scripts; the real render:pack is in tests/pack-status-run.test.ts.
+// four scripts; the real render:pack is in tests/pack-status-run.test.ts.
 const root = fileURLToPath(new URL('../', import.meta.url));
 const [SLOT_FILE, RENDER_SLOT_FILE, PACK_FILE] = PACK_CODE_FILES;
+// By name, not from the list: the test must fail, not skip it, when the list loses it (issue #44).
+const TURN_FILE = 'scripts/render-turn.ts';
 
-/** A throwaway repo with the three scripts committed and, unless told otherwise, origin/main on that commit. */
+/** A throwaway repo with the four scripts committed and, unless told otherwise, origin/main on that commit. */
 const codeRepo = (t: TestContext, {main = true} = {}) => {
   const repo = scratchFolder(t);
   mkdirSync(path.join(repo, 'scripts'));
@@ -64,6 +66,19 @@ test('the pack keeps the hashes it started with: a file that changes later, in t
   assert.match(said[1]!, /^pack code: scripts\/pack-slot\.ts, scripts\/render-slot\.ts, scripts\/pack\.ts differ /);
 });
 
+test('a fix that touches only render-turn.ts, which decides how the pack gives the slot back, is a difference (issue #44)', (t) => {
+  const {repo, git} = codeRepo(t);
+  const said: string[] = [];
+  const code = watchPackCode(repo, (line) => said.push(line));
+  writeFileSync(path.join(repo, TURN_FILE), '// the fix\n');
+  git('add', TURN_FILE);
+  git('commit', '-qm', 'fix');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  code.compare();
+  assert.equal(said.length, 1);
+  assert.match(said[0]!, /^pack code: scripts\/render-turn\.ts differs from origin\/main /);
+});
+
 test('with nothing to compare with, the pack says why and goes on', (t) => {
   const {repo} = codeRepo(t, {main: false});
   const said: string[] = [];
@@ -101,13 +116,17 @@ test('the record of a run: read by its pid and start, removed at the end, and sw
 });
 
 test('comparePackCode: the record first, and without one the checkout\'s files, unless they changed after the start', () => {
-  const hashes = (slot: string): CodeHashes => ({[SLOT_FILE]: slot, [RENDER_SLOT_FILE]: 'r', [PACK_FILE]: 'p'});
+  const hashes = (slot: string): CodeHashes => ({[SLOT_FILE]: slot, [RENDER_SLOT_FILE]: 'r', [PACK_FILE]: 'p', [TURN_FILE]: 't'});
   const main: MainCode = {commit: 'c', files: hashes('new')};
   const never = () => { throw new Error('the checkout is not read'); };
   const record = {pid: 1, startedAt: '', pack: 'p', code: hashes('old')};
   assert.deepEqual(comparePackCode({main, record, checkout: never}), {differs: [SLOT_FILE], unknown: []});
   assert.deepEqual(comparePackCode({main, record: {...record, code: hashes('new')}, checkout: never}), {differs: [], unknown: []});
   assert.deepEqual(comparePackCode({main, checkout: () => ({code: hashes('old'), changedSince: []})}), {differs: [SLOT_FILE], unknown: []});
+  // The record of a pack that started when the list had three files: the fourth cannot be compared, and does not differ.
+  const three = (slot: string) => ({...record, code: Object.fromEntries(Object.entries(hashes(slot)).filter(([file]) => file !== TURN_FILE))});
+  assert.deepEqual(comparePackCode({main, record: three('new'), checkout: never}), {differs: [], unknown: [], notRecorded: [TURN_FILE]});
+  assert.deepEqual(comparePackCode({main, record: three('old'), checkout: never}), {differs: [SLOT_FILE], unknown: [], notRecorded: [TURN_FILE]});
   // Equal now says nothing of what the process loaded, and neither does different.
   assert.deepEqual(comparePackCode({main, checkout: () => ({code: hashes('new'), changedSince: [SLOT_FILE]})}), {differs: [], unknown: [SLOT_FILE]});
   assert.deepEqual(comparePackCode({main, checkout: () => ({code: hashes('old'), changedSince: [SLOT_FILE]})}), {differs: [], unknown: [SLOT_FILE]});
