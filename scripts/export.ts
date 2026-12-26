@@ -11,6 +11,7 @@ import type {AssetMotion} from '../src/overlays/shared/motion';
 import {getCompositionMetadata, getExportPreset, hasAlpha, type ExportProfile, type OutputFormat} from '../src/settings';
 import {assetFileName, sizeTag} from '../src/sizes';
 import {pruneWebpackCache} from './clean-plan';
+import {VIDEO_COLOR_SPACE} from './color-space';
 import {ffmpegPath, runProcess} from './process';
 
 export const projectRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -212,6 +213,18 @@ export const publishInOrder = async (
   }
 };
 
+type VideoPreset = Exclude<ReturnType<typeof getExportPreset>, {codec: null} | {codec: 'gif'}>;
+
+/**
+ * How renderMedia encodes a video, apart from where its frames come from. tests/color-space.test.ts sends flat colours
+ * through these same options.
+ */
+export const videoEncoding = <P extends VideoPreset>(preset: P) => ({
+  ...preset, colorSpace: VIDEO_COLOR_SPACE, muted: true,
+  // Also required for ProRes: the VideoToolbox encoder cannot write yuva444p10le.
+  hardwareAcceleration: 'disable',
+} as const);
+
 const assertMissing = async (file: string) => {
   try {
     await access(file);
@@ -320,9 +333,7 @@ export const exportAsset = async (options: ExportOptions) => {
     } else if (preset.codec !== null) {
       await renderMedia({
         serveUrl, composition, inputProps: props, browserExecutable, chromiumOptions,
-        ...preset, outputLocation: temporaryOutput, muted: true,
-        // Also required for ProRes: the VideoToolbox encoder cannot write yuva444p10le.
-        hardwareAcceleration: 'disable', concurrency: 2,
+        ...videoEncoding(preset), outputLocation: temporaryOutput, concurrency: 2,
         // One encoding pass also avoids alpha differences across independently encoded chunks.
         disallowParallelEncoding: true, logLevel: 'error', timeoutInMilliseconds,
         onProgress: ({progress: fraction}) => progress(fraction),

@@ -162,6 +162,45 @@ test('pack --seed: an entry with another hash or without one renders; a file alr
   });
 });
 
+test('pack --seed: a video from before BT.709 is rendered, not copied, on disk or in the seed; its PNG is reused', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'pack-seed-color-'));
+  try {
+    const manifest: PackManifest = {name: 'test', items: [{composition: 'FakeLoop', formats: ['webm', 'mp4', 'png']}]};
+    const plan = planPack(manifest, deps);
+    const [webm, mp4, png] = plan.map((file) => file.output) as [string, string, string];
+    await fsRun(path.join(dir, 'before')).go(manifest, plan);
+    const folder = path.join(dir, 'before', 'out', 'packs', 'test');
+    // The literals are what d39e9e8, the last commit whose videos came out in BT.601, recorded for these three files.
+    const before: Record<string, string> = {
+      webm: '865f80bffba5387816aa0798bf80d80e632222c8de7d3f4b4a36a3ec2660e3e3',
+      mp4: 'cf055446e2d8af1864e0318877dfb6529adcabd60d0890ec39cf1bca697efb61',
+      png: '8dd58e85b4563f6bdb404ebaec0219f12a29982d5605a79bf34e617b9abcab93',
+    };
+    await editManifest(path.join(folder, 'manifest.json'), (files) => {
+      for (const entry of files) entry.propsHash = before[String(entry.format)];
+    });
+
+    const seed = await openSeed(folder, 'test', 'before');
+    assert.match(dryRunReport({plan, existing: new Set(), seed}), /^seed before: 1 file reused, 2 to render$/m);
+    const next = fsRun(path.join(dir, 'next'), seed);
+    const result = await next.go(manifest, plan);
+    assert.deepEqual(next.exported, [webm, mp4]);
+    assert.deepEqual([result.rendered, result.skipped, result.copied], [2, 0, 1]);
+
+    // The same build resumed where it is: no pack ends with videos in two colors.
+    const resumed = fsRun(path.join(dir, 'before'));
+    const again = await resumed.go(manifest, plan);
+    assert.deepEqual(resumed.exported, [webm, mp4]);
+    assert.deepEqual([again.rendered, again.skipped], [2, 1]);
+    assert.ok(resumed.logs.some((line) => line.endsWith(`${png}: already exists, skipping.`)), resumed.logs.join('\n'));
+    // From here on they match: a third run renders nothing.
+    const third = fsRun(path.join(dir, 'before'));
+    assert.equal((await third.go(manifest, plan)).rendered, 0);
+  } finally {
+    await rm(dir, {recursive: true, force: true});
+  }
+});
+
 test('pack --seed: a zip entry whose bytes no longer match its CRC-32 is rendered, not reused', async () => {
   await withShipped(async (shipped) => {
     const target = relative(plan1[1]!);

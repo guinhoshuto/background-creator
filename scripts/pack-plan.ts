@@ -10,6 +10,7 @@ import type {AssetMotion} from '../src/overlays/shared/motion';
 import {DISCARDED_LAYOUT_IDS, VERTICAL_LAYOUT_IDS, isDiscardedLayout} from '../src/overlays/vertical/layouts';
 import {exportProfileSchema, getCompositionMetadata, hasAlpha, outputFormatSchema, type ExportProfile, type OutputFormat} from '../src/settings';
 import {NAMED_SIZES, getSize, sizeTag, sizesForKind} from '../src/sizes';
+import {colorSpaceOf} from './color-space';
 import {RUN_MIN_FREE_BYTES, assertCanGoOn, assertCanStart, gibibytes, startWaitingLine, waitForFloor, type DiskWait} from './disk';
 import {diskNeed, estimateText} from './pack-estimate';
 import {expandSize} from './render-args';
@@ -497,18 +498,23 @@ const canonical = (value: unknown): unknown => {
 
 /**
  * What a file was rendered from, as a sha256 of the canonical JSON of its composition, parsed props,
- * format and PNG frame. The manifest records it per file, so a finished file whose item changed
+ * format, PNG frame and, for a video, color space. The manifest records it per file, so a finished file whose item changed
  * afterwards is told apart from one that still matches the plan (the name alone says neither).
  */
-export const packPropsHash = (file: Pick<PlannedFile, 'composition' | 'exportProps' | 'format' | 'frame' | 'profile' | 'master'>) =>
-  createHash('sha256').update(JSON.stringify(canonical({
+export const packPropsHash = (file: Pick<PlannedFile, 'composition' | 'exportProps' | 'format' | 'frame' | 'profile' | 'master'>) => {
+  const colorSpace = colorSpaceOf(file.format);
+  return createHash('sha256').update(JSON.stringify(canonical({
     composition: file.composition, exportProps: file.exportProps, format: file.format, frame: file.frame ?? null,
     // Only a profile other than master enters the hash: files rendered before profiles existed keep theirs.
     ...(file.profile === undefined ? {} : {profile: file.profile}),
     // A transcoded file comes from those bytes, not from a render of the props: never one for the other.
     // The path stays out, so moving the master to another drive keeps the files.
     ...(file.master === undefined ? {} : {master: file.master.sha256}),
+    // Videos are in BT.709 since 2026-12-25 (scripts/color-space.ts): one from before has another hash, so --seed never
+    // copies it and a pack never mixes two colours. PNG and GIF hold RGB and keep the hash they had.
+    ...(colorSpace === undefined ? {} : {colorSpace}),
   }))).digest('hex');
+};
 
 /** Pack manifest entry for one file (keys in English/CSS style, for tools). */
 export type PackFileEntry = {
