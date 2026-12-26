@@ -174,6 +174,9 @@
 // the product's job; anyone removes a baton older than that or from before the boot. A product that will not
 // run leaves none: `vez --conferir` that hears "back", and a `run` that gives the slot back with the machine
 // busy, which comes back first through its `since`; the chain takes one step meanwhile.
+// The second read (BGC-62, 2026-12-26): a waiter reads the queue and only then makes the slot folder, so one that
+// cedes and stalls in between, on a loaded machine, took the slot a product had just released to the next one.
+// With the folder made it reads the queue again, and gives the slot back for a product ticket ahead of it.
 // `node render-slot.ts vez --rotulo <label> [--since <ms>] [--max <minutes>] [--conferir]` waits in the queue
 // as a product, as the command "vez: <label>", and takes nothing: once it is the first live ticket and the
 // slot is free (or held by its family, RENDER_SLOT_HELD), it prints "Your turn in the render slot queue" on
@@ -1112,7 +1115,8 @@ export const acquireRenderSlot = async (options: SlotOptions): Promise<SlotHandl
       if (ceding && options.cededApart === true) cession.ms += now - lastRound;
       lastRound = now;
       if (ticket !== null) touchTicket(queue, ticket, body);
-      const ahead = ticketsAhead(queue, ticket === null ? null : {name: ticket, cede}, now - awakeSince >= TICKET_FRESH_MS);
+      const judgeSilence = now - awakeSince >= TICKET_FRESH_MS;
+      const ahead = ticketsAhead(queue, ticket === null ? null : {name: ticket, cede}, judgeSilence);
       if (cede && ahead.some((waiting) => !waiting.cede && waiting.fila === FILA)) productAheadAt = now;
       // A product ticket that came after this one and goes ahead of it in the turn: a cession, in the history.
       if (cede && ticket !== null) {
@@ -1153,6 +1157,14 @@ export const acquireRenderSlot = async (options: SlotOptions): Promise<SlotHandl
           const temporary = path.join(dir, `${OWNER_FILE}.tmp`);
           writeFileSync(temporary, `${JSON.stringify(owner, null, 2)}\n`);
           renameSync(temporary, path.join(dir, OWNER_FILE));
+          // BGC-62: a product queued since the read above goes first. Read with the owner written, so that no waiter takes
+          // the folder over meanwhile, and in the place this waiter has or would have; the next round waits as any other.
+          if (cede && ticketsAhead(queue, {name: ticket ?? ticketName(arrival, process.pid), cede}, judgeSilence)
+            .some((waiting) => !waiting.cede && waiting.fila === FILA)) {
+            productAheadAt = Date.now();
+            removeSlotDir(dir);
+            continue;
+          }
           recordSlotEvent(dir, {evento: 'toma', pid: process.pid, rotulo: options.command, repo, bilhete: ticket, cede, espera_s: Math.round((Date.now() - arrival) / 1000)});
           // The first owner that does not cede spends the baton (HAR-301): the product's `run`, or one that came before
           // it; either way the free slot is no longer one to wait for.
