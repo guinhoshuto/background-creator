@@ -109,6 +109,23 @@ The fields are those of a `stills` job (`name`, `id`, `preset`, `props`, `size`)
 
 The list is checked before it queues. Above 15 minutes of estimated rendering it is refused, with the time of each video and the ways out: shorter videos, a smaller size, or two lists. So are a wrong parameter, two videos with one name and an existing file (`--overwrite` replaces it). The estimate comes from `scripts/pack-estimate.ts`, and a single video can be off by half or three times: the limit bounds the estimate, not the clock. Stills go in `npm run stills`; MOV has no measured time, so it renders alone. A video that fails does not stop the others: the run goes on, ends with code 1 and names it.
 
+### A motion preview without Chrome
+
+`preview:motion` writes an MP4 of one composition to judge its motion while the render slot is busy. Quick Look (WebKit) draws the frames and ffmpeg joins them, so it opens no Chrome and does not enter the slot's queue. macOS only:
+
+```sh
+npm run preview:motion -- ChatLoop --props presets/chat-neon.json --size chat-standard
+npm run preview:motion -- BorderLoop --props presets/border-pastel.json --size webcam-16x9 --from 7 --seconds 2 --fps 30
+```
+
+It takes the parameters of `render:*` (`--props`, `--size`, `--width`, `--height`, `--bleed`, `--duration`, `--seed`, `--out`, `--overwrite`) plus `--from`, `--seconds` and `--fps`. By default it shows one whole loop at 15 fps; a stretch that passes the end goes on from frame 0, so it can show the seam. The file goes to `out/review/<date>-motion-preview/<name>-preview.mp4`. A drawing takes 1 to 2 s on a loaded machine, and one that is held or comes back is drawn once.
+
+It is a look, not a proof:
+
+- Quick Look interpolates an SVG `feDisplacementMap`, which Chrome moves in whole pixels: jagged thin lines do not show in it. Confirm the lines in Chrome with `render:proof`.
+- Canvas, WebGL, video and `<Img>` come out blank in Quick Look, without an error, so those compositions are refused. So is a stretch where nothing moves.
+- Like every MP4, it sits on `backgroundColor`.
+
 ### Position JSON
 
 Every exported overlay gets, next to it, a position JSON with the same name and `.json` at the end (`out/ChatLoop-chat-standard.webm.json`). It says where each thing is inside the file, in pixels from the top left corner, to place the text, the chat widget or the camera without measuring on screen:

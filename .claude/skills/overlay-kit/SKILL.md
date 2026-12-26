@@ -78,6 +78,20 @@ npm run qa:kit -- <theme>                    # stills, contact sheets, light she
 
 Review the sheets on enlarged crops, not by coordinates (AGENTS.md, Visual review). Before a merge: the full `npm test` and `npx tsx --test tests/markup-snapshot.test.ts` (a new pack changes the baseline: `UPDATE_SNAPSHOTS=1` in the same commit).
 
+## Motion proof
+
+When the owner has to judge a motion (a stroke, an ornament, a pace), the first thing they get is a preview made without Chrome, which waits for no render slot:
+
+```bash
+npm run preview:motion -- ChatLoop --props presets/chat-<theme>.json --size chat-standard
+npm run preview:motion -- BorderLoop --props presets/border-<theme>.json --size webcam-16x9 --from 7 --seconds 2
+```
+
+1. Send it named as a preview, in the message as in the file name (`…-preview.mp4`): it settles whether the motion stays, not whether the line is good. It takes 1 to 2 s per drawing, even on a loaded machine; on 2026-12-21 the Chrome proof of a kit waited an hour and a half behind 16 jobs, the preview took five minutes, and the owner dropped the motion on it.
+2. Queue the Chrome proof (`npm run render:proof`, `docs/export.md`) only for the motion the owner kept, and check the lines there on an enlarged crop before calling them good.
+
+The limit: Quick Look interpolates `feDisplacementMap`, which Chrome moves in whole pixels, so **jagged thin lines do not show in the preview**. Say so when a piece uses that filter. The command refuses what Quick Look leaves blank (canvas, WebGL, `<Img>`); those pieces go straight to `render:proof`. A preset alone draws a piece the pack does not ship (Rules, above): put the pack item's props in the `--props` file.
+
 ## Owner's checkpoint
 
 After the first green `qa:kit`, stop: open the review page it wrote (`index.html` in the review folder, titled with the pack), send the notification and show the mockups and the contact sheets with their captions. No full render, no second round of automated critique and no next phase until the owner answers; without an answer, at most one round. The ship is the owner's. When the owner answers with the board's notes and they ask for one line per item, reply with that list (the item and what changes; a rejection without a comment gets a question) before editing anything.

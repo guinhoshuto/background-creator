@@ -10,6 +10,7 @@ import {after, before, test} from 'node:test';
 import {RenderInternals, stitchFramesToVideo} from '@remotion/renderer';
 import {PNG} from 'pngjs';
 import {videoEncoding} from '../scripts/export';
+import {previewVideoArgs} from '../scripts/motion-preview-run';
 import {transcodeFromMaster, type MasterFile} from '../scripts/pack-master';
 import {ffmpegPath, ffprobePath, runProcess} from '../scripts/process';
 import {getExportPreset} from '../src/settings';
@@ -88,6 +89,12 @@ for (const [format, transparent] of [['webm', true], ['webm', false], ['mp4', fa
     await assertVideoColor(await stitch(videoEncoding(preset), transparent, path.join(work, `render-${transparent}.${format}`)), transparent);
   });
 }
+
+test('color space: a flat color in a motion preview reads as BT.709', async () => {
+  const output = path.join(work, 'preview.mp4');
+  await runProcess(ffmpegPath(), previewVideoArgs({pattern: path.join(work, 'opaque', '%d.png'), fps: 15, canvas: {width: WIDTH, height: SIDE}, output}));
+  await assertVideoColor(output, false);
+});
 
 test('color space: the exporter\'s one renderMedia call takes the options measured here', () => {
   const source = readFileSync(path.join(import.meta.dirname, '..', 'scripts', 'export.ts'), 'utf8');
