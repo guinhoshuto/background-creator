@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {execFileSync, spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync} from 'node:fs';
-import {copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile} from 'node:fs/promises';
+import {appendFile, copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {test, type TestContext} from 'node:test';
@@ -385,19 +385,45 @@ for (const [what, file, reason] of [
   assert.equal(await run.exited, EXIT.killed, run.output());
 });
 
-test('mutate CLI: a test that stops being light while its plan waits takes the plan to the render slot\'s queue', async (t) => {
+// The plan of tests/signal-line.test.ts lives in out/.scratch: read in the copy, its test ended the run with ENOENT.
+for (const [what, own, missing] of [
+  ['test in out/', {test: 'out/.scratch/math.test.mjs'}, 'out/.scratch/math.test.mjs'],
+  ['mutated file git ignores', {file: '.slot/math.mjs', test: 'tests/ignored.test.mjs'}, '.slot/math.mjs'],
+  ['test that may render', {}, undefined],
+] as const) test(`mutate CLI: a plan with a ${what} goes straight to the render slot's queue, ceding, with no wait for a light turn`, async (t) => {
   const box = await cliCheckout(t);
   const slot = await box.holdSlot();
   const turn = await acquireRenderSlot({dir: box.lightDir, command: 'another light plan', wait: false, repo: 'test', log: quiet});
   t.after(() => turn.release());
-  const run = box.start(await box.writePlan([{...SUM, test: 'tests/math.test.mjs'}]));
-  await box.until(() => renderSlotQueue(box.lightDir).some(({pid}) => pid === run.child.pid), run, 'it never joined the light queue');
-  await writeFile(join(box.root, 'tests/math.test.mjs'), HEAVY + FILES['tests/math.test.mjs']);
-  turn.release();
+  await mkdir(join(box.root, 'out/.scratch'), {recursive: true});
+  await writeFile(join(box.root, 'out/.scratch/math.test.mjs'), FILES['tests/math.test.mjs']!.replace('../lib', '../../lib'));
+  await writeFile(join(box.root, '.slot/math.mjs'), FILES['lib/math.mjs']!);
+  await writeFile(join(box.root, 'tests/ignored.test.mjs'), FILES['tests/math.test.mjs']!.replace('../lib', '../.slot'));
+  const run = box.start(await box.writePlan([{...SUM, ...own}]));
   await box.queued(run);
-  assert.match(run.output(), /A test of this plan stopped being light during the wait\./);
+  assert.equal(renderSlotQueue(box.dir)[0]!.cede, true);
   slot.release();
   assert.equal(await run.exited, EXIT.killed, run.output());
+  assert.equal(/^(\S+) is not in the copy/m.exec(run.output())?.[1], missing, run.output());
+});
+
+for (const [what, change, reason] of [
+  ['stops being light', (root: string) => writeFile(join(root, 'tests/new.test.mjs'), HEAVY + FILES['tests/math.test.mjs']), /A test of this plan stopped being light during the wait\./],
+  ['gets ignored by git', (root: string) => appendFile(join(root, '.git/info/exclude'), 'tests/new.test.mjs\n'), /tests\/new\.test\.mjs is not in the copy/],
+] as const) test(`mutate CLI: a test that ${what} while its plan waits takes the plan to the render slot's queue`, async (t) => {
+  const box = await cliCheckout(t);
+  const slot = await box.holdSlot();
+  const turn = await acquireRenderSlot({dir: box.lightDir, command: 'another light plan', wait: false, repo: 'test', log: quiet});
+  t.after(() => turn.release());
+  await writeFile(join(box.root, 'tests/new.test.mjs'), FILES['tests/math.test.mjs']!);
+  const run = box.start(await box.writePlan([{...SUM, test: 'tests/new.test.mjs'}]));
+  await box.until(() => renderSlotQueue(box.lightDir).some(({pid}) => pid === run.child.pid), run, 'it never joined the light queue');
+  await change(box.root);
+  turn.release();
+  await box.queued(run);
+  slot.release();
+  assert.equal(await run.exited, EXIT.killed, run.output());
+  assert.match(run.output(), reason);
 });
 
 test('mutate CLI: a light plan asks the machine check at its turn, before it copies', async (t) => {

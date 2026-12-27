@@ -26,9 +26,8 @@ const main = async () => {
     const {checked} = await checkPlan(mutations, run);
     // A plan whose tests open no Chrome, render nothing and call no ffmpeg is judged in a copy, out of the render slot's
     // queue (scripts/light-queue.ts). With the slot already in hand it has nothing to wait for.
-    const tests = checked.map(({test}) => test);
-    const light = process.env[HELD_ENV] === undefined && isLight(tests, root);
-    const inCheckoutCopy = () => inLightTurn(root, tests, (copy) => mutate(checked, {...run, root: copy, allowLiveCheckout: true, allowSkips: false})).catch((error: unknown) => {
+    const light = process.env[HELD_ENV] === undefined && isLight(checked.map(({test}) => test), root);
+    const inCheckoutCopy = () => inLightTurn(root, checked, (copy) => mutate(checked, {...run, root: copy, allowLiveCheckout: true, allowSkips: false})).catch((error: unknown) => {
       if (!(error instanceof BaselineError || error instanceof CopyError)) throw error;
       console.log(`${error.message}\nThe copy cannot judge this plan: it goes to the checkout, in the render slot's queue.`);
       return undefined;

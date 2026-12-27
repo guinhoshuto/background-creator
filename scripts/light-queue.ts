@@ -3,7 +3,7 @@
 // judged in a copy of the checkout, .cache/mutate/run-<pid>: whatever holds the render slot meanwhile bundles src/ and
 // loads scripts/ from the checkout, so a mutant there would go into its files. The checkout is only read.
 import {execFileSync} from 'node:child_process';
-import {constants, cpSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync} from 'node:fs';
+import {constants, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -42,12 +42,23 @@ const alive = (pid: number) => {
 };
 const remove = (folder: string) => rmSync(folder, {recursive: true, force: true, maxRetries: 5});
 
+const git = (...args: string[]) => execFileSync('git', ['--no-optional-locks', '-C', ...args], {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore']});
+
+/** The files the copy takes, as they are on the disk now: what git lists, tracked or not. */
+const copiedFiles = function* (root: string) {
+  for (const file of new Set(git(root, 'ls-files', '-coz', '--exclude-standard').split('\0'))) {
+    // Not on the disk: deleted and not committed. A folder: another checkout inside this one.
+    // Dependencies and output are never copied, even as links that .gitignore, with its slash, does not cover.
+    if (file === '' || /^(?:node_modules|\.cache|out)(?:\/|$)/.test(file) || lstatSync(path.join(root, file), {throwIfNoEntry: false})?.isDirectory() !== false) continue;
+    yield file;
+  }
+};
+
 /**
  * Runs `judge` in a copy of `root` as it is on the disk now, uncommitted work included, and removes the copy however the
  * run ends. node_modules is a link, and nothing here installs into it.
  */
 export const inCopy = async <T>(root: string, judge: (copy: string) => Promise<T>): Promise<T> => {
-  const git = (...args: string[]) => execFileSync('git', ['--no-optional-locks', '-C', ...args], {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore']});
   const shelf = path.join(root, '.cache', 'mutate');
   const copy = path.join(shelf, `run-${process.pid}`);
   mkdirSync(shelf, {recursive: true});
@@ -65,10 +76,7 @@ export const inCopy = async <T>(root: string, judge: (copy: string) => Promise<T
     const touched = () => statSync(shelf, {bigint: true}).mtimeNs;
     const before = touched();
     let files = 0;
-    for (const file of new Set(git(root, 'ls-files', '-coz', '--exclude-standard').split('\0'))) {
-      // Not on the disk: deleted and not committed. A folder: another checkout inside this one.
-      // Dependencies and output are never copied, even as links that .gitignore, with its slash, does not cover.
-      if (file === '' || /^(?:node_modules|\.cache|out)(?:\/|$)/.test(file) || lstatSync(path.join(root, file), {throwIfNoEntry: false})?.isDirectory() !== false) continue;
+    for (const file of copiedFiles(root)) {
       cpSync(path.join(root, file), path.join(copy, file), {recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE});
       files += 1;
     }
@@ -89,16 +97,29 @@ export const inCopy = async <T>(root: string, judge: (copy: string) => Promise<T
   }
 };
 
+type Planned = {file: string; test: string};
+/** A test or a mutated file that git ignores is only in the checkout, as the plan tests/signal-line.test.ts keeps in out/.scratch. */
+const requireInCopy = (plan: readonly Planned[], has: (file: string) => boolean) => {
+  const missing = plan.flatMap(({file, test}) => [test, file]).find((name) => !has(name));
+  if (missing !== undefined) throw new CopyError(`${missing} is not in the copy, which takes what git lists outside node_modules/, .cache/ and out/.`);
+};
+
 /** Runs `judge` in a copy of `root`, at its turn among the light mutations of every repo of this machine. */
-export const inLightTurn = <T>(root: string, tests: readonly string[], judge: (copy: string) => Promise<T>) => withRenderSlot(async () => {
-  // What a test starts waits for the render slot: this turn is no slot to inherit.
-  delete process.env[HELD_ENV];
+export const inLightTurn = async <T>(root: string, plan: readonly Planned[], judge: (copy: string) => Promise<T>) => {
   // Set by a git hook, they would send the git of the copy to the index of the checkout.
   for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete process.env[name];
-  await waitOutsideSlot();
-  return inCopy(root, async (copy) => {
-    // The wait can last hours, and the copy has what was written during it.
-    if (!isLight(tests, copy)) throw new CopyError('A test of this plan stopped being light during the wait.');
-    return judge(copy);
-  });
-}, {dir: lightSlotDir(), log: (message) => console.log(message.replaceAll('render slot', 'light mutations\' turn'))});
+  // Before the wait: a plan that only the checkout can judge waits in one queue, not in two.
+  const copied = new Set(copiedFiles(root));
+  requireInCopy(plan, (file) => copied.has(file));
+  return withRenderSlot(async () => {
+    // What a test starts waits for the render slot: this turn is no slot to inherit.
+    delete process.env[HELD_ENV];
+    await waitOutsideSlot();
+    return inCopy(root, async (copy) => {
+      // The wait can last hours: the copy has what was written during it, and lacks what git ignores by now.
+      requireInCopy(plan, (file) => existsSync(path.join(copy, file)));
+      if (!isLight(plan.map(({test}) => test), copy)) throw new CopyError('A test of this plan stopped being light during the wait.');
+      return judge(copy);
+    });
+  }, {dir: lightSlotDir(), log: (message) => console.log(message.replaceAll('render slot', 'light mutations\' turn'))});
+};
