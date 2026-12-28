@@ -14,6 +14,8 @@ The 12 second PNG and WebM kit plan pairs seven chats, eleven blocks and eleven 
 
 ## Artwork and verification
 
-The `radio.ts` helpers and `tape.ts` drawings under `src/overlays/late-signal` are the single source for the kit and the widget art bundle. The station uses the same paper transport. Each pitch travels 18 px in three eased pulls and the tuner moves out and back in six seconds. The mast lamp and the five radio sectors share a phase. No browser clock drives a video export.
+Rectangular camera labels carry a short moving splice. The two game frames keep an open label for the live heading. A selector marks the chat header, nameplate and blank tickets. Six monochrome signs share the 44 px ticket grid. Each subscription month turns a dot into a ray until all twelve are full. The amount alongside continues to show the actual count.
+
+The `radio.ts` helpers, `signs.ts` plates and `tape.ts` drawings under `src/overlays/late-signal` are the single source for the kit and the widget art bundle. The station uses the same paper transport. Each pitch travels 18 px in three eased pulls and the tuner moves out and back in six seconds. The mast lamp and the five radio sectors share a phase. No browser clock drives a video export.
 
 `npm run render:pack -- late-signal --dry-run` plans 125 files. Check `tests/late-signal.test.ts` and `tests/late-signal-art.test.ts`, then inspect `npm run qa:kit -- late-signal` at full size. Pay particular attention to the mast feet, the circular glass edge, the reserved text areas on short tickets and the transparent corners.

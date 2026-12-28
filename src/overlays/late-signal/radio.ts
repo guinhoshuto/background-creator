@@ -46,18 +46,18 @@ export const transport = (clock: Clock) => {
 };
 
 // The mouth of the transport clips both ends of the strip. One extra hole enters as the last leaves.
-export const tape = (x: number, y: number, w: number, shift: number, c: string, radius = 3) =>
-  '<svg x="'+x+'" y="'+y+'" width="'+w+'" height="10" overflow="hidden">'+
-  holeRow(shift - pitch, 5, Math.ceil(w / pitch) + 2, c, radius)+'</svg>';
+// A live mounting starts at frame zero. Only the indicated groups move afterwards.
+export type Position = number | 'live';
+export const tape = (x: number, y: number, w: number, shift: Position, c: string, radius = 3) => {
+  const holes = (offset: number) => holeRow(offset - pitch,5,Math.ceil(w / pitch) + 2,c,radius);
+  return '<svg x="'+x+'" y="'+y+'" width="'+w+'" height="10" overflow="hidden">'+
+    (shift==='live' ? '<g data-feed="">'+holes(0)+'</g>' : holes(shift))+'</svg>';
+};
 
-// A cut-paper lattice mast, with a single open counter and a lamp in its fork.
-export const callSign = (c: string, signal: string) =>
-  path('M7 40L19 12H23L35 40H29L21 20L13 40ZM10 33H32V37H10Z', c) +
-  disc(21, 8, 5, signal) + path('M10 2Q5 9 12 16M32 2Q37 9 30 16', signal, 3);
-
-export const dial = (x: number, y: number, w: number, tune: number, fg = sand, pin = amber) => {
+export const needle = (marks: number,tune: number) => Math.round((marks-2)*tune)*6;
+export const dial = (x: number, y: number, w: number, tune: Position, fg = sand, pin = amber) => {
   const marks = Math.floor(w / 6);
-  const pos = Math.round((marks-2)*tune) * 6;
+  const head = (pos: number) => path('M'+pos+' 20l5 -8 5 8Z',pin)+rect(pos+4,0,2,16,pin);
   return at(x, y, path(series(marks, i => 'M'+(i*6)+' 0v'+(i%5 ? 6 : 13)),fg,2,0.76)
-    +path('M'+pos+' 20l5 -8 5 8Z',pin)+rect(pos+4,0,2,16,pin));
+    +(tune==='live' ? '<g data-needle="'+marks+'">'+head(0)+'</g>' : head(needle(marks,tune))));
 };

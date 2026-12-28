@@ -55,8 +55,8 @@ test('Late Signal: the transparent window is exactly the box and every exposed e
     assert.throws(()=>frameSchema.parse({...p,mask:true}),/circle/);
   }
   const badge = blockSchema.parse(sizeProps(getSize('layout-bar')));
-  assert.match(receiverAt(badge,timed(0)),/M7 40L19 12/);
-  assert.doesNotMatch(receiverAt({...badge,ornaments:'none'},timed(0)),/M7 40L19 12/);
+  assert.match(receiverAt(badge,timed(0)),/M4 24A18 18/);
+  assert.doesNotMatch(receiverAt({...badge,ornaments:'none'},timed(0)),/M4 24A18 18/);
   const camera = frameSchema.parse(sizeProps(getSize('webcam-round')));
   const mask = frameSchema.parse(maskFor(camera));
   assert.equal(mask.radius,200);

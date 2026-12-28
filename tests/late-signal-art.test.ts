@@ -11,7 +11,7 @@ import {
 
 const digest = (...layers: string[]) => createHash('sha256').update(layers.join('|')).digest('hex');
 
-test('Late Signal: inspect the carrier, the glass, the stamp matrix and every roll of stock', () => {
+test('Late Signal: inspect the carrier, the glass, the station signs and every roll of stock', () => {
   assert.deepEqual([head,rail,rim,pitch,rate,beat],[42,12,22,18,18,100]);
   const signatures = [0,7,63,137,191,323].map(frame => {
     const clock = {frame,frames:720,seconds:12};
@@ -27,19 +27,49 @@ test('Late Signal: inspect the carrier, the glass, the stamp matrix and every ro
       ...(['follower','subscriber','gifted','tip','cheer','raid'] as const).map(kind=>seal(kind,44,amber)),
       ...[false,true].flatMap(extras=>[
         wheel(80,extras,clock),wheel(222,extras,clock),screenArt(1920,1080,clock),
-        windowArt(1408,792,extras,clock),windowArt(340,192,extras,clock),windowArt(224,192,extras,clock),
+        windowArt(1408,792,extras,clock),windowArt(960,540,extras,clock),windowArt(340,192,extras,clock),windowArt(224,192,extras,clock),
         chatArt(364,710,extras,clock),ticketArt(320,64,extras,clock),ticketArt(456,112,extras,clock),
         ticketArt(1200,160,extras,clock),ticketArt(480,720,extras,clock),ticketArt(320,160,extras,clock,undefined,true),
         ticketArt(456,112,extras,clock,'raid'),
+        ticketArt(720,224,extras,'live','subscriber'),chatArt(364,710,extras,'live'),
       ]),
     );
   });
   assert.deepEqual(signatures,[
-    'ee9f0d94c72a253b4ae0dbcbb245d033cec7bd5a033b77a80b47fa7439f67483',
-    '925d2881792d12685e5ff12c1864c65a031ab351dc224a0a04c1c7482175e6d3',
-    '00ea4967e02c6f177691e714a3da49b6e3055474a0c1387d16ca12ab4a3b08a1',
-    '59c5f26dccf43524e6aa43635f2b31a73d8a841123f7fbdbb80b6035caed7866',
-    '7416ccf15e9d5ad866e5dfed908c195e835b25e45e003c798a5557adf178287a',
-    'e24d5d047af538abbcd9be08e7926680a7f1bed34125757b5cf7fc49fa776464',
+    '0fa419f957ee88360342b49b151491e59819285fc2e6ca579a52c853103b98c5',
+    '61694d5435481db1efe6b7fe256095553d2b86396100c3691d57ae7bc8bd6947',
+    'b3362c76eacba55610f67697c84aec1238f0aebc73cb0812a73a42a64ee80161',
+    'c395ec72de46242891cf3c0f81072b5e5b254675fed551ba1dd72ce9eb543f77',
+    '93e127504f976f23f49b9bbb1d0542aa537229d4a48d053fa22359556f0f6ebe',
+    '471be1f4ac931631efb52192f18cf8b4c46d95d1ec84c81133ead49da52ebee2',
   ]);
+});
+
+test('The ticket and receipt use the same one-ink signs and count a year without wrapping', () => {
+  const rays = (n:number) => seal('subscriber',44,'#777777',n);
+  const signs = (['follower','subscriber','gifted','tip','cheer','raid'] as const)
+    .map(kind=>seal(kind,44,'#777777'));
+  assert.equal(new Set(signs).size,6);
+  for(const sign of signs) assert.doesNotMatch(sign,/<text|<image|h1v1h-1/);
+  for(const n of [0,1,6,12,13,120]) {
+    const plate = rays(n);
+    assert.equal(plate.split('M22 1V10').length-1,Math.min(n,12));
+    assert.equal(plate.split('r="1.55"').length-1,Math.max(0,12-n));
+  }
+  assert.equal(rays(12),rays(13));
+  assert.ok(ticketArt(456,112,true,'live','subscriber').includes(seal('subscriber',44,amber,0)));
+});
+
+test('The camera label is self contained and leaves the game heading clear', () => {
+  const clock={frame:7,frames:720,seconds:12};
+  const splice='<svg x="40" y="-28" width="51"';
+  for(const width of [340,360,400,480,640,960,1198,1200,1408,1440]){
+    assert.equal(windowArt(width,360,true,clock).includes(splice),width<1200);
+    assert.equal(windowArt(width,360,false,clock).includes(splice),false);
+  }
+  const chat=chatArt(364,710,true,'live');
+  assert.match(chat,/data-needle="12"/);
+  assert.match(chat,/data-feed=/);
+  assert.match(chat,/data-lamp=/);
+  assert.doesNotMatch(chatArt(364,710,true,clock),/data-(needle|feed|lamp)/);
 });
