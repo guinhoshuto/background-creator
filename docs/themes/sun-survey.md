@@ -10,7 +10,11 @@ On the grid, use the field layer under the sources, then fit the game at (52,82)
 
 ## The widgets
 
-The companion browser sources bundle art.ts and horizon.ts directly, with fixed lettering from type.ts. Use the widget instead of its duplicate empty video panel. The scene source supplies its own full-screen chart and places the disc using the countdown. The clean horizon video accepts independent text. Header rules at y=57 and y=140 sit above the polar cross at y=177. Only the disc moves in altitude. The repeated contour strokes are static copies of a cubic with a 12 px vertical pitch.
+The companion browser sources bundle art.ts and horizon.ts directly, with fixed lettering from type.ts. Use the widget instead of its duplicate empty video panel. The scene source supplies its own full-screen chart and places the disc using the countdown. The clean horizon video accepts independent text. Header rules at y=57 and y=140 sit above the polar cross at y=177. The disc keeps at least 20 px of space inside the first ring at the start of a break and throughout the video loop. The cuts stay fixed to the horizon. The repeated contour strokes are static copies of a cubic with a 12 px vertical pitch.
+
+The event marks, channel identity and four chat seals all use the same dot and capsule drawings in the kit and browser sources. The two rows of six slots register up to twelve subscription months. The text keeps the full count. On rectangular card, square and list boxes the mark is centered at (42,42), beside the title line.
+
+The buyer guide must require **Refresh browser when scene becomes active** for each countdown source in OBS. The widget also detects a hidden-to-visible page transition. That event has not been verified in the StreamElements frame inside OBS.
 
 The fixed words LIVE, CAMERA and Chat are artwork outlined from IBM Plex Mono Medium and SemiBold and IBM Plex Sans Medium. The fonts are available under the SIL Open Font License 1.1 from [IBM Plex](https://github.com/IBM/plex). Font software is not part of the render or the pack. Stream text uses Google Fonts with system fallbacks. All other artwork is original code.
 

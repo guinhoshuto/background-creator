@@ -18,24 +18,56 @@ export const at = (x: number, y: number, body: string, scale = 1) =>
 export const circle = (x: number, y: number, r: number, c: string, weight = 0, opacity = 1) =>
   `<circle cx="${x}" cy="${y}" r="${q(r)}" fill="${weight ? 'none' : c}" stroke="${weight ? c : 'none'}" stroke-width="${weight}" opacity="${opacity}"/>`;
 
-export const mark = (c = paper) => rect(-27, 14, 54, 6, c) + rect(-27, -2, 36, 6, c)
-  + rect(-27, -18, 18, 6, c) + rect(12, -18, 15, 15, c);
+// A seven-station screen with one weighty register. Keep the smallest printed dot
+// at least 3.4 px across in a 64 px strip. Seals use simpler forms on a 24 px grid.
+const pill = (x: number, y: number, w: number, h: number, c: string) =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w, h) / 2}" fill="${c}"/>`;
+const screen = (c: string, sample: (x: number, y: number) => number) =>
+  times(7, j => times(7, i => {
+    const x = i - 3, y = j - 3, r = sample(x, y);
+    return r > 0 ? circle(x * 8, y * 8, Math.max(1.7, r), c) : '';
+  }));
+
+export const mark = (c = paper) =>
+  screen(c, (x, y) => x <= 0 && y >= -x - 3 ? 3.4 + x * 0.57 : 0)
+  + pill(6, -27, 21, 9, c) + pill(6, -11, 13, 9, c)
+  + circle(10, 8, 3.5, c) + circle(20, 8, 2.5, c) + circle(10, 24, 3.5, c) + circle(20, 24, 2.5, c);
+
 export const events = ['follower', 'subscriber', 'tip', 'cheer', 'raid', 'gift'] as const;
 export type EventKind = typeof events[number];
 
-/** Two stations, a stack of bearings, strata, a prism, incoming arrows and a tied parcel. */
-export const emblem = (kind: EventKind, c = ink, ground = paper) => {
+// One additional slot fills per month. The precise count remains in the text above twelve.
+export const emblem = (kind: EventKind, c = ink, months = 0) => {
   switch (kind) {
-    case 'follower': return line('M-25 22V-2H-1V-26H23V-2H-1V22Z', c, 4) + rect(-17, 6, 8, 8, c) + rect(7, -18, 8, 8, c);
-    case 'subscriber': return times(6, i => at(0, i * 8, line('M-23 -14L0 -25L23 -14', c, i % 3 ? 2.5 : 4)));
-    case 'tip': return line('M-24 1L0 14L24 1M-24 11L0 24L24 11', c, 3.5)
-      + fill('M-26 -9L0 -24L26 -9L0 6Z', c) + circle(0, -9, 4.5, ground);
-    case 'cheer': return line('M0 -26L23 4L0 25L-23 4Z M-23 4H23 M0 -26L-9 4L0 25L9 4Z', c, 3);
-    case 'raid': return fill('M-27 -22L-4 0L-27 22V10L-16 0L-27 -10Z M-7 -22L16 0L-7 22V10L4 0L-7 -10Z', c)
-      + rect(21, -23, 4, 46, c);
-    case 'gift': return line('M-21 0V23H21V0M-25 -10H25V0H-25Z M0 24V-10C-35 -10 -12 -42 0 -10C12 -42 35 -10 0 -10', c, 3.5);
+    case 'follower': return screen(c, (x, y) => x + y < -1 ? 2.9 + (x + y) * 0.2 : 0)
+      + `<g transform="rotate(45)">${pill(-5.5, -20, 11, 40, c)}</g>` + circle(17, 17, 8, c);
+    case 'subscriber': return times(12, i => {
+      const x = -22.5 + i % 6 * 9, y = i < 6 ? -13 : 13;
+      return i < months ? pill(q(x - 3.1), y - 13, 6.2, 22, c) : circle(x, y - 2, 2.4, c);
+    }) + pill(-26, 24, 52, 3, c);
+    case 'tip': return screen(c, (x, y) => y >= 0 && Math.abs(x) <= 3 - y ? 3.6 - (3 - y) * 0.58 : 0)
+      + pill(-27, -25, 54, 11, c) + pill(-19, -10, 38, 4, c);
+    case 'cheer': return [9, 23, 36, 53, 20, 32, 12].map((h, i) => pill(i * 8 - 27, -h / 2, 6, h, c)).join('')
+      + circle(-24, -14, 2.2, c) + circle(24, 15, 2.2, c);
+    case 'raid': return screen(c, (x, y) => x + Math.abs(y) <= 2 ? 3.7 - Math.abs(x - 2 + Math.abs(y)) * 0.48 : 0)
+      + pill(21, -26, 7, 19, c) + pill(21, 7, 7, 19, c);
+    case 'gift': return times(4, i => `<g transform="rotate(${i * 90})">${pill(-5, -27, 10, 17, c)
+      + circle(13, -13, 3.3, c) + circle(21, -21, 2.2, c)}</g>`) + rect(-5, -5, 10, 10, c);
   }
 };
+
+export const roles = ['broadcaster', 'moderator', 'vip', 'subscriber'] as const;
+export const seal = (role: typeof roles[number]) => {
+  const c = 'currentColor';
+  switch (role) {
+    case 'broadcaster': return circle(5, 6, 3, c) + circle(5, 17, 3, c) + circle(13, 17, 3, c) + circle(16, 6, 5, c);
+    case 'moderator': return line('M2 4H22M4 10H20', c, 2.7) + circle(12, 18, 4, c);
+    case 'vip': return circle(12, 4, 2.4, c) + circle(12, 20, 2.4, c)
+      + circle(4, 12, 2.4, c) + circle(20, 12, 2.4, c) + circle(12, 12, 4.5, c);
+    case 'subscriber': return line('M4 4V20M9 4V20M14 4V20M20 4V20', c, 2.7);
+  }
+};
+
 
 export const hatch = (c: string, n = 7) => times(n, i => at(i * 8, 0, line('M0 15L15 0', c, 2)));
 export const ledger = (w: number, h: number, shade = 4, color = paper) =>
@@ -66,7 +98,7 @@ export const block = (w: number, h: number, phase: number, ornament: boolean, ro
   if (round) return at(w / 2, h / 2, circle(0, 0, w / 2, ink) + circle(0, 0, w / 2 - 3, paper)
     + compass(w / 2 - 13, phase, ornament));
   return ledger(w, h, shade) + index(18, h - 10, w - 36, phase, ink, ornament)
-    + (ornament ? rect(2, 2, 7, h - 4, ink) + at(42, h / 2 - 3, mark(ink), 0.64) + rect(71, 12, 1, h - 29, ink, 0.5) : '');
+    + (ornament ? rect(2, 2, 7, h - 4, ink) + at(42, h >= 360 ? 42 : h / 2 - 3, mark(ink), 0.64) + rect(71, 12, 1, h - 29, ink, 0.5) : '');
 };
 
 // Window frames grow outward. The centre is never painted, even under the drop edge.

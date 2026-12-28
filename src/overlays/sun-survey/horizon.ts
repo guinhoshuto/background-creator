@@ -27,16 +27,24 @@ export const sky = () => rect(0, 0, 1920, 1080, bone) + ruling(36, 0.095)
   + times(3, i => circle(1393, 493, 280 + i * 18, ink, i ? 1.5 : 2, i ? 0.32 : 0.66))
   + times(4, i => cross(1393 + Math.round(316 * Math.sin(i * Math.PI / 2)), 493 + Math.round(316 * Math.cos(i * Math.PI / 2)), 0.92));
 
-/** The fixed staff ends below the header. The disc alone follows a countdown, behind the ridges. */
+// The hatching is fixed to the horizon. Intersect both edges of each stroke with the disc
+// so the ends stay inside it, even in the first frame that touches a stroke.
+const radius = 252;
+const disc = (cy: number) => circle(0, cy, radius, rust) + times(16, i => {
+  const y = 457 + i * 10, width = q(2 + i * 0.21);
+  const far = Math.abs(y - cy) + width / 2;
+  if (far >= radius) return '';
+  const dx = q(Math.sqrt(radius ** 2 - far ** 2));
+  return line(`M-${dx} ${y}H${dx}`, bone, width, 0.86);
+});
+
+// The crest's last point of contact is near x=1341, cy=842.7. Clear its edge by one pixel.
 export const solar = ({orbit, elevation}: Reading, descent?: number) => {
-  const y = descent === undefined ? 468 + 48 * elevation : 452 + 342 * descent;
+  const y = 485 + (descent === undefined ? 16 * elevation : 359 * descent);
   const angle = -2.62 + 2.1 * orbit;
   const x = 1393;
-  return at(x, y, circle(0, 0, 257, rust) + times(23, i => {
-    const dy = 10 * i + 3;
-    const dx = q(Math.sqrt(257 ** 2 - dy ** 2));
-    return line(`M-${dx} ${dy}H${dx}`, bone, q(2 + i * 0.18), 0.86);
-  })) + rect(x - 5 + 298 * Math.cos(angle), 488 + 298 * Math.sin(angle), 10, 10, ink);
+  return (descent === 1 ? '' : at(x, 0, disc(y)))
+    + rect(x - 5 + 298 * Math.cos(angle), 488 + 298 * Math.sin(angle), 10, 10, ink);
 };
 
 // Every band is an offset of one cubic crest. Minimum separation is 10 vertical px.

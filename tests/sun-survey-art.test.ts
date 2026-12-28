@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
-import {bezel, block, chat, edgeInk, emblem, events, fresh, ink, ledger, mark, paper, period, rust} from '../src/overlays/sun-survey/art';
-import {background, surveyScene} from '../src/overlays/sun-survey/horizon';
+import {bezel, block, chat, edgeInk, emblem, events, fresh, ink, ledger, mark, paper, period, roles, rust, seal} from '../src/overlays/sun-survey/art';
+import {background, solar, surveyScene} from '../src/overlays/sun-survey/horizon';
 
 // The widgets also use the captionless and shadowless states and drive the disc by time remaining.
 // Freeze the actual drawing, not just its props. The mask, sizes and content contract have separate tests.
@@ -13,11 +13,12 @@ test('Sun Survey: approved print, staff, event alphabet and altitude readings', 
   assert.deepEqual(negative, surveyScene({seed: 94}, 0, 720)[0]);
   assert.ok(Math.abs(negative.cursor - (1 - Math.cos(2 * Math.PI * (94 / 101 + 0.15))) / 2) < 1e-12);
   const digest = createHash('sha256');
-  const all = [fresh, String(period), mark(), mark(ink), ...events.map(e => emblem(e)), ...events.map(e => emblem(e, paper, ink))];
-  for (const phase of [0, 0.175, 0.5, 0.83]) {
+  const all = [fresh, String(period), mark(), mark(ink), ...events.map(e => emblem(e)), ...events.map(e => emblem(e, paper, 6)), ...roles.map(seal), emblem('subscriber', ink, 12)];
+  for (const phase of [0, 0.175, 0.5, 0.83, 0.97, 1]) {
     for (const on of [true, false]) {
       all.push(chat(364, 710, phase, on), chat(400, 600, phase, on, false, 0),
         block(456, 112, phase, on, false), block(320, 320, phase, on, true), block(320, 160, phase, on, false, 0),
+        block(640, 360, phase, on, false),
         bezel(340, 192, phase, on, false, false), bezel(1408, 792, phase, on, false, false),
         bezel(400, 400, phase, on, true, false), bezel(1896, 1056, phase, on, false, true));
     }
@@ -29,7 +30,33 @@ test('Sun Survey: approved print, staff, event alphabet and altitude readings', 
     assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
     digest.update(svg);
   }
-  assert.equal(digest.digest('hex'), '137dc2fabbba3e871ae649705a87ac1fc278e7e892dba89389775c3faab84c32');
+  assert.equal(digest.digest('hex'), '12cc3665a1fc1cd78e3b18d75e4f0ff8b86358de60438459d170ef7e12ed1d8a');
+});
+
+test('Sun Survey: the cuts hold their elevation until the disc clears the crest', () => {
+  const reading = surveyScene({seed: 1}, 0, 720)[0]!;
+  for (const elevation of [0, 0.5, 1]) {
+    const loop = solar({...reading, elevation});
+    const y = Number(/cy="([\d.]+)"/.exec(loop)?.[1]);
+    assert.ok(Math.abs(y - 493) + 252 <= 260);
+  }
+  for (let step = 0; step <= 99; step++) {
+    const disk = solar(reading, step / 100);
+    assert.match(disk, /r="252"/);
+    assert.match(disk, / 597H/);
+    for (const [, y] of disk.matchAll(/ (\d+)H/g)) assert.equal((Number(y) - 457) % 10, 0);
+    assert.doesNotMatch(disk, /NaN/);
+  }
+  assert.doesNotMatch(solar(reading, 1), /<circle|<path/);
+  assert.match(solar(reading, 1), /<rect/);
+});
+
+test('Sun Survey: only tall rectangular blocks put the mark on the first line', () => {
+  for (const [w, h] of [[640, 360], [480, 480], [480, 720]] as const) {
+    assert.match(block(w, h, 0, true, false), /translate\(42 42\)/);
+    assert.doesNotMatch(block(w, h, 0, false, false), /translate\(42 42\)/);
+  }
+  assert.match(block(1200, 240, 0, true, false), /translate\(42 117\)/);
 });
 
 test('Sun Survey: only the horizon has a sun. Live ornaments and chat are neutral even on first draw', () => {
@@ -53,4 +80,17 @@ test('Sun Survey: soft ink belongs to the drop edge and the outside rim, never t
     assert.equal(frame.split(edgeInk).length - 1, 4);
     assert.ok(frame.includes('fill="' + ink + '"'));
   }
+});
+
+test('Sun Survey: subscription slots fill up to twelve, channel roles stay distinct', () => {
+  for (const amount of [0, 1, 6, 7, 12, 13]) {
+    for (const shade of [paper, ink]) {
+      const slots = emblem('subscriber', shade, amount);
+      assert.equal(slots.split('<rect ').length - 2, Math.min(amount, 12));
+      assert.equal(slots.split('<circle ').length - 1, Math.max(0, 12 - amount));
+      assert.ok(slots.includes(shade));
+    }
+  }
+  assert.equal(new Set(roles.map(seal)).size, 4);
+  for (const stamp of roles.map(seal)) assert.match(stamp, /currentColor/);
 });
