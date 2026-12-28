@@ -18,6 +18,9 @@ test('Late Signal: inspect the carrier, the glass, the stamp matrix and every ro
     const signal = receiverSignal(clock,7);
     assert.equal(transport(clock).speed,18);
     assert.equal(signal.opacity,1);
+    for(const frame of [screenArt(1920,1080,clock),screenArt(1080,1920,clock)]){
+      assert.equal(frame.match(/opacity="0\.86"/g)?.length,4);
+    }
     return digest(
       receiverArt('desk',signal,'#171A15'),receiverArt('desk',signal,sand),receiverArt('station',signal,'#1E201C'),
       holeRow(4,3,6,sand),slashes(8,3,3,12,amber),line(2,3,41,8,sand),wheel(43,false,clock),wheel(212,false,clock),
@@ -32,11 +35,11 @@ test('Late Signal: inspect the carrier, the glass, the stamp matrix and every ro
     );
   });
   assert.deepEqual(signatures,[
-    'd3fc9faf0a5b02bf8e7c5f354be918276d68f857ae424b54e561aab98d4064e2',
-    '8d91aa213bd5cdaba22c863e0c8908fc489fad10edd9f75d01a8325899f8d504',
-    'ec7682668ba3bd33ebe5c0aa02d057b4ce64eea51312805220b15e4394edbb3e',
-    '2bb7f642521792000430a4951eacc916bf632aa440a2b41fed03e07eee11c7d5',
-    'eca114d47d013fe91191f06a2f4bfa3ea29084f36f272368d305027e92767ee1',
-    '131568bac70149f6b31f9b25fa287f8528852ed164a9013533c2c0f4f1634492',
+    'ee9f0d94c72a253b4ae0dbcbb245d033cec7bd5a033b77a80b47fa7439f67483',
+    '925d2881792d12685e5ff12c1864c65a031ab351dc224a0a04c1c7482175e6d3',
+    '00ea4967e02c6f177691e714a3da49b6e3055474a0c1387d16ca12ab4a3b08a1',
+    '59c5f26dccf43524e6aa43635f2b31a73d8a841123f7fbdbb80b6035caed7866',
+    '7416ccf15e9d5ad866e5dfed908c195e835b25e45e003c798a5557adf178287a',
+    'e24d5d047af538abbcd9be08e7926680a7f1bed34125757b5cf7fc49fa776464',
   ]);
 });

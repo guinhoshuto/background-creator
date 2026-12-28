@@ -98,7 +98,11 @@ export const windowArt = (w: number, h: number, decorated: boolean, clock: Clock
 
 export const screenArt = (w: number,h: number,clock: Clock) => {
   const {shift} = transport(clock);
-  return rect(0,0,w,rail,ink)+rect(0,h-rail,w,rail,ink)+rect(0,rail,rail,h-rail*2,ink)
-    +rect(w-rail,rail,rail,h-rail*2,ink)+tape(rail,1,w-24,shift,sand)+tape(rail,h-11,w-24,shift,sand)
+  // Translucent stock takes on a little of the scene beneath it. The index
+  // marks stay opaque and the four bands never overlap inside the window.
+  const stockAlpha = 0.86;
+  return rect(0,0,w,rail,ink,stockAlpha)+rect(0,h-rail,w,rail,ink,stockAlpha)
+    +rect(0,rail,rail,h-rail*2,ink,stockAlpha)+rect(w-rail,rail,rail,h-rail*2,ink,stockAlpha)
+    +tape(rail,1,w-24,shift,sand)+tape(rail,h-11,w-24,shift,sand)
     +[0,w-rail].map(x=>rect(x,0,rail,66,amber)+rect(x,h-66,rail,66,amber)).join('');
 };
