@@ -10,7 +10,7 @@ import {hasAlpha, type OutputFormat} from '../src/settings';
 import {sizeProps} from '../src/sizes';
 import {FREE_SPACE_HINT, assertCanStart, freeBytes, realWaitClock, startWaitingLine, waitForFloor} from './disk';
 import {createBundle, exportAsset, projectRoot, resolveExport} from './export';
-import {compositedRgbError} from './image-comparison';
+import {assertAlphaPreserved, compareAlpha, compositedRgbError} from './image-comparison';
 import {assertFullFfmpeg, ffmpegPath, ffprobePath, runProcess, runToEnd} from './process';
 import {acquireRenderSlot, currentCommand, type SlotHandle} from './render-slot';
 import {ownBrowsersFirst} from './render-turn';
@@ -152,28 +152,10 @@ const main = async () => {
       ]);
     const expected = PNG.sync.read(await readFile(reference));
     assert.equal(actual.length, width * height * 4);
-    let minAlpha = 255;
-    let maxAlpha = 0;
-    let partialAlpha = 0;
-    let alphaError = 0;
-    let visibleAlphaError = 0;
-    let alphaPixels = 0;
-    for (let i = 3; i < actual.length; i += 4) {
-      const alpha = actual[i];
-      minAlpha = Math.min(minAlpha, alpha);
-      maxAlpha = Math.max(maxAlpha, alpha);
-      if (alpha > 0 && alpha < 255) partialAlpha++;
-      const difference = Math.abs(alpha - expected.data[i]);
-      alphaError += difference;
-      if (alpha === 0 && expected.data[i] === 0) continue;
-      visibleAlphaError += difference;
-      alphaPixels++;
-    }
-    const meanAlphaError = alphaError / (width * height);
-    // Averaging over the empty canvas would let a thin border with a wrong alpha pass.
-    const meanVisibleAlphaError = visibleAlphaError / Math.max(1, alphaPixels);
+    const alpha = compareAlpha(actual, expected.data);
+    const {minAlpha, maxAlpha, meanAlphaError, meanVisibleAlphaError} = alpha;
     if (hasAlpha(props)) {
-      assert(minAlpha < 240 && maxAlpha > 20 && partialAlpha > 0, 'Soft alpha was not preserved.');
+      assertAlphaPreserved(alpha);
       // Backgrounds keep their historical full-frame limit (sparse ones sit far above 2 per visible pixel).
       // The overlay limit starts at the same 2 and must be revisited after the first real render.
       const alphaErrorForKind = kind === 'background' ? meanAlphaError : meanVisibleAlphaError;
