@@ -5,13 +5,17 @@
 // sidecar: runPack records it from the plan. With FAKE_EXPORT_BROWSER set, the export first opens a browser that nobody
 // closes (leaveBrowserOpen, tests/helpers/fake-browser.ts). With FAKE_EXPORT_FAIL set, the export throws that message
 // instead of writing the file. With FAKE_EXPORT_PNG set, the file is a small PNG with soft alpha and the export answers
-// its composition and props, which validate:exports reads.
+// its composition and props, which validate:exports reads. The script ends once the test that started it is gone: the
+// gate would then never open.
 import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {resolveExport, type ExportOptions} from '../../scripts/export';
+import {endWithParent} from './end-with-parent';
 import {FAKE_SIZE, leaveBrowserOpen, note, writeSoftPng} from './fake-browser';
 
 export * from '../../scripts/export';
+
+endWithParent();
 
 export const createBundle = async () => {
   note(`bundle ${Date.now()}`);
