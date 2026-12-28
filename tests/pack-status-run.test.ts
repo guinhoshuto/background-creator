@@ -91,7 +91,8 @@ test('render:pack logs the difference at the start and when it takes the slot ag
   const elsewhere = scratchFolder(t);
   mkdirSync(path.join(elsewhere, 'scripts'));
   writeFileSync(path.join(elsewhere, 'package.json'), '{"name": "another-repo"}');
-  writeFileSync(path.join(elsewhere, 'scripts', 'pack.ts'), 'setInterval(() => {}, 1000);\n');
+  // It ends with this test, even one killed by SIGKILL, which runs no hook.
+  writeFileSync(path.join(elsewhere, 'scripts', 'pack.ts'), 'const parent = process.ppid;\nsetInterval(() => { if (process.ppid !== parent) process.exit(); }, 200);\n');
   const other = start([path.join(elsewhere, 'scripts', 'pack.ts'), 'a-pack'], 'ignore');
   /** The pack's lines in pack:status, by label; other packs may be running on this machine. */
   const status = (pid: number) => {
