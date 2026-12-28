@@ -25,6 +25,8 @@ test('Tape Club stock, face, window and read head', () => {
   assert.equal(new Set(lanes).size, 5);
   assert.equal(new Set(Object.values(colors)).size, 6);
   assert.deepEqual(windowOf({...base, fit: 'window'}), {x: 0, y: 0, ...size, radius: 0});
+  const window = frameArt('small', {...base, width: 340, height: 192, fit: 'window'}, 0);
+  assert.ok(window.includes('M0.5 0.5H373.5V255.5H0.5Z M12 42h340v192h-340Z'));
   assert.deepEqual(chatText({width: 364, height: 710}), {x: 21, y: 151, width: 322, height: 503});
   assert.deepEqual(blockText(base), {x: 120, y: 48, width: 310, height: 40});
   assert.deepEqual(alertText({width: 830, height: 140}, true), {x: 238, y: 13, width: 440, height: 109});
@@ -69,5 +71,5 @@ test('Tape Club parts, both cuts and all six inserts', () => {
     drawings.push(...eventIndex.map(kind => alertArt('insert', {width: 830, height: 140}, kind, t, 5)));
     for (const item of ['cassette', 'transport', 'mark'] as const) drawings.push(stickerArt('decal', item, t));
   }
-  inspect('hardware', drawings, '275520391f945fbbd07d');
+  inspect('hardware', drawings, '55b68b904bdc045b83bc');
 });

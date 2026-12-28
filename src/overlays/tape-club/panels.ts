@@ -134,7 +134,8 @@ export const frameArt = (id: string, b: Frame, t: number) => {
   const fascia = (d: number) => `M${d} ${d}H${w - d}V${h - d}H${d}Z M${x} ${y}h${ww}v${wh}h-${ww}Z`;
   const surround = (d: number, color: string) => path(fascia(d), color, ' fill-rule="evenodd"');
   const indicators = seq(5, i => box(w - 110 + 18 * i, h - 14, 13, 5, i < 1 ? pink : '#90899f', 1, alpha(.46 + .54 * sweep(t * 4, i / 5))));
-  const bezel = surround(0, black) + surround(2, url(id + 'rim')) + surround(4, url(id + 'case')) +
+  // Only the silhouette has a half-pixel bevel. The clear cutout stays on whole pixels.
+  const bezel = surround(.5, black) + surround(2, url(id + 'rim')) + surround(4, url(id + 'case')) +
     box(x - 3.5, y - 3.5, ww + 7, wh + 7, 'none', 0, edge('#dfd7ec', 2.8)) +
     box(x - 1, y - 1, ww + 2, wh + 2, 'none', 0, edge(black, 2));
   const top = circle(22, 21, 5.8, pink) + label(main ? 'play' : 'capture', 37, 28, 18, cream) +
