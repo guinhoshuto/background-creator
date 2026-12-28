@@ -8,6 +8,8 @@ The Pen Pal Post pieces (`AirmailLoop`, `ParcelTagLoop`, `StampFrameLoop` and th
 
 The [Corner Store](themes/corner-store.md) kit draws its overlays with compositions of its own (`CornerStoreChat`, `CornerStoreBlock`, `CornerStoreFrame`, `CornerStoreSticker`), whose controls, ornaments and movement are on that page, and so does [Sunday Groove](themes/sunday-groove.md) (`SundayGrooveChat`, `SundayGrooveBlock`, `SundayGrooveFrame`, `SundayGrooveSticker`) and [Cut and Paste Zine](themes/cut-paste-zine.md) (`CutPasteZineChat`, `CutPasteZineBlock`, `CutPasteZineFrame`): everything below is about `ChatLoop`, `BlockLoop` and `BorderLoop`.
 
+The [Late Signal](themes/late-signal.md) kit uses `LateSignalChat`, `LateSignalBlock` and `LateSignalFrame` for moving perforated tape and the receiver dials. The browser sources use the same drawing functions.
+
 ## Controls
 
 The three overlays share the vocabulary below, plus `durationSeconds`, `seed`, `transparent`, `backgroundColor`, `outputFormat`, `width`, `height`, `bleed`, `guides` and `radius` (0–1920 px). Every measure is in fixed pixels. Each composition's initial values make up the neon look; the [themes](#themes) bring the others.

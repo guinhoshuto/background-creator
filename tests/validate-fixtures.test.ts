@@ -96,6 +96,7 @@ test('the real catalog: every sample of a composition without a seed resolves fo
     'CornerStoreChat', 'CornerStoreBlock', 'CornerStoreFrame', 'CornerStoreSticker',
     'SundayGrooveChat', 'SundayGrooveBlock', 'SundayGrooveFrame', 'SundayGrooveSticker',
     'CutPasteZineChat', 'CutPasteZineBlock', 'CutPasteZineFrame',
+    'LateSignalChat', 'LateSignalBlock', 'LateSignalFrame',
   ]);
   const fixtures = planFixtures({assets: seedless, kinds: ASSET_KINDS, presets: false, pairs: [], durationSeconds: 0.4});
   assert.equal(new Set(fixtures.map((fixture) => fixture.asset.id)).size, seedless.length);

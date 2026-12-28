@@ -35,6 +35,7 @@ const cornerStore = backgroundCatalog.CornerStoreLoop;
 const groove = backgroundCatalog.GrooveLoop;
 const sundayGroove = backgroundCatalog.SundayGrooveLoop;
 const cutPasteZine = backgroundCatalog.CutPasteZineLoop;
+const lateSignal = backgroundCatalog.LateSignalLoop;
 const chat = overlayCatalog.ChatLoop;
 const block = overlayCatalog.BlockLoop;
 const border = overlayCatalog.BorderLoop;
@@ -61,6 +62,9 @@ const sundayGrooveSticker = overlayCatalog.SundayGrooveSticker;
 const cutPasteZineChat = overlayCatalog.CutPasteZineChat;
 const cutPasteZineBlock = overlayCatalog.CutPasteZineBlock;
 const cutPasteZineFrame = overlayCatalog.CutPasteZineFrame;
+const lateSignalChat = overlayCatalog.LateSignalChat;
+const lateSignalBlock = overlayCatalog.LateSignalBlock;
+const lateSignalFrame = overlayCatalog.LateSignalFrame;
 
 type MetadataProps = Pick<BaseBackgroundProps, 'durationSeconds' | 'outputFormat' | 'transparent'>
   & {width?: number; height?: number; bleed?: number};
@@ -379,6 +383,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(cutPasteZine.defaultProps)}
         calculateMetadata={({props}: {props: typeof cutPasteZine.defaultProps}) => metadataFor(cutPasteZine.id, cutPasteZine.schema.parse(props))}
       />
+      <Composition
+        id="LateSignalLoop"
+        component={lateSignal.component}
+        schema={lateSignal.schema}
+        defaultProps={{durationSeconds: 12, seed: 7, transparent: false, backgroundColor: '#171A15', outputFormat: 'webm', scene: 'desk'}}
+        {...getCompositionMetadata(lateSignal.defaultProps)}
+        calculateMetadata={({props}: {props: typeof lateSignal.defaultProps}) => metadataFor(lateSignal.id, lateSignal.schema.parse(props))}
+      />
     </Folder>
     {/* Sized overlays: the Studio size is the layout's canvas (box + 2·bleed), as in the export. */}
     <Folder name={kindPolicies.chat.folder}>
@@ -422,6 +434,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(cutPasteZineChat.defaultProps, cutPasteZineChat.getLayout(cutPasteZineChat.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof cutPasteZineChat.defaultProps}) => metadataFor(cutPasteZineChat.id, cutPasteZineChat.schema.parse(props))}
       />
+      <Composition
+        id="LateSignalChat"
+        component={lateSignalChat.component}
+        schema={lateSignalChat.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#171A15","outputFormat":"webm" as const,"width":400,"height":600,"bleed":32,"guides":false,"ornaments":"radio" as const,"ornamentOpenSides":[]}}
+        {...getCompositionMetadata(lateSignalChat.defaultProps, lateSignalChat.getLayout(lateSignalChat.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof lateSignalChat.defaultProps}) => metadataFor(lateSignalChat.id, lateSignalChat.schema.parse(props))}
+      />
     </Folder>
     <Folder name={kindPolicies.block.folder}>
       <Composition
@@ -464,6 +484,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(cutPasteZineBlock.defaultProps, cutPasteZineBlock.getLayout(cutPasteZineBlock.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof cutPasteZineBlock.defaultProps}) => metadataFor(cutPasteZineBlock.id, cutPasteZineBlock.schema.parse(props))}
       />
+      <Composition
+        id="LateSignalBlock"
+        component={lateSignalBlock.component}
+        schema={lateSignalBlock.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#171A15","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"ornaments":"radio" as const,"ornamentOpenSides":[],"shape":"rectangle" as const,"glow":0 as const,"halo":0 as const,"depth":0 as const}}
+        {...getCompositionMetadata(lateSignalBlock.defaultProps, lateSignalBlock.getLayout(lateSignalBlock.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof lateSignalBlock.defaultProps}) => metadataFor(lateSignalBlock.id, lateSignalBlock.schema.parse(props))}
+      />
     </Folder>
     <Folder name={kindPolicies.border.folder}>
       <Composition
@@ -505,6 +533,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#1F4F43","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"copies":4 as const,"ornamentOpenSides":[],"fit":"window" as const,"shape":"rectangle" as const,"mask":false,"radius":0}}
         {...getCompositionMetadata(cutPasteZineFrame.defaultProps, cutPasteZineFrame.getLayout(cutPasteZineFrame.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof cutPasteZineFrame.defaultProps}) => metadataFor(cutPasteZineFrame.id, cutPasteZineFrame.schema.parse(props))}
+      />
+      <Composition
+        id="LateSignalFrame"
+        component={lateSignalFrame.component}
+        schema={lateSignalFrame.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#171A15","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"ornaments":"radio" as const,"ornamentOpenSides":[],"fit":"window" as const,"shape":"rectangle" as const,"radius":0,"mask":false}}
+        {...getCompositionMetadata(lateSignalFrame.defaultProps, lateSignalFrame.getLayout(lateSignalFrame.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof lateSignalFrame.defaultProps}) => metadataFor(lateSignalFrame.id, lateSignalFrame.schema.parse(props))}
       />
     </Folder>
     {/* Vertical overlays: the kind's fixed 1080×1920 screen, passed explicitly (the default is 1920×1080). */}

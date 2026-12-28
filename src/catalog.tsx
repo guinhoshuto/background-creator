@@ -10,6 +10,7 @@ import {CobwebLoop, cobwebLoopSchema} from './backgrounds/CobwebLoop';
 import {CornerStoreLoop, cornerStoreLoopSchema} from './backgrounds/CornerStoreLoop';
 import {ChristmasLoop, christmasLoopSchema} from './backgrounds/ChristmasLoop';
 import {CutPasteZineLoop, cutPasteZineLoopSchema} from './backgrounds/CutPasteZineLoop';
+import {LateSignalLoop, lateSignalLoopSchema} from './backgrounds/LateSignalLoop';
 import {DotGridLoop, dotGridLoopSchema} from './backgrounds/DotGridLoop';
 import {CheckerboardLoop, checkerboardLoopSchema} from './backgrounds/CheckerboardLoop';
 import {TerminalGridLoop, terminalGridLoopSchema} from './backgrounds/TerminalGridLoop';
@@ -40,6 +41,7 @@ import {
 import {
   cutPasteZineBlockCatalogEntry, cutPasteZineChatCatalogEntry, cutPasteZineFrameCatalogEntry,
 } from './overlays/cut-paste-zine';
+import {lateSignalBlockCatalogEntry, lateSignalChatCatalogEntry, lateSignalFrameCatalogEntry} from './overlays/late-signal';
 import type {AssetLayout} from './overlays/shared/box';
 import type {AssetMotion} from './overlays/shared/motion';
 import {stickerCatalogEntry} from './overlays/stickers';
@@ -260,6 +262,13 @@ export const backgroundCatalog = {
     schema: cutPasteZineLoopSchema,
     defaultProps: cutPasteZineLoopSchema.parse({}),
   },
+  LateSignalLoop: {
+    id: 'LateSignalLoop',
+    kind: 'background',
+    component: LateSignalLoop,
+    schema: lateSignalLoopSchema,
+    defaultProps: lateSignalLoopSchema.parse({}),
+  },
 } as const satisfies Record<string, CatalogEntry>;
 
 /**
@@ -320,6 +329,9 @@ export const overlayCatalog = {
   CutPasteZineChat: cutPasteZineChatCatalogEntry,
   CutPasteZineBlock: cutPasteZineBlockCatalogEntry,
   CutPasteZineFrame: cutPasteZineFrameCatalogEntry,
+  LateSignalChat: lateSignalChatCatalogEntry,
+  LateSignalBlock: lateSignalBlockCatalogEntry,
+  LateSignalFrame: lateSignalFrameCatalogEntry,
 } as const satisfies Record<string, CatalogEntry>;
 
 /** Every composition of every kind: the backgrounds, then the overlays. */

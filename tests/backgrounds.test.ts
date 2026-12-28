@@ -6,6 +6,7 @@ import {getCheckerboardScene, checkerboardLoopSchema} from '../src/backgrounds/C
 import {christmasLoopSchema, getChristmasScene} from '../src/backgrounds/ChristmasLoop';
 import {getCobwebScene, cobwebLoopSchema} from '../src/backgrounds/CobwebLoop';
 import {cornerStoreLoopSchema} from '../src/backgrounds/CornerStoreLoop';
+import {getLateSignalScene, lateSignalLoopSchema} from '../src/backgrounds/LateSignalLoop';
 import {getCornerStoreScene} from '../src/backgrounds/corner-store/scene';
 import {cutPasteZineLoopSchema} from '../src/backgrounds/CutPasteZineLoop';
 import {getCutPasteZineScene} from '../src/backgrounds/cut-paste-zine/scene';
@@ -66,6 +67,13 @@ const scenes: {
     sample: (input: unknown, frame: number, length: number): Scene =>
       getCornerStoreScene(cornerStoreLoopSchema.parse({scene: 'store', ...(input as object)}), frame, length),
     seamExempt: (element, key) => element.type === 'belt' && key === 'x',
+  },
+  {
+    id: 'LateSignalLoop',
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getLateSignalScene(lateSignalLoopSchema.parse(input), frame, length),
+    // One pitch re-enters the tape slot, checked on both sides in late-signal.test.ts.
+    seamExempt: (_, key) => key === 'shift',
   },
   {
     // The seal turns once a loop, so its angle starts over; its speed is checked with the belt's.
@@ -654,6 +662,8 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['WildfireSmokeLoop', 'wildfire-smoke-sparks-bottom.json'],
     ['TokyoFutureLoop', 'tokyo-after-rain.json'],
     ['CornerStoreLoop', 'corner-store-background.json'],
+    ['LateSignalLoop', 'late-signal-desk.json'],
+    ['LateSignalLoop', 'late-signal-station.json'],
     ['CornerStoreLoop', 'corner-store-waiting.json'],
     ['CornerStoreLoop', 'corner-store-break.json'],
     ['SundayGrooveLoop', 'sunday-groove-waiting.json'],
