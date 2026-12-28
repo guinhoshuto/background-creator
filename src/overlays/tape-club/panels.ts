@@ -60,18 +60,22 @@ export const alertPose = (t: number, seconds: number) => {
 // Interactive names can also use the space below the small event stamp.
 export const alertStampSpace = 40;
 export const alertText = ({width: w, height: h}: Box, loose: boolean) => {
-  const end = loose && w >= 700 ? 152 : 25;
+  // Leave 15 px between the stamp's trailing edge and the first possible stripe.
+  const end = loose && w >= 700 ? 164 : 25;
   return {x: 26, y: 13, width: w - 26 - end - (loose ? alertStampSpace : 0), height: h - 31};
 };
+// The interactive amount aligns with the stamp below the heading.
+export const alertStamp = (area: PanelSize) => ({x: area.x + area.width + 6, y: area.y, size: 30});
 export const alertArt = (id: string, b: Box, event: EventId, t: number, seconds: number, loose = true) => {
   const {width: w, height: h} = b, color = colors[event];
   const {progress, lift} = alertPose(t, seconds);
   if (!progress) return '';
-  const area = alertText(b, loose), right = area.x + area.width;
+  const stamp = alertStamp(alertText(b, loose));
   return defs(id) + clip(id + '-crop', box(0, 0, w, h, 'white'), at(0, lift,
     group(progress, box(3, 5, w - 3, h - 5, black, 8) + box(3, 3, w - 9, h - 12, cream, 6, edge(ink, 5)) +
     box(5, 5, w - 13, h - 17, url(id + 'dot'), 4) +
-    (loose ? box(right + 6, area.y, 30, 30, color, 4) + icon(event, right + 21, area.y + 15, .78, ink) +
+    (loose ? box(stamp.x, stamp.y, stamp.size, stamp.size, color, 4) +
+      icon(event, stamp.x + stamp.size / 2, stamp.y + stamp.size / 2, .78, ink) +
       (w >= 700 ? clip(id + '-cut', box(w - 153, 6, 144, h - 18, 'white', 3), stripes(w - 165, h - 32, 284, 18)) : '') : '') +
     readHead(24, h - 11, w - 48, t, color))));
 };

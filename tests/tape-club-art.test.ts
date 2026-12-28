@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {test} from 'node:test';
 import {sceneAt, scenePose, scenes} from '../src/backgrounds/tape-club/scene';
 import {face} from '../src/overlays/tape-club/cassette';
-import {alertArt, alertPose, alertText, barGeometry, blockArt, blockText, chatArt, chatText, frameArt, frameWidth, stickerArt, windowOf, type Block} from '../src/overlays/tape-club/panels';
+import {alertArt, alertPose, alertStamp, alertText, barGeometry, blockArt, blockText, chatArt, chatText, frameArt, frameWidth, stickerArt, windowOf, type Block} from '../src/overlays/tape-club/panels';
 import {colors, eventIndex, icon, lanes, P, stripes} from '../src/overlays/tape-club/print';
 
 const size = {width: 456, height: 112};
@@ -29,7 +29,7 @@ test('Tape Club stock, face, window and read head', () => {
   assert.ok(window.includes('M0.5 0.5H373.5V255.5H0.5Z M12 42h340v192h-340Z'));
   assert.deepEqual(chatText({width: 364, height: 710}), {x: 21, y: 151, width: 322, height: 503});
   assert.deepEqual(blockText(base), {x: 30, y: 48, width: 400, height: 40});
-  assert.deepEqual(alertText({width: 830, height: 140}, true), {x: 26, y: 13, width: 612, height: 109});
+  assert.deepEqual(alertText({width: 830, height: 140}, true), {x: 26, y: 13, width: 600, height: 109});
   assert.deepEqual(alertText(size, true), {x: 26, y: 13, width: 365, height: 81});
   assert.deepEqual(alertText(size, false), {x: 26, y: 13, width: 405, height: 81});
   assert.deepEqual(blockText({...base, width: 640, height: 360}), {x: 26, y: 61, width: 588, height: 243});
@@ -71,7 +71,7 @@ test('Tape Club parts, both cuts and all six inserts', () => {
     drawings.push(...eventIndex.map(kind => alertArt('insert', {width: 830, height: 140}, kind, t, 5)));
     for (const item of ['cassette', 'transport', 'mark'] as const) drawings.push(stickerArt('decal', item, t));
   }
-  inspect('hardware', drawings, '7bb984dc82911b9d5810');
+  inspect('hardware', drawings, '586268116ce5c8101318');
 });
 
 test('Event stock leaves the left edge for the viewer, and uses exactly one small stamp', () => {
@@ -92,6 +92,20 @@ test('Event stock leaves the left edge for the viewer, and uses exactly one smal
   const coin = icon('tip', 9.5, 9.5, .54, P.ink);
   assert.match(coin, /A16 16.*fill-rule="evenodd"/);
   assert.doesNotMatch(coin, /<circle/);
+});
+
+test('The wide insert keeps its amount and stamp 15 pixels inside the diagonal print', () => {
+  for (const width of [699, 700, 830, 1200]) {
+    const surface = {width, height: 140};
+    const stamp = alertStamp(alertText(surface, true));
+    const stripe = width - 153;
+    assert.equal(stamp.x + stamp.size, width < 700 ? width - 29 : stripe - 15);
+    assert.equal(stamp.size, 30);
+    assert.equal(stamp.y, 13);
+    const plate = alertArt('rail', surface, 'raid', .5, 5);
+    assert.ok(plate.includes(icon('raid', stamp.x + 15, 28, .78, P.ink)));
+    assert.equal(plate.includes('rail-cut'), width >= 700);
+  }
 });
 
 test('Plain frames use no text paths. Printed cases and stickers do not carry a channel name', () => {
