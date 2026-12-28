@@ -9,6 +9,8 @@ import {KawaiiLoop, kawaiiLoopSchema} from './backgrounds/KawaiiLoop';
 import {CobwebLoop, cobwebLoopSchema} from './backgrounds/CobwebLoop';
 import {CornerStoreLoop, cornerStoreLoopSchema} from './backgrounds/CornerStoreLoop';
 import {ChristmasLoop, christmasLoopSchema} from './backgrounds/ChristmasLoop';
+import {SunSurveyLoop, sunSurveyLoopSchema} from './backgrounds/SunSurveyLoop';
+import {sunSurveyChat, sunSurveyBlock, sunSurveyFrame} from './overlays/sun-survey';
 import {CutPasteZineLoop, cutPasteZineLoopSchema} from './backgrounds/CutPasteZineLoop';
 import {DotGridLoop, dotGridLoopSchema} from './backgrounds/DotGridLoop';
 import {CheckerboardLoop, checkerboardLoopSchema} from './backgrounds/CheckerboardLoop';
@@ -253,6 +255,10 @@ export const backgroundCatalog = {
     // Its wallpaper is GrooveLoop's shader.
     gl: 'angle',
   },
+  SunSurveyLoop: {
+    id: 'SunSurveyLoop', kind: 'background', component: SunSurveyLoop,
+    schema: sunSurveyLoopSchema, defaultProps: sunSurveyLoopSchema.parse({}),
+  },
   CutPasteZineLoop: {
     id: 'CutPasteZineLoop',
     kind: 'background',
@@ -320,6 +326,9 @@ export const overlayCatalog = {
   CutPasteZineChat: cutPasteZineChatCatalogEntry,
   CutPasteZineBlock: cutPasteZineBlockCatalogEntry,
   CutPasteZineFrame: cutPasteZineFrameCatalogEntry,
+  SunSurveyChat: sunSurveyChat,
+  SunSurveyBlock: sunSurveyBlock,
+  SunSurveyFrame: sunSurveyFrame,
 } as const satisfies Record<string, CatalogEntry>;
 
 /** Every composition of every kind: the backgrounds, then the overlays. */

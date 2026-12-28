@@ -1,0 +1,158 @@
+{
+  "name": "sun-survey",
+  "version": 1,
+  "archiveFolder": "Sun Survey",
+  "profile": "delivery",
+  "items": [
+    {
+      "composition": "SunSurveyLoop",
+      "preset": "sun-survey-field",
+      "formats": [
+        "mp4",
+        "png"
+      ],
+      "variant": "field"
+    },
+    {
+      "composition": "SunSurveyLoop",
+      "preset": "sun-survey-horizon",
+      "formats": [
+        "mp4",
+        "png"
+      ],
+      "variant": "horizon"
+    },
+    {
+      "composition": "SunSurveyChat",
+      "preset": "sun-survey-chat",
+      "sizes": [
+        "chat-compact",
+        "chat-standard",
+        "chat-tall",
+        "chat-column",
+        "chat-vertical",
+        "layout-chat-lg",
+        "layout-chat-tall"
+      ],
+      "formats": [
+        "webm",
+        "png"
+      ]
+    },
+    {
+      "composition": "SunSurveyChat",
+      "preset": "sun-survey-chat",
+      "sizes": [
+        "chat-compact",
+        "chat-standard",
+        "chat-tall",
+        "chat-column",
+        "chat-vertical",
+        "layout-chat-lg",
+        "layout-chat-tall"
+      ],
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "plain",
+      "props": {
+        "ornaments": false
+      }
+    },
+    {
+      "composition": "SunSurveyBlock",
+      "preset": "sun-survey-block",
+      "sizes": [
+        "label-sm",
+        "label",
+        "lower-third",
+        "title",
+        "card",
+        "square",
+        "list",
+        "circle-sm",
+        "circle",
+        "circle-lg",
+        "layout-bar"
+      ],
+      "formats": [
+        "webm",
+        "png"
+      ]
+    },
+    {
+      "composition": "SunSurveyBlock",
+      "preset": "sun-survey-block",
+      "sizes": [
+        "label-sm",
+        "label",
+        "lower-third",
+        "title",
+        "card",
+        "square",
+        "list",
+        "circle-sm",
+        "circle",
+        "circle-lg",
+        "layout-bar"
+      ],
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "plain",
+      "props": {
+        "ornaments": false
+      }
+    },
+    {
+      "composition": "SunSurveyFrame",
+      "preset": "sun-survey-frame",
+      "sizes": [
+        "webcam-16x9",
+        "webcam-16x9-lg",
+        "webcam-4x3",
+        "webcam-square",
+        "webcam-round-sm",
+        "webcam-round",
+        "webcam-round-lg",
+        "webcam-vertical",
+        "gameplay",
+        "layout-game",
+        "layout-cam-16x9"
+      ],
+      "formats": [
+        "webm",
+        "png"
+      ]
+    },
+    {
+      "composition": "SunSurveyFrame",
+      "preset": "sun-survey-frame",
+      "sizes": [
+        "webcam-16x9",
+        "webcam-16x9-lg",
+        "webcam-4x3",
+        "webcam-square",
+        "webcam-round-sm",
+        "webcam-round",
+        "webcam-round-lg",
+        "webcam-vertical",
+        "gameplay",
+        "fullscreen",
+        "fullscreen-vertical",
+        "layout-game",
+        "layout-cam-16x9"
+      ],
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "plain",
+      "props": {
+        "ornaments": false
+      }
+    }
+  ]
+}

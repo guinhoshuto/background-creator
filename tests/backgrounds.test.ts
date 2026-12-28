@@ -7,6 +7,8 @@ import {christmasLoopSchema, getChristmasScene} from '../src/backgrounds/Christm
 import {getCobwebScene, cobwebLoopSchema} from '../src/backgrounds/CobwebLoop';
 import {cornerStoreLoopSchema} from '../src/backgrounds/CornerStoreLoop';
 import {getCornerStoreScene} from '../src/backgrounds/corner-store/scene';
+import {sunSurveyLoopSchema} from '../src/backgrounds/SunSurveyLoop';
+import {surveyScene} from '../src/overlays/sun-survey/horizon';
 import {cutPasteZineLoopSchema} from '../src/backgrounds/CutPasteZineLoop';
 import {getCutPasteZineScene} from '../src/backgrounds/cut-paste-zine/scene';
 import {getDotGridScene, dotGridLoopSchema} from '../src/backgrounds/DotGridLoop';
@@ -83,6 +85,11 @@ const scenes: {
     id: 'CornerStoreLoop (ending)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getCornerStoreScene(cornerStoreLoopSchema.parse({scene: 'ending', ...(input as object)}), frame, length),
+  },
+  {
+    id: 'SunSurveyLoop',
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      surveyScene(sunSurveyLoopSchema.parse(input), frame, length),
   },
   {
     id: 'CutPasteZineLoop',
@@ -662,6 +669,8 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['CornerStoreLoop', 'corner-store-ending.json'],
     ['CutPasteZineLoop', 'cut-paste-zine-table.json'],
     ['CutPasteZineLoop', 'cut-paste-zine-waiting.json'],
+    ['SunSurveyLoop', 'sun-survey-field.json'],
+    ['SunSurveyLoop', 'sun-survey-horizon.json'],
   ];
   for (const entry of Object.values(backgroundCatalog)) {
     assert.deepEqual(entry.schema.parse(entry.defaultProps), entry.defaultProps);

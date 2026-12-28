@@ -47,6 +47,7 @@ test('overlays: the catalog registers each composition with its kind, and each s
     ['CornerStoreChat', 'chat'], ['CornerStoreBlock', 'block'], ['CornerStoreFrame', 'border'], ['CornerStoreSticker', 'sticker'],
     ['SundayGrooveChat', 'chat'], ['SundayGrooveBlock', 'block'], ['SundayGrooveFrame', 'border'], ['SundayGrooveSticker', 'sticker'],
     ['CutPasteZineChat', 'chat'], ['CutPasteZineBlock', 'block'], ['CutPasteZineFrame', 'border'],
+    ['SunSurveyChat', 'chat'], ['SunSurveyBlock', 'block'], ['SunSurveyFrame', 'border'],
   ]);
   // Only a composition of a kit's own may skip the themes' presets.
   assert.deepEqual(generic.map((entry) => entry.id), ['ChatLoop', 'BlockLoop', 'BorderLoop']);
@@ -84,7 +85,7 @@ test('overlays: every theme preset passes the strict schema, without fixing a si
 
 test('overlays: a kit\'s own composition takes every size of its kind by its id alone', () => {
   const themed = sized.filter((entry) => THEMED_COMPOSITIONS.includes(entry.id));
-  assert.equal(themed.length, 12);
+  assert.equal(themed.length, 15);
   for (const entry of themed) {
     for (const size of sizesForKind(entry.kind)) {
       const result = entry.schema.strict().safeParse(sizePatch(size));
