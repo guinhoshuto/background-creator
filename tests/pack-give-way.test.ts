@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {spawn, type ChildProcess} from 'node:child_process';
+import {spawn, spawnSync, type ChildProcess} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -372,6 +372,30 @@ test('nobody waiting: the pack takes the slot as a waiter that cedes, and says n
   recordSlotEvent(run.dir, {evento: 'cede', pid: process.pid + 1, rotulo: 'a chain', cede: true, a: {pid: 1, rotulo: 'a product'}}, Date.now() + 60_000);
   await run.take({since: Date.now() - 120_000});
   assert.deepEqual(run.said, ['render slot: taken after 2 min of waiting; this pack gave way to 0 product jobs.']);
+});
+
+// The slot reads the boot as Date.now() - os.uptime(): with the uptime left behind, or the Mac's own, the test below
+// passed or failed by how long the Mac had been up (2026-12-28).
+test('the fake clock takes the uptime along: 241 minutes ahead, the Mac booted when it had booted before', (t) => {
+  const scratch = mkdtempSync(path.join(os.tmpdir(), 'fake-clock-'));
+  t.after(() => rmSync(scratch, {recursive: true, force: true}));
+  const clockFile = path.join(scratch, 'clock');
+  const script = `const read = () => { const now = Date.now(); const up = require('node:os').uptime() * 1000; return {now, up, boot: now - up}; };
+    const set = (text) => { require('node:fs').writeFileSync(process.env.FAKE_CLOCK_FILE, text); return read(); };
+    console.log(JSON.stringify([read(), set(String(241 * 60_000)), set('')]));`;
+  for (const minutes of [30, 600]) {
+    writeFileSync(clockFile, '0');
+    const child = spawnSync(process.execPath, ['--import', 'tsx', '--import', path.join(root, 'tests/helpers/fake-clock.ts'), '-e', script], {
+      cwd: root, encoding: 'utf8', env: {...process.env, FAKE_CLOCK_FILE: clockFile, FAKE_UPTIME_MINUTES: String(minutes)},
+    });
+    assert.equal(child.status, 0, child.stderr);
+    const [before, after, cut] = JSON.parse(child.stdout) as {now: number; up: number; boot: number}[];
+    const near = (value: number, wanted: number, what: string) => assert.ok(Math.abs(value - wanted) < 20_000, `${what}, up for ${minutes} min: ${value}, not ${wanted}`);
+    near(before!.up, minutes * 60_000, 'the uptime at the start');
+    near(after!.now - before!.now, 241 * 60_000, 'the jump of the clock');
+    near(after!.boot, before!.boot, 'the boot after the jump');
+    near(cut!.now, after!.now, 'the clock read while its file is being written');
+  }
 });
 
 test('render:pack cedes for 30 minutes of its wait, then goes ahead, and a queue that gives up at 4 hours exits 75', async (t) => {
