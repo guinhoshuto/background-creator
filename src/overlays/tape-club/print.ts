@@ -63,7 +63,8 @@ export const screw = (x: number, y: number, k: number) => at(x, y,
 const glyphs = {
   follow: 'M0 13L-12 1C-22 -10 -8 -20 0 -10C8 -20 22 -10 12 1Z',
   sub: 'M0 -16L5 -6L16 -5L8 3L10 15L0 9L-10 15L-8 3L-16 -5L-5 -6Z',
-  tip: 'M-12 -7H12V-3H-12ZM-12 3H12V7H-12ZM-2 -14H2V14H-2Z',
+  // Cut the dollar sign out of a solid disc, with wide counters at 19 px.
+  tip: 'M-16 0A16 16 0 1 0 16 0A16 16 0 1 0 -16 0ZM-2 -12H2V-10Q6 -10 8 -7L5 -4Q3 -6 0 -6Q-3 -6 -3 -4Q-3 -3 2 -2Q8 -1 8 4Q8 9 2 10V12H-2V10Q-7 9 -9 6L-5 3Q-3 6 0 6Q3 6 3 4Q3 3 -2 2Q-8 1 -8 -4Q-8 -9 -2 -10Z',
   gift: 'M-15 -5H15V1H-15ZM-13 3H-2V14H-13ZM2 3H13V14H2ZM-2 -4Q-21 -10 -10 -16Q-4 -18 0 -9Q4 -18 10 -16Q21 -10 2 -4L4 -9Q11 -14 8 -14L0 -7L-8 -14Q-11 -14 -4 -9Z',
   cheer: 'M-16 -5L-9 -14H9L16 -5L0 16ZM-10 -3L-2 8L-6 -3ZM10 -3H6L2 8ZM-4 -7H4L0 -12Z',
   raid: 'M-15 -14L0 0L-15 14V4L-10 0L-15 -4ZM0 -14L16 0L0 14V4L5 0L0 -4Z',
@@ -73,8 +74,7 @@ const glyphs = {
 };
 export type Transport = 'play' | 'pause' | 'rewind' | 'eject';
 export const icon = (type: keyof typeof glyphs, x: number, y: number, k: number, color: string) => at(x, y,
-  (type === 'tip' ? circle(0, 0, 15, 'none', edge(color, 3)) : '') +
-  path(glyphs[type], color, type === 'cheer' ? ' fill-rule="evenodd"' : ''), k);
+  path(glyphs[type], color, type === 'cheer' || type === 'tip' ? ' fill-rule="evenodd"' : ''), k);
 
 export const smooth = (value: number) => {
   const x = Math.min(1, Math.max(0, value));

@@ -22,13 +22,17 @@ The coordinates below are source coordinates before transparent padding, from `S
 | Conversation index | 1506 | 40 | 364 × 990 |
 | Three event labels | 40, 529, 1018 | 920 | 456 × 112 |
 
+The video frame ends at x = 1474 in the grid, flush with the third label. Its clear window still ends at x = 1460. Only the right bezel of this size is 8 px narrower than the shared shadow allowance. The plain cut has no lettering. The printed cut carries a play key and device markings. Neither the case nor the cassette label carries a product name.
+
 The matching browser sources include their own graphics. Use either the browser source or the blank skin at each position. The index widget includes the 10 px case shadow to the right and below its box. Use 374 × 720 or 374 × 1000 for the browser layer. Place the optional matching goal layer directly over it with **Leave room for a goal** and **Place inside chat** enabled.
+
+**Required buyer guide step for countdown screens:** In OBS, enable **Refresh browser when scene becomes active** on the browser source. A hidden-to-visible page transition also restarts the timer. Forwarding of `visibilitychange` through the embedded widget in OBS has not been verified.
 
 ## Drawing and time
 
 The case projects a 187 × 103 face, a closed flip-up dust guard with end hinges, two glazed reel wells, two different amounts of wound tape, three reliefs per hub and a central paper label. The five unequal color widths, staggered cuts and 32° print are defined once. All drawings use vector primitives, without imported photographs or format logos. The text paths use Archivo Black and IBM Plex Mono SemiBold under the SIL Open Font License 1.1. The live lettering also uses Outfit. No font binaries are included here.
 
-At 60 fps each ordinary loop lasts 720 frames. The white hubs turn twice and three times. The read head completes two passes. The landscape ribbon runs through two 96 px bends, with its marks spaced one guide circumference apart. Playback moves forward, pause stops this transport and the ending rewinds through two cycles, stops, then ejects and returns. Each alert lasts five seconds by default. Its lead, stationary hold and exit follow the same function in both renderers. The material and lettering remain separate so no viewer name lies on the moving cassette.
+At 60 fps each ordinary loop lasts 720 frames. The white hubs turn twice and three times. The read head completes two passes. The landscape ribbon runs through two 96 px bends, with its marks spaced one guide circumference apart. Playback moves forward, pause stops this transport and the ending rewinds through two cycles, stops, then ejects and returns. Each alert lasts five seconds by default. Its lead, stationary hold and exit follow the same function in both renderers. The print extends to the left edge of each label. The small event stamp is part of the printed alert and stays clear of the position file’s text area. A live name may extend beneath it. The large video tape and the matching sticker carry writing rules and a transport state.
 
 ## Verification
 

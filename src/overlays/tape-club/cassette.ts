@@ -1,5 +1,5 @@
 import {label} from './lettering';
-import {alpha, at, box, circle, clip, colors, edge, group, icon, line, n, P, path, screw, seq, speedMark, stripes, tau, url, type EventId, type Transport} from './print';
+import {alpha, at, box, circle, clip, edge, group, icon, line, n, P, path, screw, seq, speedMark, stripes, tau, url, type Transport} from './print';
 
 /** Face in units of 0.2 mm. The lip of the bottom shell is seen beyond this projection. */
 export const face = {width: 935, height: 515, thickness: 22};
@@ -7,7 +7,7 @@ const {ink, black, cream, sky, pink, gold} = P;
 
 /** A smooth white flange with three kidney-shaped reliefs, never teeth. The flange
  * and its tape pack rotate behind a stationary piece of smoked acrylic. */
-export const spool = (x: number, y: number, scale: number, turn: number, wound: number) => at(x, y,
+const spool = (x: number, y: number, scale: number, turn: number, wound: number) => at(x, y,
   circle(0, 0, 139, '#666475') + circle(0, 0, 136, '#b6b4b7') + circle(0, 0, 130, '#c7c4bd') +
   circle(0, 0, wound + 2, '#17151f') + circle(0, 0, wound, '#352b35') +
   seq(6, i => circle(0, 0, wound - 3 - 3 * i, 'none', edge(i % 2 ? black : '#a07057', 1.2) + alpha(.53))) +
@@ -19,7 +19,7 @@ export const spool = (x: number, y: number, scale: number, turn: number, wound: 
   circle(0, 0, 18, '#cfbfac') + circle(0, 0, 11, black) + circle(0, 0, 5.2, '#857989'),
   scale);
 
-export const glass = (id: string, x: number, y: number, w: number, h: number, inside: string) =>
+const glass = (id: string, x: number, y: number, w: number, h: number, inside: string) =>
   box(x - 6, y - 5, w + 12, h + 13, '#676075', 21) +
   box(x - 6, y - 8, w + 12, h + 13, black, 21) +
   clip(id, box(x, y, w, h, 'white', 16),
@@ -27,20 +27,17 @@ export const glass = (id: string, x: number, y: number, w: number, h: number, in
     at(x, y, path(`M0 0H${w * .76}L0 ${h * .65}Z M${w * .84} 0H${w * .91}L0 ${h * .78}V${h * .72}Z`, '#e7ecff', alpha(.1))) +
     box(x + 1, y + 1, w - 2, h - 2, 'none', 16, edge('#d2d5eb', 3) + alpha(.4)));
 
-export const cassetteLabel = (id: string, state: Transport | EventId, small: boolean) => {
-  const event = Object.hasOwn(colors, state);
-  const accent = event ? colors[state as EventId] : ({play: sky, pause: gold, rewind: pink, eject: cream} as const)[state as Transport];
+// Unbranded stock: the diagonal print leaves a triangular writing area.
+const cassetteLabel = (id: string, state: Transport) => {
+  const accent = {play: sky, pause: gold, rewind: pink, eject: cream}[state];
   return box(299, 111, 337, 296, black, 6) + box(303, 115, 329, 288, cream, 4) +
     box(303, 115, 329, 288, url(id + 'dot'), 4) +
-    clip(id + '-print', box(303, 115, 329, 288, 'white', 4), stripes(229, small ? 362 : 409, 573, 24)) +
-    (small ? '' : label('club', 317, 171, 47, ink) + label('video', 321, 202, 18, ink) +
-      line('M320 219H454', ink, 2.5) + label('format', 320, 243, 14, ink)) +
-    (event || small
-      ? box(319, 131, 148, 124, accent, 10, edge(ink, 8)) + icon(state, 393, 194, 3.05, ink)
-      : box(483, 344, 136, 46, ink, 3) + icon(state, 506, 367, .85, accent) + label(state as Transport, 529, 375, 23, accent));
+    clip(id + '-print', box(303, 115, 329, 288, 'white', 4), stripes(229, 409, 573, 24)) +
+    line('M322 157H598M322 201H532M322 245H461', ink, 3, alpha(.72)) +
+    box(483, 344, 136, 46, ink, 3) + icon(state, 506, 367, .85, accent) + label(state, 529, 375, 23, accent);
 };
 
-export const cassette = (id: string, turn: number, state: Transport | EventId = 'play', small = false) => {
+export const cassette = (id: string, turn: number, state: Transport = 'play') => {
   const {width: w, height: h, thickness: d} = face;
   const key = (x: number, index: number) => glass(id + '-window' + index, x - 101, 126, 202, 268,
     spool(x + (index ? -11 : 11), 260, 1, turn * (index ? 1.5 : 1), index ? 86 : 129));
@@ -57,11 +54,11 @@ export const cassette = (id: string, turn: number, state: Transport | EventId = 
     box(29, 99, 877, 323, black, 18) + box(34, 104, 867, 313, '#292735', 14, edge('#5e586a', 2)) +
     key(158, 0) + key(777, 1) +
     seq(2, i => at(i ? 649 : 270, 144, seq(17, j => box(0, 14 * j, j % 4 ? 7 : 15, j % 4 ? 2 : 4, '#c6b9ad', 1)), 1, 0)) +
-    cassetteLabel(id, state, small) +
+    cassetteLabel(id, state) +
     box(52, 439, 827, 55, '#0b0a13', 7) + box(55, 443, 821, 48, '#292834', 5) +
     box(62, 448, 235, 35, url(id + 'grip'), 3) + box(634, 448, 236, 35, url(id + 'grip'), 3) +
     box(301, 447, 329, 38, '#414051', 4) + speedMark(325, 456, 1.2) +
-    (!small ? label('speed', 459, 475, 23, cream) : '') +
+    label('speed', 459, 475, 23, cream) +
     screw(26, 467, 1.6) + screw(909, 467, 1.6);
 };
 

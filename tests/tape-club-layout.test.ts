@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {getSize, sizeProps, sizesForKind} from '../src/sizes';
 import {frameSchema, frameLayout, maskFor, blockSchema, blockLayout, chatSchema, chatLayout, panelMotion} from '../src/overlays/tape-club/layout';
+import {frameWidth} from '../src/overlays/tape-club/panels';
 import {STREAM_LAYOUT_16X9} from '../src/stream-grid';
 
 test('Tape Club keeps the two grid windows unmasked and at the exact published positions', () => {
@@ -53,8 +54,19 @@ test('Tape Club label, chat and insert text zones stay clear of case edges', () 
       const p = blockSchema.parse({...sizeProps(getSize(name)), ornaments, alert: true});
       const {content} = blockLayout(p);
       assert.ok(content.width >= 230 && content.height >= 80);
-      assert.equal(content.x - p.bleed, ornaments === 'none' ? 26 : p.height < 135 ? 180 : 238);
+      assert.equal(content.x - p.bleed, 26);
       assert.ok(content.x + content.width <= p.bleed + p.width - 25);
     }
   }
+});
+
+test('The game bezel and third event label end on the same pixel without moving the grid', () => {
+  const grid = STREAM_LAYOUT_16X9;
+  const bar = grid.bars[2].box;
+  const game = frameSchema.parse(sizeProps(getSize('layout-game')));
+  assert.equal(grid.game.frame.x + frameWidth(game), bar.x + bar.width);
+  assert.equal(bar.x + bar.width, 1474);
+  assert.equal(frameLayout(game).hole?.width, 1408);
+  assert.equal(frameLayout(game).hole?.height, 792);
+  assert.deepEqual(panelMotion(game), {strokeSpeed: 213.3, fillSpeed: 0});
 });

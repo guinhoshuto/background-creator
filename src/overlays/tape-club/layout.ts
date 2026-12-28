@@ -7,7 +7,7 @@ import {
   reportSpeed, shapeField, type AssetLayout,
 } from '../shared';
 import {inFile, refineArea} from '../corner-store/layout';
-import {blockText, chatText, windowOf} from './panels';
+import {blockText, chatText, frameWidth, windowOf} from './panels';
 
 const timing = {
   ...baseBackgroundSchema.omit({colors: true, seed: true}).shape,
@@ -71,7 +71,7 @@ export const frameSchema = z.object({
 });
 export const stickerSchema = z.object({
   ...timing,
-  item: z.enum(['cassette', 'mark', 'transport']).describe('A video cassette, the club label, or the transport keys').default('cassette'),
+  item: z.enum(['cassette', 'mark', 'transport']).describe('A video cassette, a ruled label, or the transport keys').default('cassette'),
 });
 
 export type ChatProps = z.infer<typeof chatSchema>;
@@ -100,7 +100,7 @@ export const maskFor = (p: FrameProps) => p.shape !== 'circle' || p.fit !== 'win
 export const panelMotion = (p: FrameProps | ChatProps | BlockProps) => {
   const distance = 'mask' in p && p.mask ? 0 :
     'shape' in p && p.shape === 'circle' ? Math.PI * (p.width + ('fit' in p ? 28 : -28)) :
-    'fit' in p ? 2 * (p.width + (p.fit === 'screen' ? 0 : 34) - 154) :
+    'fit' in p ? 2 * (frameWidth(p) - 154) :
     'alert' in p ? 2 * (p.width - (p.alert ? 48 : 54)) : 2 * (p.width - 42);
   return {strokeSpeed: reportSpeed(distance / p.durationSeconds), fillSpeed: 0};
 };

@@ -1,4 +1,4 @@
-import {cassette, glass, spool} from './cassette';
+import {cassette} from './cassette';
 import {label} from './lettering';
 import {alpha, at, box, circle, clip, colors, defs, edge, group, icon, line, n, P, path, screw, seq, speedMark, stripes, sweep, tau, transport, url, type EventId} from './print';
 
@@ -36,44 +36,42 @@ export const chatArt = (id: string, {width: w, height: h, ornaments}: Panel, t: 
       icon('play', w - 34, h - 26, .76, ink));
 };
 
-export const barGeometry = ({width: w, height: h}: Box, loose: boolean) => {
+export const barGeometry = ({width: w, height: h}: Box) => {
   const small = h < 80, inset = small ? 8 : 16;
-  const x = loose ? small ? 55 : h < 108 ? 91 : 106 : inset;
   const y = small ? 8 : 15, bottom = small ? 10 : 21;
-  return {small, x, y, width: w - inset - x, height: h - y - bottom, band: small ? 0 : h < 108 ? 22 : 30};
+  return {small, x: inset, y, width: w - 2 * inset, height: h - y - bottom, band: small ? 0 : h < 108 ? 22 : 30};
 };
 
 export const band = (id: string, w: number, h: number, color: string, t: number, loose: boolean) => {
-  const g = barGeometry({width: w, height: h}, loose);
-  const cy = g.y + g.height / 2, cx = g.x / 2 + 5;
-  const k = g.small ? .215 : g.height < 72 ? .29 : .371;
+  const g = barGeometry({width: w, height: h});
   return steelCase(id, w, h) +
-    (loose ? at(cx, cy, glass(id + '-port', -89, -88, 178, 176, spool(0, 0, 1, t * 720, 106)), k) : '') +
-    box(g.x, g.y, g.width, g.height, cream, 2) + box(g.x, g.y, g.width, g.height, url(id + 'dot'), 2) +
+    box(g.x, g.y, g.width, g.height, cream, 2) +
+    (loose ? box(g.x, g.y, g.width, g.height, url(id + 'dot'), 2) : '') +
     (g.small ? box(g.x, g.y, 7, g.height, color, 1) : box(g.x, g.y, g.width, g.band, color, 2)) +
-    (g.small ? '' : screw(15, h - 12, .7) + screw(w - 15, h - 12, .7) + box(29, h - 15, w - 58, 5, url(id + 'grip'))) +
+    (g.small || !loose ? '' : screw(15, h - 12, .7) + screw(w - 15, h - 12, .7) + box(29, h - 15, w - 58, 5, url(id + 'grip'))) +
     readHead(27, h - (g.small ? 6 : 12), w - 54, t, color);
 };
 
 export const alertPose = (t: number, seconds: number) => {
   const enter = transport(t * seconds).in, exit = transport((1 - t) * seconds).out;
-  return {progress: enter * exit, lift: (1 - enter) * 14 - (1 - exit) * 12, turn: (1 - enter) * -11 + (1 - exit) * 8};
+  return {progress: enter * exit, lift: (1 - enter) * 14 - (1 - exit) * 12};
 };
+// Keep the kit's entire writing rectangle clear, including under a short heading.
+// Interactive names can also use the space below the small event stamp.
+export const alertStampSpace = 40;
 export const alertText = ({width: w, height: h}: Box, loose: boolean) => {
-  const x = loose ? (h < 135 ? 180 : 238) : 26;
-  return {x, y: 13, width: w - x - (loose && w >= 700 ? 152 : 25), height: h - 31};
+  const end = loose && w >= 700 ? 152 : 25;
+  return {x: 26, y: 13, width: w - 26 - end - (loose ? alertStampSpace : 0), height: h - 31};
 };
 export const alertArt = (id: string, b: Box, event: EventId, t: number, seconds: number, loose = true) => {
   const {width: w, height: h} = b, color = colors[event];
-  const anchor = alertText(b, loose).x - 19;
-  const {progress, lift, turn} = alertPose(t, seconds);
+  const {progress, lift} = alertPose(t, seconds);
   if (!progress) return '';
+  const area = alertText(b, loose), right = area.x + area.width;
   return defs(id) + clip(id + '-crop', box(0, 0, w, h, 'white'), at(0, lift,
     group(progress, box(3, 5, w - 3, h - 5, black, 8) + box(3, 3, w - 9, h - 12, cream, 6, edge(ink, 5)) +
     box(5, 5, w - 13, h - 17, url(id + 'dot'), 4) +
-    (loose ?
-      box(anchor, 14, 3, h - 35, ink) + box(anchor - 8, 17, 7, h - 41, color) +
-      at(anchor / 2 - (1 - progress) * 86, h / 2 - 5, at(-468, -261, cassette(id, t * 720, event, true)), h < 135 ? .139 : .18, -5 + turn) +
+    (loose ? box(right + 6, area.y, 30, 30, color, 4) + icon(event, right + 21, area.y + 15, .78, ink) +
       (w >= 700 ? clip(id + '-cut', box(w - 153, 6, 144, h - 18, 'white', 3), stripes(w - 165, h - 32, 284, 18)) : '') : '') +
     readHead(24, h - 11, w - 48, t, color))));
 };
@@ -86,7 +84,7 @@ export const blockText = (b: Block): PanelSize => {
     return {x: (w - side) / 2, y: (h - side) / 2, width: side, height: side};
   }
   if (w < 2 * h) return {x: 26, y: 61, width: w - 52, height: h - 117};
-  const g = barGeometry(b, loose);
+  const g = barGeometry(b);
   return {x: g.x + 14, y: g.y + g.band + 3, width: g.width - 24, height: g.height - g.band - 6};
 };
 
@@ -117,6 +115,11 @@ export const windowOf = ({width: w, height: h, fit, shape}: Frame) => {
   return {x: screen ? 16 : 0, y: screen ? 44 : 0, width: w - (screen ? 32 : 0), height: h - (screen ? 64 : 0), radius: shape === 'circle' ? w / 2 : 0};
 };
 
+// The grid reserves 8 px of shadow after its last bar. These labels end at
+// the box edge, so shorten only the game casing, never the capture opening.
+export const frameWidth = ({fit, width, height}: Frame) =>
+  fit === 'screen' ? width : width + (width === 1408 && height === 792 ? 26 : 34);
+
 export const frameArt = (id: string, b: Frame, t: number) => {
   const {width, height, shape, ornaments, fit} = b;
   const loose = ornaments === 'tape';
@@ -129,7 +132,7 @@ export const frameArt = (id: string, b: Frame, t: number) => {
         (loose ? seq(6, j => at(0, 0, box(0, -r - 17, 2, 6, cream), 1, -13 - j * 3)) : ''), 1, i * 120)), 1, t * 360));
   }
   const screen = fit === 'screen', main = width >= 1160;
-  const w = screen ? width : width + 34, h = screen ? height : height + 64;
+  const w = frameWidth(b), h = screen ? height : height + 64;
   const {width: ww, height: wh} = windowOf(b), x = screen ? 16 : 12, y = screen ? 44 : 42;
   const fascia = (d: number) => `M${d} ${d}H${w - d}V${h - d}H${d}Z M${x} ${y}h${ww}v${wh}h-${ww}Z`;
   const surround = (d: number, color: string) => path(fascia(d), color, ' fill-rule="evenodd"');
@@ -138,14 +141,15 @@ export const frameArt = (id: string, b: Frame, t: number) => {
   const bezel = surround(.5, black) + surround(2, url(id + 'rim')) + surround(4, url(id + 'case')) +
     box(x - 3.5, y - 3.5, ww + 7, wh + 7, 'none', 0, edge('#dfd7ec', 2.8)) +
     box(x - 1, y - 1, ww + 2, wh + 2, 'none', 0, edge(black, 2));
-  const top = circle(22, 21, 5.8, pink) + label(main ? 'play' : 'capture', 37, 28, 18, cream) +
-    (main ? icon('forward', 121, 21, .65, cream) + box(151, 9, 78, 24, pink, 2) + label('live', 165, 27, 17, ink) +
-      label('club', 258, 29, 23, cream) + label('video', 426, 28, 15, cream) +
-      box(602, 13, w - 980, 15, url(id + 'grip')) +
-      box(w - 334, 7, 182, 28, black, 4) + label('audio', w - 305, 27, 18, sky) : '') +
-    (loose ? speedMark(w - 110, 13) : '') + label('sp', w - 30, 28, 15, cream);
+  const vent = (start: number, end: number) => box(start, 13, w - end - start, 15, url(id + 'grip'));
+  const top = loose
+    ? icon('play', 25, 21, .62, sky) + label(main ? 'play' : 'capture', 45, 28, 18, cream) +
+      (main ? vent(125, 378) + box(w - 334, 7, 182, 28, black, 4) + label('audio', w - 305, 27, 18, sky) : vent(105, 140)) +
+      speedMark(w - 116, 13) + label('sp', w - 34, 28, 15, cream)
+    : screw(22, 21, 1) + vent(46, 46) + screw(w - 22, 21, 1);
+  const side = w - x - ww;
   return defs(id) + at(screen ? 0 : -12, screen ? 0 : -42, bezel + top +
-    (loose ? box(w - (screen ? 12 : 16), 51, screen ? 6 : 10, wh - 20, url(id + 'grip')) +
+    (loose ? box(w - side + 6, 51, side - 12, wh - 20, url(id + 'grip')) +
       box(18, h - 15, w - 154, 6, url(id + 'grip')) : '') +
     readHead(18, h - 12, w - 154, t, sky) + indicators);
 };
@@ -155,7 +159,8 @@ export const stickerArt = (id: string, item: 'cassette' | 'mark' | 'transport', 
   const art = item === 'cassette' ? at(152, 150 + 6 * sway,
     at(-468, -265, cassette(id, t * 720)), .278, -11 + 2 * sway)
     : item === 'mark' ? at(152, 152, box(-128, -55, 256, 112, cream, 8, edge(ink, 6)) +
-      box(-119, -46, 238, 70, ink, 4) + label('club', -105, 5, 35, cream) + speedMark(-24, 31, .93) +
+      clip(id + '-corner', box(-119, -46, 238, 70, 'white', 4), stripes(23, 28, 154, 11)) +
+      line('M-106 -24H67M-106 4H22', ink, 3) +
       box(-106, 35, 68, 3, ink) + readHead(-106, 36, 68, t, pink) + icon('play', 96, 36, .51, ink), 1, -9 + 2 * sway)
     : at(152, 152, box(-137, -47, 274, 96, url(id + 'case'), 12, edge(black, 5)) +
       seq(3, i => at(i * 86 - 86, 0, box(-37, -35, 74, 70, ink, 5, edge('#716b81', 3)) +
