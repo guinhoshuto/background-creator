@@ -159,7 +159,7 @@ export const stickerArt = (id: string, item: 'cassette' | 'mark' | 'transport', 
   const art = item === 'cassette' ? at(152, 150 + 6 * sway,
     at(-468, -265, cassette(id, t * 720)), .278, -11 + 2 * sway)
     : item === 'mark' ? at(152, 152, box(-128, -55, 256, 112, cream, 8, edge(ink, 6)) +
-      clip(id + '-corner', box(-119, -46, 238, 70, 'white', 4), stripes(23, 28, 154, 11)) +
+      clip(id + '-corner', box(-119, -46, 238, 70, 'white', 4), stripes(10, 31, 154, 10.5)) +
       line('M-106 -24H67M-106 4H22', ink, 3) +
       box(-106, 35, 68, 3, ink) + readHead(-106, 36, 68, t, pink) + icon('play', 96, 36, .51, ink), 1, -9 + 2 * sway)
     : at(152, 152, box(-137, -47, 274, 96, url(id + 'case'), 12, edge(black, 5)) +

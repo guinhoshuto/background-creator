@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import {sceneAt, scenePose, scenes} from '../src/backgrounds/tape-club/scene';
 import {face} from '../src/overlays/tape-club/cassette';
 import {alertArt, alertPose, alertText, barGeometry, blockArt, blockText, chatArt, chatText, frameArt, frameWidth, stickerArt, windowOf, type Block} from '../src/overlays/tape-club/panels';
-import {colors, eventIndex, icon, lanes, P} from '../src/overlays/tape-club/print';
+import {colors, eventIndex, icon, lanes, P, stripes} from '../src/overlays/tape-club/print';
 
 const size = {width: 456, height: 112};
 const base = {...size, ornaments: 'tape', shape: 'rectangle', tone: 'pink', alert: false} as const;
@@ -71,7 +71,7 @@ test('Tape Club parts, both cuts and all six inserts', () => {
     drawings.push(...eventIndex.map(kind => alertArt('insert', {width: 830, height: 140}, kind, t, 5)));
     for (const item of ['cassette', 'transport', 'mark'] as const) drawings.push(stickerArt('decal', item, t));
   }
-  inspect('hardware', drawings, '7698f4f5abd8d88faec9');
+  inspect('hardware', drawings, '7bb984dc82911b9d5810');
 });
 
 test('Event stock leaves the left edge for the viewer, and uses exactly one small stamp', () => {
@@ -107,6 +107,10 @@ test('Plain frames use no text paths. Printed cases and stickers do not carry a 
   }
   const mark = stickerArt('stock', 'mark', .3);
   assert.doesNotMatch(mark, /currentColor|<g color=/);
+  // At (116,21) inside the clipped corner, the last stripe must still show.
+  assert.ok(mark.includes(stripes(10, 31, 154, 10.5)));
+  const normal = 106 * Math.sin(32 * Math.PI / 180) - 10 * Math.cos(32 * Math.PI / 180);
+  assert.ok(normal > 4.22 * 10.5 && normal < 5 * 10.5);
   assert.ok(mark.includes('M-106 -24H67M-106 4H22'));
   const tape = stickerArt('tape', 'cassette', .3);
   assert.equal(tape.split('<g color=').length - 1, 2);
