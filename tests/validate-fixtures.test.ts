@@ -95,6 +95,7 @@ test('the real catalog: every sample of a composition without a seed resolves fo
     'PenPalCrowdLoop', 'PenPalMapLoop', 'StampFrameLoop', 'AirmailLoop', 'ParcelTagLoop', 'StickerLoop', 'LooseStampLoop',
     'CornerStoreChat', 'CornerStoreBlock', 'CornerStoreFrame', 'CornerStoreSticker',
     'SundayGrooveChat', 'SundayGrooveBlock', 'SundayGrooveFrame', 'SundayGrooveSticker',
+    'TapeClubChat', 'TapeClubBlock', 'TapeClubFrame', 'TapeClubSticker',
     'CutPasteZineChat', 'CutPasteZineBlock', 'CutPasteZineFrame',
   ]);
   const fixtures = planFixtures({assets: seedless, kinds: ASSET_KINDS, presets: false, pairs: [], durationSeconds: 0.4});

@@ -16,6 +16,7 @@ import {TerminalGridLoop, terminalGridLoopSchema} from './backgrounds/TerminalGr
 import {SunburstLoop, sunburstLoopSchema} from './backgrounds/SunburstLoop';
 import {PenPalCrowdLoop, penPalCrowdLoopSchema} from './backgrounds/PenPalCrowdLoop';
 import {PenPalMapLoop, penPalMapLoopSchema} from './backgrounds/PenPalMapLoop';
+import {TapeClubLoop, tapeClubLoopSchema} from './backgrounds/TapeClubLoop';
 import {SundayGrooveLoop, sundayGrooveLoopSchema} from './backgrounds/SundayGrooveLoop';
 import {StickerStageLoop, stickerStageLoopSchema} from './backgrounds/StickerStageLoop';
 import {DoodleMazeLoop, doodleMazeLoopSchema} from './backgrounds/DoodleMazeLoop';
@@ -37,6 +38,9 @@ import {
 import {
   sundayGrooveBlockCatalogEntry, sundayGrooveChatCatalogEntry, sundayGrooveFrameCatalogEntry, sundayGrooveStickerCatalogEntry,
 } from './overlays/sunday-groove';
+import {
+  tapeClubBlockCatalogEntry, tapeClubChatCatalogEntry, tapeClubFrameCatalogEntry, tapeClubStickerCatalogEntry,
+} from './overlays/tape-club';
 import {
   cutPasteZineBlockCatalogEntry, cutPasteZineChatCatalogEntry, cutPasteZineFrameCatalogEntry,
 } from './overlays/cut-paste-zine';
@@ -244,6 +248,13 @@ export const backgroundCatalog = {
     // Drawn whole by one shader: WebGL2 needs ANGLE in Chrome Headless, like WebGLLoop.
     gl: 'angle',
   },
+  TapeClubLoop: {
+    id: 'TapeClubLoop',
+    kind: 'background',
+    component: TapeClubLoop,
+    schema: tapeClubLoopSchema,
+    defaultProps: tapeClubLoopSchema.parse({}),
+  },
   SundayGrooveLoop: {
     id: 'SundayGrooveLoop',
     kind: 'background',
@@ -317,6 +328,10 @@ export const overlayCatalog = {
   SundayGrooveBlock: sundayGrooveBlockCatalogEntry,
   SundayGrooveFrame: sundayGrooveFrameCatalogEntry,
   SundayGrooveSticker: sundayGrooveStickerCatalogEntry,
+  TapeClubChat: tapeClubChatCatalogEntry,
+  TapeClubBlock: tapeClubBlockCatalogEntry,
+  TapeClubFrame: tapeClubFrameCatalogEntry,
+  TapeClubSticker: tapeClubStickerCatalogEntry,
   CutPasteZineChat: cutPasteZineChatCatalogEntry,
   CutPasteZineBlock: cutPasteZineBlockCatalogEntry,
   CutPasteZineFrame: cutPasteZineFrameCatalogEntry,
