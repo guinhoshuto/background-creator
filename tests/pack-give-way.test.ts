@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {packPropsHash, parsePackManifest, planPack, realPackDeps, runPack, type PackRunEffects, type PackSeed} from '../scripts/pack-plan';
 import {EXIT_QUEUE_GAVE_UP, PACK_CEDE_LIMIT_MS, PACK_WAIT_LIMIT_MS, PACK_WINDOW_MS, packExitCode, parseSince, productWaiting, takePackSlot, type PackSlotOptions} from '../scripts/pack-slot';
 import {CEDE_ENV, HELD_ENV, RenderSlotError, queueDir, recordSlotEvent, renderSlotHolder, renderSlotQueue, slotHistory, type QueueTicket} from '../scripts/render-slot';
+import './helpers/fake-boot';
 
 // BGC-47: render:pack gives the render slot back between files when a product job waits for it, and takes it again
 // in its first place. The real scripts/pack.ts on a fake disk (tests/helpers/fake-disk.ts) and a fake renderer
@@ -89,9 +90,9 @@ const packRun = (t: TestContext, name: string, {gateOpen = false, held, slot, ar
   const packExit = exitOf(pack);
   const lines = () => readFileSync(logFile, 'utf8').split('\n').filter((line) => line !== '');
   const at = (prefix: string) => lines().findIndex((line) => line.startsWith(prefix));
-  /** Another session's job under `render-slot run`: a product, or with `cede` a chain of the harness. */
+  /** Another session's job under `render-slot run`: a product, or with `cede` a chain of the harness. Its line has the boot it saw. */
   const slotJob = (label: string, cede = false) => {
-    const append = `require('node:fs').appendFileSync(process.env.FAKE_EXPORT_LOG, '${label} ' + Date.now() + '\\n')`;
+    const append = `require('node:fs').appendFileSync(process.env.FAKE_EXPORT_LOG, '${label} ' + Math.round(Date.now() - require('node:os').uptime() * 1000) + '\\n')`;
     const job = born(spawn(process.execPath, ['scripts/render-slot.ts', 'run', '--', process.execPath, '-e', append], {
       cwd: root, env: cede ? {...env, [CEDE_ENV]: '1'} : env, stdio: ['ignore', 'pipe', 'pipe'],
     }));
@@ -374,8 +375,8 @@ test('nobody waiting: the pack takes the slot as a waiter that cedes, and says n
   assert.deepEqual(run.said, ['render slot: taken after 2 min of waiting; this pack gave way to 0 product jobs.']);
 });
 
-// The slot reads the boot as Date.now() - os.uptime(): with the uptime left behind, or the Mac's own, the test below
-// passed or failed by how long the Mac had been up (2026-12-28).
+// The slot reads the boot as Date.now() - os.uptime(): with the uptime left behind, the test below passed or failed by
+// how long the Mac had been up (2026-12-28).
 test('the fake clock takes the uptime along: 241 minutes ahead, the Mac booted when it had booted before', (t) => {
   const scratch = mkdtempSync(path.join(os.tmpdir(), 'fake-clock-'));
   t.after(() => rmSync(scratch, {recursive: true, force: true}));
@@ -386,7 +387,7 @@ test('the fake clock takes the uptime along: 241 minutes ahead, the Mac booted w
   for (const minutes of [30, 600]) {
     writeFileSync(clockFile, '0');
     const child = spawnSync(process.execPath, ['--import', 'tsx', '--import', path.join(root, 'tests/helpers/fake-clock.ts'), '-e', script], {
-      cwd: root, encoding: 'utf8', env: {...process.env, FAKE_CLOCK_FILE: clockFile, FAKE_UPTIME_MINUTES: String(minutes)},
+      cwd: root, encoding: 'utf8', env: {...process.env, FAKE_CLOCK_FILE: clockFile, FAKE_BOOT_MS: String(Date.now() - minutes * 60_000)},
     });
     assert.equal(child.status, 0, child.stderr);
     const [before, after, cut] = JSON.parse(child.stdout) as {now: number; up: number; boot: number}[];
@@ -466,6 +467,9 @@ test('render:pack --since keeps the place of the first attempt, and its window c
   assert.equal(await product.exited, 0);
   const order = [...run.outputs.map((output) => run.at(`export end ${output}`)), run.at('product ')];
   assert.ok(order[0]! >= 0 && order[0]! < order[1]! && order[1]! < order[2]!, `file 1, file 2, product:\n${run.lines().join('\n')}`);
+  // The product judges the pack's ticket by its own boot: with the Mac's, up for less than 31 minutes, it dropped it.
+  const productBoot = Number(run.lines()[order[2]!]!.split(' ')[1]);
+  assert.ok(Math.abs(productBoot - Number(process.env.FAKE_BOOT_MS)) < 20_000, `the product booted at ${productBoot}, not at the test's ${process.env.FAKE_BOOT_MS}`);
   assert.equal(run.lines().filter((line) => line.startsWith('bundle ')).length, 1);
 });
 
