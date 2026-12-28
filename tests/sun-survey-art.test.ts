@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
-import {bezel, block, chat, emblem, events, fresh, ink, ledger, mark, paper, period, rust} from '../src/overlays/sun-survey/art';
+import {bezel, block, chat, edgeInk, emblem, events, fresh, ink, ledger, mark, paper, period, rust} from '../src/overlays/sun-survey/art';
 import {background, surveyScene} from '../src/overlays/sun-survey/horizon';
 
 // The widgets also use the captionless and shadowless states and drive the disc by time remaining.
@@ -29,7 +29,7 @@ test('Sun Survey: approved print, staff, event alphabet and altitude readings', 
     assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
     digest.update(svg);
   }
-  assert.equal(digest.digest('hex'), '1674db16a24f8685fd5f31d34d38d74750cbc1c1b3f699a5b2572f629d6325f0');
+  assert.equal(digest.digest('hex'), '137dc2fabbba3e871ae649705a87ac1fc278e7e892dba89389775c3faab84c32');
 });
 
 test('Sun Survey: only the horizon has a sun. Live ornaments and chat are neutral even on first draw', () => {
@@ -38,5 +38,19 @@ test('Sun Survey: only the horizon has a sun. Live ornaments and chat are neutra
   for (const live of [background('field', first), chat(364, 990, 0, true), block(456, 112, 0, true, false),
     bezel(340, 192, 0, true, false, false), ...events.map(e => emblem(e))]) {
     assert.doesNotMatch(live, new RegExp(rust + '|' + fresh));
+  }
+});
+
+test('Sun Survey: soft ink belongs to the drop edge and the outside rim, never the type or the paper', () => {
+  assert.equal(edgeInk, '#302F28D1');
+  for (const decorated of [false, true]) {
+    for (const card of [chat(364, 710, 0, decorated), block(456, 112, 0, decorated, false)]) {
+      assert.equal(card.split(edgeInk).length - 1, 1);
+      assert.ok(card.startsWith('<rect x="4" y="4"'));
+      assert.ok(card.includes('fill="' + paper + '"'));
+    }
+    const frame = bezel(340, 192, 0, decorated, false, false);
+    assert.equal(frame.split(edgeInk).length - 1, 4);
+    assert.ok(frame.includes('fill="' + ink + '"'));
   }
 });

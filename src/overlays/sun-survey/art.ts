@@ -3,6 +3,8 @@ import {CAMERA, CHAT, LIVE} from './type';
 
 export const ink = '#302F28', sand = '#CBC6B3', paper = '#E9E4D1', bone = '#F1ECD8', dust = '#B6AF95';
 export const rust = '#B44122', fresh = '#EB724E';
+// The outer keyline and offset paper edge let the backing show through at 209/255.
+export const edgeInk = ink + 'D1';
 export const period = 12;
 export const q = (n: number) => +n.toFixed(3);
 export const times = (n: number, fn: (i: number) => string) => Array.from({length: n}, (_, i) => fn(i)).join('');
@@ -37,7 +39,7 @@ export const emblem = (kind: EventKind, c = ink, ground = paper) => {
 
 export const hatch = (c: string, n = 7) => times(n, i => at(i * 8, 0, line('M0 15L15 0', c, 2)));
 export const ledger = (w: number, h: number, shade = 4, color = paper) =>
-  (shade ? rect(shade, shade, w, h, ink) : '') + rect(0, 0, w, h, ink) + rect(2, 2, w - 4, h - 4, color);
+  (shade ? rect(shade, shade, w, h, edgeInk) : '') + rect(0, 0, w, h, ink) + rect(2, 2, w - 4, h - 4, color);
 
 /** Unit travel goes there and back once, only along the registration line. */
 export const travel = (phase: number) => (1 - Math.cos(2 * Math.PI * phase)) / 2;
@@ -74,7 +76,7 @@ export const bezel = (w: number, h: number, phase: number, ornament: boolean, ro
   const band = 12, top = screen ? band : 42, span = w + 2 * band;
   const rim = (t: number, c: string) => rect(-t, -t, w + 2 * t, t, c) + rect(-t, 0, t, h, c)
     + rect(w, 0, t, h, c) + rect(-t, h, w + 2 * t, t, c);
-  const trim = rim(band, ink) + rim(10, paper) + rim(2, ink);
+  const trim = rim(band, edgeInk) + rim(10, paper) + rim(2, ink);
   const cap = screen ? '' : rect(-band, -top, span, 34, ink)
     + (ornament ? rect(-6, -37, 96, 24, paper) + rect(7, -30, 10, 10, ink) + at(26, -18, fill(LIVE, ink))
       + (w <= 400 ? at(108, -18, fill(CAMERA, paper)) : '')
