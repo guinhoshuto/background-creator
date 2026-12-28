@@ -30,7 +30,7 @@ test('Sun Survey: approved print, staff, event alphabet and altitude readings', 
     assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
     digest.update(svg);
   }
-  assert.equal(digest.digest('hex'), '12cc3665a1fc1cd78e3b18d75e4f0ff8b86358de60438459d170ef7e12ed1d8a');
+  assert.equal(digest.digest('hex'), '6638ec5faa97373a40158c136e941a2772ae20cc6418b84e0ec7dde83bc37626');
 });
 
 test('Sun Survey: the cuts hold their elevation until the disc clears the crest', () => {
@@ -59,7 +59,27 @@ test('Sun Survey: only tall rectangular blocks put the mark on the first line', 
   assert.match(block(1200, 240, 0, true, false), /translate\(42 117\)/);
 });
 
-test('Sun Survey: only the horizon has a sun. Live ornaments and chat are neutral even on first draw', () => {
+test('Sun Survey: the disc clears the crest at both polarities of the live mark', () => {
+  for (const color of [ink, paper]) {
+    const graphic = mark(color);
+    const points = [...graphic.matchAll(/<circle cx="(-?\d+)" cy="(-?\d+)" r="([\d.]+)" fill="([^"]+)"/g)];
+    assert.equal(points.length, 24);
+    assert.ok(points.every(point => point[4] === color));
+    const [[cx, cy, radius], ...dune] = points.map(hit => hit.slice(1, 4).map(Number));
+    assert.deepEqual([cx, cy, radius], [11, -15, 12]);
+    assert.deepEqual([...new Set(dune.map(([x]) => x))], [-24, -16, -8, 0, 8, 16, 24]);
+    assert.deepEqual([-24, -16, -8, 0, 8, 16, 24].map(column =>
+      Math.min(...dune.filter(([x]) => x === column).map(([, y]) => y))), [0, -8, 0, 8, 16, 16, 8]);
+    for (const [x, y, r] of dune) {
+      assert.ok(Math.hypot(x - cx, y - cy) - radius - r >= 4);
+    }
+  }
+  assert.ok(chat(364, 710, 0, true).includes(mark(paper)));
+  assert.ok(block(456, 112, 0, true, false).includes(mark(ink)));
+  assert.ok(!block(456, 112, 0, false, false).includes(mark(ink)));
+});
+
+test('Sun Survey: only the horizon has a coloured sun. Live ornaments and chat are neutral even on first draw', () => {
   const first = surveyScene({seed: 2}, 0, 720)[0]!;
   assert.match(background('horizon', first), new RegExp(rust));
   for (const live of [background('field', first), chat(364, 990, 0, true), block(456, 112, 0, true, false),

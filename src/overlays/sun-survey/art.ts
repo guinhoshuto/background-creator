@@ -28,10 +28,12 @@ const screen = (c: string, sample: (x: number, y: number) => number) =>
     return r > 0 ? circle(x * 8, y * 8, Math.max(1.7, r), c) : '';
   }));
 
-export const mark = (c = paper) =>
-  screen(c, (x, y) => x <= 0 && y >= -x - 3 ? 3.4 + x * 0.57 : 0)
-  + pill(6, -27, 21, 9, c) + pill(6, -11, 13, 9, c)
-  + circle(10, 8, 3.5, c) + circle(20, 8, 2.5, c) + circle(10, 24, 3.5, c) + circle(20, 24, 2.5, c);
+// Print the ridge on the same pitch as the event dots. Keep the disc clear of the crest at chat size.
+const crest = [4, 5, 4, 3, 2, 2, 3];
+const radii = [3.5, 3, 2.5, 2.1, 1.8];
+export const mark = (c = paper) => circle(11, -15, 12, c)
+  + crest.map((height, i) => times(height, j =>
+    circle((i - 3) * 8, 24 - j * 8, radii[height - 1 - j]!, c))).join('');
 
 export const events = ['follower', 'subscriber', 'tip', 'cheer', 'raid', 'gift'] as const;
 export type EventKind = typeof events[number];

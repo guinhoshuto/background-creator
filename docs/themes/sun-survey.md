@@ -1,6 +1,6 @@
 # Sun Survey
 
-A moving measurement over a stationary edge. The live grid has two inks on chart paper. Only a new event or message gets a rust index. The neutral strips have no solar marks. A low disc and three contour bands belong to the full screen.
+A moving measurement over a stationary edge. The live grid has two inks on chart paper. Only a new event or message gets a rust index. The small channel mark prints a plain disc over a dotted crest. The coloured disc and three contour bands belong to the full screen.
 
 ## The print
 
