@@ -1,5 +1,5 @@
 // What the fakes of the exit tests share (tests/helpers/fake-export-module.ts, fake-remotion-module.ts and
-// early-browser.ts): the log FAKE_EXPORT_LOG names, a browser that nobody closes and a small PNG with soft alpha.
+// early-browser.ts): the log FAKE_EXPORT_LOG names, a browser that nobody closes and a small PNG.
 import {spawn} from 'node:child_process';
 import {appendFileSync, mkdirSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
@@ -25,11 +25,20 @@ export const leaveBrowserOpen = () => {
 /** What the fake selectComposition and exportAsset answer: the size of the fake PNG. */
 export const FAKE_SIZE = {width: 64, height: 36};
 
-/** FAKE_SIZE pixels of one colour, with the alpha going from 0 to 255 across: what validate:exports calls soft alpha. */
-export const writeSoftPng = (file: string) => {
+/** The alpha of a fake PNG at `x`, from 0 to 1 across it: a ramp, a bar of opaque ink, or the ramp cut to 0 and 255. */
+const FAKE_ALPHA = {
+  soft: (x: number) => Math.round(x * 255),
+  hard: (x: number) => (x > 0.25 && x < 0.75 ? 255 : 0),
+  cut: (x: number) => (x < 0.5 ? 0 : 255),
+};
+
+/** FAKE_SIZE pixels of one colour, with the alpha FAKE_ALPHA calls `look`. */
+export const writeFakePng = (file: string, look = 'soft') => {
+  if (!Object.hasOwn(FAKE_ALPHA, look)) throw new Error(`No fake PNG looks like ${look}. Options: ${Object.keys(FAKE_ALPHA).join(', ')}.`);
+  const alphaAt = FAKE_ALPHA[look as keyof typeof FAKE_ALPHA];
   const png = new PNG(FAKE_SIZE);
   for (let i = 0; i < png.width * png.height; i += 1) {
-    png.data.set([120, 60, 200, Math.round(((i % png.width) / (png.width - 1)) * 255)], i * 4);
+    png.data.set([120, 60, 200, alphaAt((i % png.width) / (png.width - 1))], i * 4);
   }
   mkdirSync(path.dirname(file), {recursive: true});
   writeFileSync(file, PNG.sync.write(png));

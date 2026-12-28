@@ -1,8 +1,8 @@
 // What @remotion/bundler and @remotion/renderer resolve to under tests/helpers/fake-remotion.ts: the functions the
 // scripts call, none of which bundles or renders. openBrowser leaves its browser open even after close()
-// (tests/helpers/fake-browser.ts), and every still is the same small PNG. With FAKE_EXPORT_FAIL set, a still throws that
-// message instead of writing its file.
-import {FAKE_SIZE, leaveBrowserOpen, note, writeSoftPng} from './fake-browser';
+// (tests/helpers/fake-browser.ts), and every still is the same small PNG, with the alpha FAKE_STILL_PNG names (default
+// soft: writeFakePng). With FAKE_EXPORT_FAIL set, a still throws that message instead of writing its file.
+import {FAKE_SIZE, leaveBrowserOpen, note, writeFakePng} from './fake-browser';
 
 export const bundle = async () => {
   note('bundle');
@@ -21,7 +21,7 @@ export const selectComposition = async ({id, inputProps}: {id: string; inputProp
 export const renderStill = async ({output}: {output: string}) => {
   const failure = process.env.FAKE_EXPORT_FAIL;
   if (failure !== undefined) throw new Error(failure);
-  writeSoftPng(output);
+  writeFakePng(output, process.env.FAKE_STILL_PNG);
   note(`still ${output}`);
 };
 
