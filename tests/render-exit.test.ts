@@ -61,7 +61,7 @@ const CASES: Record<string, (name: string) => Case> = {
     };
   },
   'validate:exports': () => ({
-    script: 'validate-exports.ts', fakes: ['fake-export.ts', 'fake-remotion.ts'], env: () => ({FAKE_EXPORT_PNG: '1'}),
+    script: 'validate-exports.ts', fakes: ['fake-export.ts', 'fake-remotion.ts'], env: () => ({FAKE_EXPORT_PNG: 'soft'}),
     args: (scratch) => ['--composition', 'ChatLoop', '--only', 'png', '--out', path.join(scratch, 'validation')],
     // The report is there from the start: the decoded image is what a checked file leaves.
     written: (scratch) => [path.join(scratch, 'validation', 'ChatLoop-chat-compact-alpha-png-decoded.png')],
