@@ -1,5 +1,6 @@
-// Runs a real script of scripts/ to its end for tests/render-exit.test.ts: on a fake disk, a render slot of its own, a
-// machine check that answers "free" and fakes that leave their browser and a timer open (tests/helpers/fake-browser.ts).
+// Runs a real script of scripts/ to its end for tests/render-exit.test.ts and tests/validate-alpha.test.ts: on a fake
+// disk, a render slot of its own, a machine check that answers "free" and fakes that leave their browser and a timer
+// open (tests/helpers/fake-browser.ts).
 import assert from 'node:assert/strict';
 import {execFileSync, spawn} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
