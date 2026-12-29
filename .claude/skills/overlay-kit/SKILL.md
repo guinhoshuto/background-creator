@@ -27,6 +27,8 @@ A kit is one background plus matching overlays: `ChatLoop`, `BlockLoop` and `Bor
 
 One string is the theme, the pack, the preset suffix and the `KIT_THEMES` entry: `<theme>` (e.g. `halloween-midnight`). The ornament set has its own short id (`midnight`). Ids reach buyers through file names, so they are English and final before the first render.
 
+The name of the pack stays on the cover, the listing, the guide and the file names. It never appears in a piece that goes on air (frame, label, sticker, full screen, background, the plain version included), nor as the default value of a widget field: the stream is the buyer's (owner, 2026-12-29). The first round of Tape Club printed it on the game frame and the full screen piece and used it as the default channel name; the art, the widgets, the proofs and the page were made again.
+
 ## Files of a kit
 
 | What | Where |
@@ -49,6 +51,7 @@ One string is the theme, the pack, the preset suffix and the `KIT_THEMES` entry:
 - A `stills` job that shows kit pieces outside `qa:kit` (a style sheet, a before/after) passes each piece's pack item props too (`ornamentSize` on the labels, `bleed` and `ornamentScale` on the large frames), as `qa:kit` does: the preset alone draws a piece the pack does not ship. On 2026-11-23 the final page of the Sticker Pop box styles showed 36 px ornaments on the labels, against the 24 the pack ships, until the art review diffed it against the approved sheet.
 - The stream layout grid is the kit's default scene (`src/stream-grid.ts`: margin 40, gutter 24, the biggest 16:9 game window, a right column with a 16:9 camera over the chat or a tall chat alone, three 120 px bars under the game; owner, 2026-11-25). The camera window is always 16:9 in a new kit (owner, 2026-11-26): the 4:3 pair, `layout-cam` and `layout-chat`, is only for the packs already sold with it (`sticker-pop`). A new kit ships `layout-game`, `layout-cam-16x9`, `layout-chat-lg`, `layout-chat-tall` and `layout-bar` with and without ornaments in every box style, the ornamented items with `{"ornamentReach": 12}` (half the gutter; full-size stickers only on the sides the size has on the margin, `ornamentOpenSides`), and its `qa:kit` and listing scenes are the grid's (`GRID_SCENES_16X9`). The tokens and the sizes live only in `src/stream-grid.ts`; never place a scene by hand.
 - Every kind × size has a travelling stroke or a moving fill within ±35 % of the preset's speed (`tests/speed-consistency.test.ts`); `DOCUMENTED_MINIMUMS` stays empty.
+- A word drawn as outlines (a font's letters as a `<path>`) says what it reads: `data-text="ON AIR"` on its element or on the group around it. Nothing else can read it, so `test:kit` refuses an outlined word without it, and a path per letter or a word of two letters, which it cannot recognise, needs it all the same.
 - Decorative measures are fixed px; ornaments live in the bleed, never over the text area or the window; a motif that does not fit is left out, a hero that fits nowhere refuses the combination with the way out.
 - `place()` is pure and returns fresh arrays; `build()` is cheap per frame (the harness runs every frame and half frame).
 - The set must also place its hero on sizes the kit does not sell: the harness runs the Twitch panel and both screen frames.
@@ -71,10 +74,13 @@ At the end of each phase, its mutation plan follows AGENTS.md, Test (a phase's m
 Before showing the owner:
 
 ```bash
-npm run test:kit -- <set>                    # the whole harness of the set
+npm run test:kit -- <set>                    # the whole harness of the set, and the pack's name in no piece
+npm run test:kit -- <theme>                  # a kit without an ornament set: the name check alone
 npm run render:pack -- <theme> --dry-run     # every file, estimated MiB and minutes
 npm run qa:kit -- <theme>                    # stills, contact sheets, light sheet, stream mockups, index.html
 ```
+
+The name check reads the text of every piece of `packs/<theme>.json` and fails with the piece and the text. A name that is a common word used in another sense goes in `PACK_NAME_EXCEPTIONS` (`tests/helpers/themes.ts`), with the text and the reason. A canvas, a WebGL shader or an image has no text to read: the run lists those pieces as NOT READ, to look at on the sheets. It does not read the widgets, which live in the `se-*` repos: check their field defaults by hand.
 
 Review the sheets on enlarged crops, not by coordinates (AGENTS.md, Visual review). Before a merge: the full `npm test` and `npx tsx --test tests/markup-snapshot.test.ts` (a new pack changes the baseline: `UPDATE_SNAPSHOTS=1` in the same commit).
 

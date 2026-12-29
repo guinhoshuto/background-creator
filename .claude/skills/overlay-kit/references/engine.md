@@ -175,6 +175,7 @@ The harness requires a kit preset to place its hero at every named size of every
 ## 14. Tests while building a set
 
 - `npm run test:kit -- <set>` runs its harness files, narrowed with `--kind`, `--radii`, `--sizes`, `--sparse` (`scripts/test-kit-plan.ts:TEST_KIT_HELP`); env `ORNAMENT_HARNESS_RADII`, `ORNAMENT_HARNESS_SIZES`, `ORNAMENT_HARNESS_DENSE` (`ornament-harness.ts:harnessScope`). A narrowed run never replaces `npm test`.
+- The same command looks for the pack's name in the text its pieces draw (`tests/pack-name-kits.test.ts`, reader in `tests/helpers/pack-name.ts`); a kit without an ornament set takes it by the pack's name. `PRE_NAME_RULE_PACKS` (`tests/helpers/themes.ts`) lists the packs on sale before the rule, which it leaves out.
 - Neutral base: `ornament-harness.ts:NEUTRAL` = `{ornamentSize: 48, lightning: 0.7, durationSeconds: 12, seed: 7}`, also at `SIZE_EXTREMES` (12, 256); border radii 0, 16, 200; two small round screen frames, the only cases allowed to refuse.
 - Engine rules: `tests/ornaments.test.ts`; scaling: `tests/ornaments-scale.test.ts`; markup baseline: `tests/markup-snapshot.test.ts` (not in `test:quick`).
 - A new test counts once a mutation made it fail (`npm run mutate`, `AGENTS.md`).

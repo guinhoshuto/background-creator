@@ -4,10 +4,10 @@ import {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'n
 import path from 'node:path';
 import {after, test} from 'node:test';
 import {fileURLToPath} from 'node:url';
-import {createElement, type ComponentType, type ReactNode} from 'react';
+import {createElement, type ComponentType} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {Internals} from 'remotion';
 import {parsePackManifest, planPack, realPackDeps, type PlannedFile} from '../scripts/pack-plan';
+import {frameMarkup} from '../scripts/static-markup';
 import {CobwebFrame, CobwebLoop, cobwebLoopSchema, getCobwebScene} from '../src/backgrounds/CobwebLoop';
 import {getHalloweenScene, HalloweenLoop, halloweenLoopSchema} from '../src/backgrounds/HalloweenLoop';
 import {
@@ -66,39 +66,9 @@ type AnyProps = Record<string, unknown>;
 type Schema = {parse: (input: unknown) => AnyProps};
 type SceneFn = (props: AnyProps, frame: number, durationInFrames: number) => unknown;
 
-/**
- * Renders a component that calls useCurrentFrame/useVideoConfig at `frame`, inside the minimum
- * Remotion context those hooks read (one composition, the timeline at `frame`).
- */
-const withRemotion = (component: ComponentType<AnyProps>, props: AnyProps, frame: number, durationInFrames: number, fps: number) => {
-  const id = 'markup-snapshot';
-  const width = 1920;
-  const height = 1080;
-  const composition = {
-    id, component, defaultProps: {}, width, height, fps, durationInFrames, nonce: 0, folderName: null,
-    parentFolderName: null, schema: null, calculateMetadata: null,
-  };
-  const metadata = {
-    width, height, fps, durationInFrames, props, defaultCodec: null, defaultOutName: null,
-    defaultVideoImageFormat: null, defaultPixelFormat: null, defaultProResProfile: null, defaultSampleRate: null,
-  };
-  const manager = {
-    compositions: [composition], folders: [], currentCompositionMetadata: metadata, canvasContent: {type: 'composition', compositionId: id},
-    currentAssetMetadata: null,
-  };
-  const timeline = {
-    frame: {[id]: frame}, playing: false, rootId: '', playbackRate: 1, imperativePlaying: {current: false},
-    setPlaybackRate: () => undefined, audioAndVideoTags: {current: []}, isInsideFreeze: false,
-  };
-  const internals = Internals as unknown as Record<string, {Provider: ComponentType<{value: unknown; children?: ReactNode}>}> & {
-    CanUseRemotionHooksProvider: ComponentType<{children?: ReactNode}>;
-  };
-  return renderToStaticMarkup(
-    createElement(internals.CompositionManager!.Provider, {value: manager},
-      createElement(internals.TimelineContext!.Provider, {value: timeline},
-        createElement(internals.CanUseRemotionHooksProvider, null, createElement(component, props)))),
-  );
-};
+/** The markup of `component` at `frame`, in the 1920×1080 context every entry of the baseline was drawn in. */
+const withRemotion = (component: ComponentType<AnyProps>, props: AnyProps, frame: number, durationInFrames: number, fps: number) =>
+  frameMarkup({component, props, frame, width: 1920, height: 1080, fps, durationInFrames});
 
 /** Hashes the entries, records them, and fails with the names that differ from the baseline. */
 const check = (entries: readonly [name: string, value: () => string][]) => {
