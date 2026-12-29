@@ -8,6 +8,7 @@ import {loopPhase, TAU} from '../src/loop';
 import {getSize, sizeProps, sizesForKind} from '../src/sizes';
 import {frameSchema, frameLayout, maskFor, blockSchema, blockLayout, chatSchema, chatLayout, panelMotion, stickerSchema} from '../src/overlays/tape-club/layout';
 import {blockArt, chatArt, frameArt, frameWidth, stickerArt} from '../src/overlays/tape-club/panels';
+import {box, icon, P, speedMark} from '../src/overlays/tape-club/print';
 import {STREAM_LAYOUT_16X9} from '../src/stream-grid';
 
 test('Tape Club keeps the two grid windows unmasked and at the exact published positions', () => {
@@ -109,15 +110,47 @@ test('Every Tape Club WebM moves throughout its cycle, including the plain rings
   }
 });
 
-test('Tape Club label, chat and insert text zones stay clear of case edges', () => {
+test('Window sides and read head travel stay balanced in every rectangular frame', () => {
+  for (const size of sizesForKind('border')) {
+    for (const ornaments of ['none', 'tape'] as const) {
+      const p = frameSchema.parse({...sizeProps(size), ornaments});
+      if (p.shape === 'circle') continue;
+      const screen = p.fit === 'screen';
+      const w = p.width + (screen ? 0 : size.id === 'layout-game' ? 26 : 24);
+      const h = p.height + (screen ? 0 : 64);
+      const art = frameArt('frame', p, .25);
+      assert.equal(frameWidth(p), w, size.id);
+      assert.ok(art.includes(`M0.5 0.5H${w - .5}V${h - .5}H0.5Z M${screen ? '16 44' : '12 42'}h`), size.id);
+      if (!screen) {
+        assert.ok(art.includes('translate(-12 -42)'), size.id);
+        assert.deepEqual(frameLayout(p).hole, {x: size.bleed, y: size.bleed, width: size.width, height: size.height});
+      }
+      // The play triangle reaches x = 25 - 10 × .62. The last stripe reaches x = 60 + 13.
+      assert.equal(art.includes(icon('play', 25, 21, .62, P.sky)), ornaments === 'tape', size.id);
+      assert.equal(art.includes(speedMark(w - 18.8 - 73, 13)), ornaments === 'tape', size.id);
+      assert.ok(art.includes(`d="M18 ${h - 12}h${w - 36}"`), size.id);
+      assert.equal(panelMotion(p).strokeSpeed, Math.round(20 * (w - 36) / p.durationSeconds) / 10, size.id);
+    }
+  }
+});
+
+test('The chat rail sits below the header and the two writing areas grow upward', () => {
+  for (const size of sizesForKind('chat')) {
+    for (const ornaments of ['tape', 'none'] as const) {
+      const c = chatSchema.parse({...sizeProps(size), ornaments});
+      const {content, header} = chatLayout(c);
+      const art = chatArt('slot', c, .25);
+      assert.ok(art.includes(box(7, 7, c.width - 14, 99, P.ink, 4)));
+      assert.ok(art.includes(box(21, 113, c.width - 42, 2.4, P.ink)));
+      assert.ok(art.includes(`d="M21 114h${c.width - 42}" fill="none" stroke="${P.pink}"`));
+      assert.deepEqual(content, {x: c.bleed + 21, y: c.bleed + 119, width: c.width - 42, height: c.height - 175});
+      assert.deepEqual(header, {x: c.bleed + 21, y: c.bleed + 15, width: c.width - (ornaments === 'tape' ? 181 : 42), height: 83});
+    }
+  }
+});
+
+test('Tape Club label and insert text zones stay clear of case edges', () => {
   for (const ornaments of ['tape', 'none'] as const) {
-    const c = chatSchema.parse({...sizeProps(getSize('layout-chat-tall')), ornaments});
-    const chat = chatLayout(c);
-    assert.equal(chat.content.y, c.bleed + 151);
-    assert.equal(chat.content.width, 322);
-    assert.equal(chat.content.height, 783);
-    assert.equal(chat.header?.x, c.bleed + 21);
-    assert.equal(chat.header?.width, c.width - (ornaments === 'tape' ? 181 : 42));
     for (const name of ['lower-third', 'layout-bar']) {
       const p = blockSchema.parse({...sizeProps(getSize(name)), ornaments, alert: true});
       const {content} = blockLayout(p);
@@ -136,5 +169,5 @@ test('The game bezel and third event label end on the same pixel without moving 
   assert.equal(bar.x + bar.width, 1474);
   assert.equal(frameLayout(game).hole?.width, 1408);
   assert.equal(frameLayout(game).hole?.height, 792);
-  assert.deepEqual(panelMotion(game), {strokeSpeed: 213.3, fillSpeed: 0});
+  assert.deepEqual(panelMotion(game), {strokeSpeed: 233, fillSpeed: 0});
 });

@@ -22,7 +22,9 @@ The coordinates below are source coordinates before transparent padding, from `S
 | Conversation index | 1506 | 40 | 364 × 990 |
 | Three event labels | 40, 529, 1018 | 920 | 456 × 112 |
 
-The video frame ends at x = 1474 in the grid, flush with the third label. Its clear window still ends at x = 1460. Only the right bezel of this size is 8 px narrower than the shared shadow allowance. The plain cut has no lettering. Printed rectangular frames carry a play key, PLAY or CAM and the five stripes. Both cuts have smooth edges and a single moving read head. Round frames have three moving pink markers in the standard cut and one in the plain cut. Neither the case nor the cassette label carries a product name.
+Rectangular camera cases extend 12 px past both sides of the window. The game frame alone extends 14 px on the right to meet the third label at x = 1474. Its clear window still ends at x = 1460. Printed rectangular frames carry a play key, PLAY or CAM and five stripes with matching outside margins. The plain cut has no lettering. Both cuts have smooth edges and a single read head that travels between matching 18 px insets. Round frames have three moving pink markers in the standard cut and one in the plain cut. Neither the case nor the cassette label carries a product name.
+
+In both chat cuts the title area runs from y = 15 to 98 and the message area starts at y = 119, measured from the top of the box before bleed. The bottom 56 px remain clear for the footer.
 
 The matching browser sources include their own graphics. Use either the browser source or the blank skin at each position. The index widget includes the 10 px case shadow to the right and below its box. Use 374 × 720 or 374 × 1000 for the browser layer. Place the optional matching goal layer directly over it with **Leave room for a goal** and **Place inside chat** enabled.
 

@@ -27,8 +27,8 @@ test('Tape Club stock, face, window and read head', () => {
   assert.equal(new Set(Object.values(colors)).size, 6);
   assert.deepEqual(windowOf({...base, fit: 'window'}), {x: 0, y: 0, ...size, radius: 0});
   const window = frameArt('small', {...base, width: 340, height: 192, fit: 'window'}, 0);
-  assert.ok(window.includes('M0.5 0.5H373.5V255.5H0.5Z M12 42h340v192h-340Z'));
-  assert.deepEqual(chatText({width: 364, height: 710}), {x: 21, y: 151, width: 322, height: 503});
+  assert.ok(window.includes('M0.5 0.5H363.5V255.5H0.5Z M12 42h340v192h-340Z'));
+  assert.deepEqual(chatText({width: 364, height: 710}), {x: 21, y: 119, width: 322, height: 535});
   assert.deepEqual(blockText(base), {x: 30, y: 48, width: 400, height: 40});
   assert.deepEqual(alertText({width: 830, height: 140}, true), {x: 26, y: 13, width: 600, height: 109});
   assert.deepEqual(alertText(size, true), {x: 26, y: 13, width: 365, height: 81});
@@ -52,7 +52,7 @@ test('Tape Club stock, face, window and read head', () => {
 test('Tape Club screens at rest, in motion and at ejection', () => {
   const shots = scenes.flatMap(s => [0, .171, .711, .81, .94].map(t => sceneAt(s, t, 721)));
   assert.notEqual(sceneAt('feature', .171, 809), shots[6]);
-  inspect('screens', shots, '6cac613eaa798ca27fb1');
+  inspect('screens', shots, '57815a103435a328e454');
 });
 
 test('Tape Club parts, both cuts and all six inserts', () => {
@@ -72,7 +72,21 @@ test('Tape Club parts, both cuts and all six inserts', () => {
     drawings.push(...eventIndex.map(kind => alertArt('insert', {width: 830, height: 140}, kind, t, 5)));
     for (const item of ['cassette', 'transport', 'mark'] as const) drawings.push(stickerArt('decal', item, t));
   }
-  inspect('hardware', drawings, '869defbef1011b1ac0e8');
+  inspect('hardware', drawings, 'f6596b106708d562f7ab');
+});
+
+test('The five stripes stay centered on the cassette plate, including the sticker', () => {
+  const mark = speedMark(0, 0);
+  assert.ok(mark.includes('skewX(-32)'));
+  for (const [i, color] of lanes.entries()) {
+    assert.ok(mark.includes(`x="${15 * i}" y="0" width="13" height="17" rx="0" fill="${color}"`));
+  }
+  // Include the skew overhang on the left when matching the center of the 329 × 38 plate.
+  const centerOffset = (73 - 17 * Math.tan(32 * Math.PI / 180)) / 2;
+  const centered = speedMark(465.5 - 1.2 * centerOffset, 466 - 1.2 * 8.5, 1.2);
+  assert.ok(stickerArt('stock', 'cassette', 0).includes(centered));
+  for (const scene of scenes.filter(s => s !== 'signal')) assert.ok(sceneAt(scene, 0, 721).includes(centered), scene);
+  assert.ok(blockArt('card', {...base, width: 640, height: 360}, .5, 12).includes(speedMark(33, 21)));
 });
 
 test('Event stock leaves the left edge for the viewer, and uses exactly one small stamp', () => {
@@ -128,12 +142,11 @@ test('Smooth stock has no grilles, scales, barcodes or decorative lettering', ()
     smooth(clean);
     smooth(art, label(width >= 1160 ? 'play' : 'capture', 45, 28, 18, P.cream));
     assert.ok(art.includes(icon('play', 25, 21, .62, P.sky)));
-    assert.ok(art.includes(speedMark(frameWidth(frame) - 116, 13)));
     for (const drawing of [clean, art]) {
       assert.doesNotMatch(drawing, /width="182" height="28"/);
       assert.equal(drawing.split('data-track=').length - 1, 1);
     }
-    assert.equal(frameWidth(frame), fit === 'screen' ? width : width === 1408 ? 1434 : 374);
+    assert.equal(frameWidth(frame), fit === 'screen' ? width : width === 1408 ? 1434 : 364);
     assert.ok(art.includes('M0.5 0.5H' + (frameWidth(frame) - .5)));
   }
   for (const ornaments of ['none', 'tape'] as const) {

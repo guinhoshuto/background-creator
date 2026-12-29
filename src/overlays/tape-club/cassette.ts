@@ -54,7 +54,7 @@ export const cassette = (id: string, turn: number, state: Transport = 'play') =>
     key(158, 0) + key(777, 1) +
     cassetteLabel(id, state) +
     box(52, 439, 827, 55, '#0b0a13', 7) + box(55, 443, 821, 48, '#292834', 5) +
-    box(301, 447, 329, 38, '#414051', 4) + speedMark(325, 456, 1.2) +
+    box(301, 447, 329, 38, '#414051', 4) + speedMark(301 + 329 / 2, 447 + 38 / 2, 1.2, 'center') +
     screw(26, 467, 1.6) + screw(909, 467, 1.6);
 };
 

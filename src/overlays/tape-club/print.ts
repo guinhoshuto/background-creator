@@ -53,8 +53,16 @@ export const stripes = (x: number, y: number, length: number, unit: number, turn
     return paint;
   }).join(''), 1, turn);
 };
-export const speedMark = (x: number, y: number, k = 1) => at(x, y,
-  transform('skewX(-32)', lanes.map((c, i) => box(15 * i, 0, 13, 17, c)).join('')), k);
+const pitch = 15, stripeWidth = 13, stripeHeight = 17, skew = -32;
+const right = (lanes.length - 1) * pitch + stripeWidth;
+// The last stripe ends at the top right. The first one leans past the origin at the bottom.
+const left = stripeHeight * Math.tan(skew * Math.PI / 180);
+export const speedMark = (x: number, y: number, k = 1, anchor: 'origin' | 'right' | 'center' = 'origin') => {
+  const dx = anchor === 'right' ? right : anchor === 'center' ? (left + right) / 2 : 0;
+  const dy = anchor === 'center' ? stripeHeight / 2 : 0;
+  return at(x - k * dx, y - k * dy, transform('skewX(' + skew + ')',
+    lanes.map((c, i) => box(pitch * i, 0, stripeWidth, stripeHeight, c)).join('')), k);
+};
 export const screw = (x: number, y: number, k: number) => at(x, y,
   circle(0, 1, 5.4, '#655f71') + circle(0, 0, 5, P.black) + circle(0, 0, 3.5, '#888191') +
   line('M-2.6 0H2.6M0 -2.6V2.6', P.ink, 1.6), k, -16);

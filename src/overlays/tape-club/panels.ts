@@ -18,14 +18,15 @@ export const readHead = (x: number, y: number, length: number, t: number, color:
   line(`M${x} ${y}h${length}`, color, 3,
     ` data-track="${length}" pathLength="100" stroke-dasharray="8 92" stroke-dashoffset="${n(-200 * t)}"`);
 
-export const chatText = ({width, height}: Box) => ({x: 21, y: 151, width: width - 42, height: height - 207});
+const chatRailY = 114, chatTextY = chatRailY + 5;
+export const chatText = ({width, height}: Box) => ({x: 21, y: chatTextY, width: width - 42, height: height - 56 - chatTextY});
 export const chatArt = (id: string, {width: w, height: h, ornaments}: Panel, t: number) => {
   const loose = ornaments === 'tape';
   return defs(id) + box(2, 3, w + 8, h + 7, black, 9) + box(3, 3, w + 3, h + 2, P.shell, 8) +
     box(1.5, 1.5, w - 3, h - 3, cream, 6, edge(ink, 3)) + box(4, 4, w - 8, h - 8, url(id + 'dot'), 5) +
     box(7, 7, w - 14, 99, ink, 4) +
     (loose ? clip(id + '-stripes', box(w - 163, 7, 156, 99, 'white', 3), stripes(w - 181, 116, 237, 13)) : '') +
-    box(21, 145, w - 42, 2.4, ink) + readHead(21, 146, w - 42, t, pink) +
+    box(21, chatRailY - 1, w - 42, 2.4, ink) + readHead(21, chatRailY, w - 42, t, pink) +
     box(21, h - 49, w - 42, 2, ink) +
     (loose ? icon('forward', w - 40, h - 26, 1.05, ink) :
       icon('play', w - 34, h - 26, .76, ink));
@@ -114,10 +115,13 @@ export const windowOf = ({width: w, height: h, fit, shape}: Frame) => {
   return {x: screen ? 16 : 0, y: screen ? 44 : 0, width: w - (screen ? 32 : 0), height: h - (screen ? 64 : 0), radius: shape === 'circle' ? w / 2 : 0};
 };
 
-// The grid reserves 8 px of shadow after its last bar. These labels end at
-// the box edge, so shorten only the game casing, never the capture opening.
+// Window cases have 12 px sides. Only the grid's game case extends another
+// 2 px on the right to meet the last event label at x = 1474.
 export const frameWidth = ({fit, width, height}: Frame) =>
-  fit === 'screen' ? width : width + (width === 1408 && height === 792 ? 26 : 34);
+  fit === 'screen' ? width : width + (width === 1408 && height === 792 ? 26 : 24);
+
+const trackInset = 18;
+export const frameTrackLength = (w: number) => w - 2 * trackInset;
 
 export const frameArt = (id: string, b: Frame, t: number) => {
   const {width, height, shape, ornaments, fit} = b;
@@ -138,11 +142,13 @@ export const frameArt = (id: string, b: Frame, t: number) => {
   const bezel = surround(.5, black) + surround(2, url(id + 'rim')) + surround(4, url(id + 'case')) +
     box(x - 3.5, y - 3.5, ww + 7, wh + 7, 'none', 0, edge('#dfd7ec', 2.8)) +
     box(x - 1, y - 1, ww + 2, wh + 2, 'none', 0, edge(black, 2));
+  // The play path starts ten local units to the left of its anchor.
+  const playX = 25, playScale = .62, inset = playX - 10 * playScale;
   const top = loose
-    ? icon('play', 25, 21, .62, sky) + label(main ? 'play' : 'capture', 45, 28, 18, cream) + speedMark(w - 116, 13)
+    ? icon('play', playX, 21, playScale, sky) + label(main ? 'play' : 'capture', 45, 28, 18, cream) + speedMark(w - inset, 13, 1, 'right')
     : screw(22, 21, 1) + screw(w - 22, 21, 1);
   return defs(id) + at(screen ? 0 : -12, screen ? 0 : -42, bezel + top +
-    readHead(18, h - 12, w - 154, t, sky));
+    readHead(trackInset, h - 12, frameTrackLength(w), t, sky));
 };
 
 export const stickerArt = (id: string, item: 'cassette' | 'mark' | 'transport', t: number) => {
