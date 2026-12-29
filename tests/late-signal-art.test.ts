@@ -19,7 +19,9 @@ test('Late Signal: inspect the carrier, the glass, the station signs and every r
     assert.equal(transport(clock).speed,18);
     assert.equal(signal.opacity,1);
     for(const frame of [screenArt(1920,1080,clock),screenArt(1080,1920,clock)]){
-      assert.equal(frame.match(/opacity="0\.86"/g)?.length,4);
+      const sides = [...frame.matchAll(/opacity="([0-9.]+)"/g)].map(m=>Number(m[1]));
+      assert.equal(sides.length,4);
+      assert.ok(sides.every(a=>a===sides[0] && a>=0.688 && a<=0.86));
     }
     return digest(
       receiverArt('desk',signal,'#171A15'),receiverArt('desk',signal,sand),receiverArt('station',signal,'#1E201C'),
@@ -36,12 +38,12 @@ test('Late Signal: inspect the carrier, the glass, the station signs and every r
     );
   });
   assert.deepEqual(signatures,[
-    '0fa419f957ee88360342b49b151491e59819285fc2e6ca579a52c853103b98c5',
-    '61694d5435481db1efe6b7fe256095553d2b86396100c3691d57ae7bc8bd6947',
-    'b3362c76eacba55610f67697c84aec1238f0aebc73cb0812a73a42a64ee80161',
-    'c395ec72de46242891cf3c0f81072b5e5b254675fed551ba1dd72ce9eb543f77',
-    '93e127504f976f23f49b9bbb1d0542aa537229d4a48d053fa22359556f0f6ebe',
-    '471be1f4ac931631efb52192f18cf8b4c46d95d1ec84c81133ead49da52ebee2',
+    '318f685d7e5cf661b5af18a3064ff96fa3b7748dee35f27eecca0f2b98be6fdb',
+    '3fbaef0b86577376ff2e02d343b3a091f91cb639fcd8d215a95918832eab7c71',
+    'bd2b4128e4f98ccf2f775f9ad4173b7c375e101c9bcc15b91869f94f689e0318',
+    'aa2c4fe695d4927e6b158fccd56e9b182b1976a01534a039c87ea890d4050c03',
+    '94013600c0f82c098ef5f9707fc9d62459185f5cba9120c01f0d2a5807a7d38d',
+    'e23518b7eaa57ab92f44868616ae2ef33125367f0e9f307bf5a79e00df7e23a8',
   ]);
 });
 
@@ -60,16 +62,20 @@ test('The ticket and receipt use the same one-ink signs and count a year without
   assert.ok(ticketArt(456,112,true,'live','subscriber').includes(seal('subscriber',44,amber,0)));
 });
 
-test('The camera label is self contained and leaves the game heading clear', () => {
+test('The camera label and the wider game label keep only the printed tag, dial and lamp', () => {
   const clock={frame:7,frames:720,seconds:12};
-  const splice='<svg x="40" y="-28" width="51"';
   for(const width of [340,360,400,480,640,960,1198,1200,1408,1440]){
-    assert.equal(windowArt(width,360,true,clock).includes(splice),width<1200);
-    assert.equal(windowArt(width,360,false,clock).includes(splice),false);
+    const art=windowArt(width,360,true,clock);
+    assert.ok(art.includes('x="-8" y="-38" width="'+(width<1200?109:210)+'" height="30" fill="#E4D3A9"'));
+    assert.equal(art.match(/l15 -15/g)?.length,4);
+    assert.doesNotMatch(art,/<svg|l16 -16|width="4" height="24"/);
+    assert.match(art,/M0 0v13M6 0v6/);
+    assert.ok(art.includes('cx="'+(width-16)+'" cy="-23" r="6" fill="#FFB341"'));
+    assert.doesNotMatch(windowArt(width,360,false,clock),/<circle|<svg|l15 -15|M0 0v13/);
   }
   const chat=chatArt(364,710,true,'live');
-  assert.match(chat,/data-needle="12"/);
-  assert.match(chat,/data-feed=/);
+  assert.doesNotMatch(chat,/data-(needle|feed)/);
   assert.match(chat,/data-lamp=/);
+  assert.doesNotMatch(ticketArt(456,112,true,'live','subscriber'),/data-feed=|l10 -10/);
   assert.doesNotMatch(chatArt(364,710,true,clock),/data-(needle|feed|lamp)/);
 });

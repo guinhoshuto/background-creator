@@ -4,10 +4,9 @@ import {baseBackgroundSchema} from '../../settings';
 import {getSize} from '../../sizes';
 import {
   FRAME_FITS, getBoxCanvas, guidesField, inscribedRect, overlayBoxFields, refineCanvas,
-  refineShape, reportSpeed, roundRect, shapeField, type AssetLayout, type AssetMotion, type Rect,
+  refineShape, roundRect, shapeField, type AssetLayout, type AssetMotion, type Rect,
 } from '../shared';
 import {inFile, refineArea, refineReach} from '../corner-store/layout';
-import {transport} from './radio';
 import {chatHeader, drop, head, rail, rim, ticketStub} from './tape';
 
 const fields = (kind: 'chat' | 'block' | 'border') => {
@@ -19,7 +18,7 @@ const fields = (kind: 'chat' | 'block' | 'border') => {
     backgroundColor: baseBackgroundSchema.shape.backgroundColor.default('#171A15'),
     ...overlayBoxFields({width, height, bleed}),
     guides: guidesField(),
-    ornaments: z.enum(['radio','none']).describe('Receiver dials and station stamp or a plain roll of tape').default('radio'),
+    ornaments: z.enum(['radio','none']).describe('Receiver details or a plain case').default('radio'),
     ornamentOpenSides: z.array(z.enum(['left','top','right','bottom'])).max(4)
       .describe('Sides on the outer grid margin. All versions keep the same narrow edge').default([]),
   };
@@ -110,11 +109,5 @@ export const frameSchema = frameFields.superRefine((p,ctx) => {
   checkBleed(p,layout.outset,ctx);
 });
 
-export const motion = (p: Chat | Block | Frame): AssetMotion => {
-  if ('mask' in p && p.mask) return {strokeSpeed:0,fillSpeed:0};
-  const {speed} = transport({frame:0,frames:1,seconds:p.durationSeconds});
-  const round = 'shape' in p && p.shape === 'circle';
-  const length = Math.PI * (p.width + ('fit' in p ? rim : -rim));
-  const factor = round ? length / (72*Math.max(4,Math.round(length/72))) : 1;
-  return {strokeSpeed:reportSpeed(speed*factor),fillSpeed:0};
-};
+// Ink and selectors animate in place. No stroke or fill travels along the contour.
+export const motion = (): AssetMotion => ({strokeSpeed:0,fillSpeed:0});

@@ -7,7 +7,7 @@ import {getLateSignalScene, lateSignalLoopSchema} from '../src/backgrounds/LateS
 import {receiverArt} from '../src/backgrounds/late-signal/art';
 import {receiverAt} from '../src/overlays/late-signal';
 import {blockLayout, blockSchema, chatLayout, chatSchema, frameLayout, frameSchema, maskFor, motion} from '../src/overlays/late-signal/layout';
-import {advance, pitch, transport} from '../src/overlays/late-signal/radio';
+import {advance, pitch, printLevel, transport} from '../src/overlays/late-signal/radio';
 import {seal} from '../src/overlays/late-signal/tape';
 import {rectContains} from '../src/overlays/shared/geometry';
 import {getSize, sizeProps} from '../src/sizes';
@@ -15,6 +15,11 @@ import {STREAM_LAYOUT_16X9} from '../src/stream-grid';
 
 const plan = planPack(parsePackManifest(JSON.parse(readFileSync('packs/late-signal.json','utf8'))),realPackDeps);
 const timed = (frame: number) => ({frame, frames:720, seconds:12});
+const overlays = plan.filter(f => f.kind!=='background' && f.role!=='mask' && f.format==='webm');
+const parsed = (f: typeof plan[number]) => {
+  const schema = f.kind==='border'?frameSchema:f.kind==='chat'?chatSchema:blockSchema;
+  return schema.strict().parse(f.exportProps);
+};
 
 test('Late Signal: the desk leads the live grid and only round cameras need the one mask', () => {
   assert.equal(plan.length,125);
@@ -26,22 +31,70 @@ test('Late Signal: the desk leads the live grid and only round cameras need the 
   assert.equal(job.stills.length,62);
   assert.ok(job.mockups?.some(m => m.layers.some(p => p.x===STREAM_LAYOUT_16X9.cam.box.x && p.y===STREAM_LAYOUT_16X9.cam.box.y)));
   for (const f of plan.filter(f=>f.kind!=='background' && f.role!=='mask')) {
-    const schema = f.kind==='border'?frameSchema:f.kind==='chat'?chatSchema:blockSchema;
-    const p = schema.strict().parse(f.exportProps);
+    const p = parsed(f);
     const layout = f.kind === 'border' ? frameLayout(frameSchema.parse(p))
       : f.kind === 'block' ? blockLayout(blockSchema.parse(p)) : chatLayout(p);
     assert.ok(layout.outset<=p.bleed && rectContains(layout.box,layout.content),f.output);
     assert.equal(p.ornaments,f.output.includes('-plain.')?'none':'radio');
     assert.equal(p.transparent,true);
     assert.equal(p.durationSeconds,12);
-    assert.ok(Math.abs(motion(p).strokeSpeed-18)<3);
+    assert.deepEqual(motion(),{strokeSpeed:0,fillSpeed:0});
     const draw = (frame:number) => receiverAt(p,timed(frame));
     const zero = draw(0);
     assert.equal(draw(720),zero);
     assert.equal(draw(-1),draw(719));
-    assert.notEqual(draw(10),zero);
+    assert.notEqual(draw(180),zero,f.output);
     assert.doesNotMatch(zero,/NaN|Infinity|undefined|mix-blend-mode/);
   }
+});
+
+test('Late Signal: no perforation rows on either background or any shipped overlay', () => {
+  // Count the actual SVG primitives, including transformed circles on a round rim.
+  // A strip drawn inline must also fail, even without a nested SVG or a feed hook.
+  const check = (art:string, circles:number, label:string) => {
+    assert.doesNotMatch(art,/<svg\b|data-feed=/,label);
+    assert.equal(art.match(/<circle\b/g)?.length ?? 0,circles,label);
+  };
+  for (const frame of [0,137,719]) {
+    for (const file of plan.filter(f=>f.kind==='background' && f.format==='webm')) {
+      const p = lateSignalLoopSchema.parse(file.exportProps);
+      const signal = getLateSignalScene(p,frame,720)[0]!;
+      // Station has one glass clip, one case, the sun and four concentric mast lights.
+      check(receiverArt(p.scene,signal,p.backgroundColor),p.scene==='desk'?0:7,file.output);
+    }
+    for (const file of overlays) {
+      const p = parsed(file);
+      const round = 'shape' in p && p.shape==='circle';
+      // Three rim strokes, plus a solid centre only for a text box. Elsewhere a
+      // lamp or a call sign has three circles. Only a decorated chat has both.
+      const circles = round ? (file.kind==='block'?4:3)
+        : p.ornaments==='none' ? 0 : file.kind==='chat' ? 6 : 3;
+      check(receiverAt(p,timed(frame)),circles,file.output);
+    }
+  }
+});
+
+test('Late Signal: plain twins remain visibly distinct at rest and across the tuning cycle', () => {
+  const decorated = overlays.filter(f=>!f.variant);
+  assert.equal(decorated.length,29);
+  for (const file of decorated) {
+    const twin = overlays.find(f=>f.variant==='plain' && f.size===file.size && f.kind===file.kind);
+    assert.ok(twin,file.output);
+    assert.deepEqual(twin.canvas,file.canvas);
+    for (const frame of [0,90,180]) {
+      assert.notEqual(receiverAt(parsed(file),timed(frame)),receiverAt(parsed(twin),timed(frame)),file.output);
+    }
+  }
+});
+
+test('Late Signal: ink level follows the six-second tuner and meets the seam at rest', () => {
+  const level = (frame:number) => printLevel(transport(timed(frame)).tune);
+  assert.equal(printLevel('live'),1);
+  for (const [frame,expected] of [[0,1],[90,0.9],[180,0.8],[270,0.9],[360,1],[720,1]]) {
+    assert.ok(Math.abs(level(frame)-expected) < 1e-12);
+  }
+  assert.ok(Math.abs(level(719)-level(1)) < 1e-12);
+  assert.ok(Math.abs(level(1)-level(0)) < 0.00002);
 });
 
 test('Late Signal: the transparent window is exactly the box and every exposed edge fits', () => {
@@ -70,7 +123,7 @@ test('Late Signal: the transparent window is exactly the box and every exposed e
   assert.ok(content.height >= 620);
 });
 
-test('Late Signal: three eased pulls, first derivative zero at the join, same pitch at every rate', () => {
+test('Late Signal: the shared browser feed stays periodic and both receiver backgrounds animate', () => {
   assert.equal(pitch,18);
   assert.equal(advance(0),0);
   assert.equal(advance(1),1);

@@ -1,13 +1,13 @@
 import {turnOf, wholeCycles} from '../../overlays/corner-store/motion';
 import {
-  amber, at, bed, brass, coal, deep, dial, disc, group, ink, light, line, outline, path, q, rect, sand, series, slashes, tape,
+  amber, at, bed, brass, coal, deep, disc, group, ink, light, line, outline, path, printLevel, q, rect, sand, series, slashes,
   transport, type Clock,
 } from '../../overlays/late-signal/radio';
 
 export const receiverSignal = (clock: Clock, seed: number) => {
-  const {shift, tune} = transport(clock);
+  const {tune} = transport(clock);
   const phase = 2 * Math.PI * (turnOf(clock, wholeCycles(clock, 3)) + seed / 31);
-  return {type: 'receiver', opacity: 1, shift, tune, x: Math.cos(phase), y: Math.sin(phase)};
+  return {type: 'receiver', opacity: 1, tune, x: Math.cos(phase), y: Math.sin(phase)};
 };
 type Signal = ReturnType<typeof receiverSignal>;
 
@@ -18,24 +18,11 @@ const radial = (r: number, angle: number) => {
 const arc = (r: number, start: number, end: number) =>
   'M'+radial(r,start)+'A'+r+' '+r+' 0 '+(end-start>180?1:0)+' 1 '+radial(r,end);
 const pivot = (angle: number, s: string) => group('rotate('+q(angle)+')',s);
-const bullsEye = (x: number, y: number, c: string) =>
-  at(x, y, path('M-11 0H11M0 -11V11',c,2)+rect(-2,-2,4,4,c));
-
-const paper = (night: boolean) => {
+const paper = (night: boolean, level = 1) => {
   const c = night ? sand : ink;
   return '<defs><pattern id="rx-grid" width="96" height="96" patternUnits="userSpaceOnUse">'+
     path(series(6,i => 'M'+(i*16+0.5)+' 0v96M0 '+(i*16+0.5)+'h96'),c,1,night?0.06:0.14)+
-    rect(0,0,3,3,c,0.25)+'</pattern></defs>'+rect(0,0,1920,1080,'url(#rx-grid)');
-};
-const desk = ({shift,tune,x}: Signal, night: boolean) => {
-  const c = night ? brass : ink;
-  const marks = series(60, i => line(i%4?14:8,60+i*16,23,60+i*16,c,i%4?1:3,0.8));
-  return paper(night)+marks+group('translate(1920 0) scale(-1 1)',marks)
-    +[12,1058].map((y,i)=>at(40,y,
-      tape(0,0,1820,shift,c,3)+rect(48+Math.round(tune*70)*24,2,36,6,night?amber:ink,0.8+0.16*x)+
-      rect(1824,0,12,10,i?c:amber))).join('')
-    +line(1494,40,1494,1040,c,1,0.65)+line(40,908,1482,908,c,1,0.65)
-    +bullsEye(1494,908,c);
+    rect(0,0,3,3,c,0.25)+'</pattern></defs>'+rect(0,0,1920,1080,'url(#rx-grid)',level);
 };
 
 // One rigid mast built out from the same pair of legs at each cross member.
@@ -91,7 +78,6 @@ const transmission = ({x,y}: Signal) => {
 const scope = (s: Signal) => {
   const upper = path(arc(311,-139,139),brass,2)+path(arc(338,-132,132),brass,1)
     +series(121,i=>pivot((i-60)*2.25,rect(-1.5,-333,3,i%10?i%5?9:16:23,i%10?brass:light)))
-    +series(13,i=>pivot((i-6)*22.5,rect(-3,-349,6,6,amber)))
     +pivot(-112+224*s.tune, path('M0 -292L-12 -320H12Z',amber)+rect(-3,-359,6,49,amber))
     +path(arc(301,-180,180-0.01),sand,2);
   const sky = '<defs><clipPath id="rx-glass"><circle r="282"/></clipPath>'+
@@ -100,25 +86,12 @@ const scope = (s: Signal) => {
     +rect(-282,-136,564,20,light,0.2)+rect(-282,1,564,86,deep,0.25)
     +path('M-282 -110H282M-282 -100H282M-282 -90H282M-282 -80H282',bed,2,0.22);
   const lands = sun+transmission(s)+ridge()+tower((1+s.x)/2)+foreground()+rect(-282,-282,564,564,'url(#rx-raster)');
-  const plate = rect(-164,215,328,70,bed)+outline(-163,216,326,68,sand,2)
-    +slashes(-143,238,5,25,amber,9)+dial(-62,241,132,s.tune)+holePair();
-  return sky+disc(0,0,301,coal)+upper+'<g clip-path="url(#rx-glass)">'+lands+'</g>'+plate;
-};
-const holePair = () => disc(103,250,10,brass)+disc(135,250,10,amber);
-
-// The only waveform is on the return monitor, with a probe reading the live trace.
-const monitor = ({x,y,tune}: Signal) => {
-  const h = (i: number) => q(5 + 49 * Math.pow(Math.sin(i*0.162),2) *
-    (0.68 + 0.28*(x*Math.cos(i*0.4)+y*Math.sin(i*0.4))));
-  return outline(0,0,224,82,brass)+series(50,i=>rect(12+i*4,41-h(i)/2,2,h(i),amber))
-    +line(11,41,213,41,sand,1,0.6)+rect(12+tune*198,8,2,66,light);
+  return sky+disc(0,0,301,coal)+upper+'<g clip-path="url(#rx-glass)">'+lands+'</g>';
 };
 
 export const receiverArt = (scene: 'desk' | 'station', s: Signal, background: string) => {
-  if (scene === 'desk') return desk(s,background !== sand);
-  return paper(true)+tape(70,20,1780,s.shift,sand)+tape(70,1050,1780,s.shift,sand)
+  if (scene === 'desk') return paper(background !== sand, printLevel(s.tune));
+  return paper(true)
     +outline(50,50,1820,980,sand,2)+rect(50,50,1820,73,sand)+slashes(76,66,7,41,ink,10)
-    +line(93,862,1824,862,sand,2)+at(98,907,monitor(s))
-    +line(891,497,1815,497,brass,1,0.7)+bullsEye(918,497,amber)+bullsEye(1788,497,amber)
-    +at(1353,511,scope(s))+slashes(931,765,6,24,brass,9)+slashes(1695,765,6,24,brass,9);
+    +line(93,862,1824,862,sand,2)+at(1353,511,scope(s));
 };

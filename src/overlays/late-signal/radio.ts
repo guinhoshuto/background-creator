@@ -45,9 +45,14 @@ export const transport = (clock: Clock) => {
   return {shift: advance(feed.offset / pitch) * pitch, speed: feed.speed, tune: (1 - Math.cos(seek)) / 2};
 };
 
-// The mouth of the transport clips both ends of the strip. One extra hole enters as the last leaves.
 // A live mounting starts at frame zero. Only the indicated groups move afterwards.
 export type Position = number | 'live';
+
+// Vary the existing ink with the six-second tuning cycle, including on plain pieces.
+export const printLevel = (tune: Position) => tune === 'live' ? 1 : 1 - 0.2 * tune;
+
+// Kept for browser sources that still use the paper feed. No kit piece draws this strip.
+// The mouth of the transport clips both ends of the strip. One extra hole enters as the last leaves.
 export const tape = (x: number, y: number, w: number, shift: Position, c: string, radius = 3) => {
   const holes = (offset: number) => holeRow(offset - pitch,5,Math.ceil(w / pitch) + 2,c,radius);
   return '<svg x="'+x+'" y="'+y+'" width="'+w+'" height="10" overflow="hidden">'+

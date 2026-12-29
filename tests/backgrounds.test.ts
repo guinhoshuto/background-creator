@@ -72,8 +72,6 @@ const scenes: {
     id: 'LateSignalLoop',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getLateSignalScene(lateSignalLoopSchema.parse(input), frame, length),
-    // One pitch re-enters the tape slot, checked on both sides in late-signal.test.ts.
-    seamExempt: (_, key) => key === 'shift',
   },
   {
     // The seal turns once a loop, so its angle starts over; its speed is checked with the belt's.
