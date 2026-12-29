@@ -6,7 +6,7 @@ import {background, solar, surveyScene} from '../src/overlays/sun-survey/horizon
 
 // The widgets also use the captionless and shadowless states and drive the disc by time remaining.
 // Freeze the actual drawing, not just its props. The mask, sizes and content contract have separate tests.
-test('Sun Survey: approved print, staff, event alphabet and altitude readings', () => {
+test('Paper Dunes: approved print, staff, event alphabet and altitude readings', () => {
   assert.equal(ledger(456, 112), ledger(456, 112, 4, paper));
   const negative = surveyScene({seed: -7}, 0, 720)[0]!;
   assert.equal(negative.opacity, 1);
@@ -33,7 +33,7 @@ test('Sun Survey: approved print, staff, event alphabet and altitude readings', 
   assert.equal(digest.digest('hex'), '6638ec5faa97373a40158c136e941a2772ae20cc6418b84e0ec7dde83bc37626');
 });
 
-test('Sun Survey: the cuts hold their elevation until the disc clears the crest', () => {
+test('Paper Dunes: the cuts hold their elevation until the disc clears the crest', () => {
   const reading = surveyScene({seed: 1}, 0, 720)[0]!;
   for (const elevation of [0, 0.5, 1]) {
     const loop = solar({...reading, elevation});
@@ -51,7 +51,7 @@ test('Sun Survey: the cuts hold their elevation until the disc clears the crest'
   assert.match(solar(reading, 1), /<rect/);
 });
 
-test('Sun Survey: only tall rectangular blocks put the mark on the first line', () => {
+test('Paper Dunes: only tall rectangular blocks put the mark on the first line', () => {
   for (const [w, h] of [[640, 360], [480, 480], [480, 720]] as const) {
     assert.match(block(w, h, 0, true, false), /translate\(42 42\)/);
     assert.doesNotMatch(block(w, h, 0, false, false), /translate\(42 42\)/);
@@ -59,7 +59,7 @@ test('Sun Survey: only tall rectangular blocks put the mark on the first line', 
   assert.match(block(1200, 240, 0, true, false), /translate\(42 117\)/);
 });
 
-test('Sun Survey: the disc clears the crest at both polarities of the live mark', () => {
+test('Paper Dunes: the disc clears the crest at both polarities of the live mark', () => {
   for (const color of [ink, paper]) {
     const graphic = mark(color);
     const points = [...graphic.matchAll(/<circle cx="(-?\d+)" cy="(-?\d+)" r="([\d.]+)" fill="([^"]+)"/g)];
@@ -79,7 +79,7 @@ test('Sun Survey: the disc clears the crest at both polarities of the live mark'
   assert.ok(!block(456, 112, 0, false, false).includes(mark(ink)));
 });
 
-test('Sun Survey: only the horizon has a coloured sun. Live ornaments and chat are neutral even on first draw', () => {
+test('Paper Dunes: only the horizon has a coloured sun. Live ornaments and chat are neutral even on first draw', () => {
   const first = surveyScene({seed: 2}, 0, 720)[0]!;
   assert.match(background('horizon', first), new RegExp(rust));
   for (const live of [background('field', first), chat(364, 990, 0, true), block(456, 112, 0, true, false),
@@ -88,7 +88,7 @@ test('Sun Survey: only the horizon has a coloured sun. Live ornaments and chat a
   }
 });
 
-test('Sun Survey: soft ink belongs to the drop edge and the outside rim, never the type or the paper', () => {
+test('Paper Dunes: soft ink belongs to the drop edge and the outside rim, never the type or the paper', () => {
   assert.equal(edgeInk, '#302F28D1');
   for (const decorated of [false, true]) {
     for (const card of [chat(364, 710, 0, decorated), block(456, 112, 0, decorated, false)]) {
@@ -102,7 +102,7 @@ test('Sun Survey: soft ink belongs to the drop edge and the outside rim, never t
   }
 });
 
-test('Sun Survey: subscription slots fill up to twelve, channel roles stay distinct', () => {
+test('Paper Dunes: subscription slots fill up to twelve, channel roles stay distinct', () => {
   for (const amount of [0, 1, 6, 7, 12, 13]) {
     for (const shade of [paper, ink]) {
       const slots = emblem('subscriber', shade, amount);

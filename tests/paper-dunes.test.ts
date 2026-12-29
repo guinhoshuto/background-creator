@@ -8,8 +8,8 @@ import {cycleOf} from '../src/overlays/shared';
 import {sizeProps, sizesForKind} from '../src/sizes';
 import {inkOf} from './helpers/ink';
 
-test('Sun Survey: only the round camera has a mask and all layout pieces have a clean twin', () => {
-  const manifest = parsePackManifest(JSON.parse(readFileSync('packs/sun-survey.json', 'utf8')));
+test('Paper Dunes: only the round camera has a mask and all layout pieces have a clean twin', () => {
+  const manifest = parsePackManifest(JSON.parse(readFileSync('packs/paper-dunes.json', 'utf8')));
   const plan = planPack(manifest, realPackDeps);
   assert.equal(plan.length, 125);
   assert.deepEqual(plan.filter(p => p.format === 'mp4').map(p => p.props.scene), ['field', 'horizon']);
@@ -22,7 +22,7 @@ test('Sun Survey: only the round camera has a mask and all layout pieces have a 
   }
 });
 
-test('Sun Survey: every size keeps its paper in the file, the window clear and the loop exact', () => {
+test('Paper Dunes: every size keeps its paper in the file, the window clear and the loop exact', () => {
   for (const kind of ['chat', 'block', 'border'] as const) {
     for (const size of sizesForKind(kind)) for (const ornaments of [true, false]) {
       const params = {...sizeProps(size), ornaments};
@@ -51,7 +51,7 @@ test('Sun Survey: every size keeps its paper in the file, the window clear and t
   }
 });
 
-test('Sun Survey: wrong bleed, shape and mask combinations give a way out', () => {
+test('Paper Dunes: wrong bleed, shape and mask combinations give a way out', () => {
   assert.throws(() => frameSchema.parse({bleed: 40}), /42 px/);
   assert.throws(() => frameSchema.parse({shape: 'circle'}), /equal/);
   assert.throws(() => frameSchema.parse({mask: true}), /PNG/);

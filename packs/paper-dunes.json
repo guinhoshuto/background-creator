@@ -1,12 +1,12 @@
 {
-  "name": "sun-survey",
+  "name": "paper-dunes",
   "version": 1,
-  "archiveFolder": "Sun Survey",
+  "archiveFolder": "Paper Dunes",
   "profile": "delivery",
   "items": [
     {
       "composition": "SunSurveyLoop",
-      "preset": "sun-survey-field",
+      "preset": "paper-dunes-field",
       "formats": [
         "mp4",
         "png"
@@ -15,7 +15,7 @@
     },
     {
       "composition": "SunSurveyLoop",
-      "preset": "sun-survey-horizon",
+      "preset": "paper-dunes-horizon",
       "formats": [
         "mp4",
         "png"
@@ -24,7 +24,7 @@
     },
     {
       "composition": "SunSurveyChat",
-      "preset": "sun-survey-chat",
+      "preset": "paper-dunes-chat",
       "sizes": [
         "chat-compact",
         "chat-standard",
@@ -41,7 +41,7 @@
     },
     {
       "composition": "SunSurveyChat",
-      "preset": "sun-survey-chat",
+      "preset": "paper-dunes-chat",
       "sizes": [
         "chat-compact",
         "chat-standard",
@@ -62,7 +62,7 @@
     },
     {
       "composition": "SunSurveyBlock",
-      "preset": "sun-survey-block",
+      "preset": "paper-dunes-block",
       "sizes": [
         "label-sm",
         "label",
@@ -83,7 +83,7 @@
     },
     {
       "composition": "SunSurveyBlock",
-      "preset": "sun-survey-block",
+      "preset": "paper-dunes-block",
       "sizes": [
         "label-sm",
         "label",
@@ -108,7 +108,7 @@
     },
     {
       "composition": "SunSurveyFrame",
-      "preset": "sun-survey-frame",
+      "preset": "paper-dunes-frame",
       "sizes": [
         "webcam-16x9",
         "webcam-16x9-lg",
@@ -129,7 +129,7 @@
     },
     {
       "composition": "SunSurveyFrame",
-      "preset": "sun-survey-frame",
+      "preset": "paper-dunes-frame",
       "sizes": [
         "webcam-16x9",
         "webcam-16x9-lg",

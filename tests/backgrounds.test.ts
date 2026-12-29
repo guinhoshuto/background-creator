@@ -669,8 +669,8 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['CornerStoreLoop', 'corner-store-ending.json'],
     ['CutPasteZineLoop', 'cut-paste-zine-table.json'],
     ['CutPasteZineLoop', 'cut-paste-zine-waiting.json'],
-    ['SunSurveyLoop', 'sun-survey-field.json'],
-    ['SunSurveyLoop', 'sun-survey-horizon.json'],
+    ['SunSurveyLoop', 'paper-dunes-field.json'],
+    ['SunSurveyLoop', 'paper-dunes-horizon.json'],
   ];
   for (const entry of Object.values(backgroundCatalog)) {
     assert.deepEqual(entry.schema.parse(entry.defaultProps), entry.defaultProps);
