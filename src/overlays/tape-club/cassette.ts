@@ -42,23 +42,19 @@ export const cassette = (id: string, turn: number, state: Transport = 'play') =>
   const key = (x: number, index: number) => glass(id + '-window' + index, x - 101, 126, 202, 268,
     spool(x + (index ? -11 : 11), 260, 1, turn * (index ? 1.5 : 1), index ? 86 : 129));
   return box(0, d, w, h, black, 13, edge(black, 5)) +
-    box(9, 485, w - 18, 43, '#282432', 9) + box(75, 496, w - 150, 32, url(id + 'grip')) +
+    box(9, 485, w - 18, 43, '#282432', 9) +
     box(0, 0, w, h, url(id + 'case'), 12, edge(black, 6)) +
     box(4, 3, w - 8, h - 6, 'none', 10, edge(url(id + 'rim'), 4)) +
     box(4, 7, w - 8, 78, '#161521', 8) + box(8, 6, w - 16, 70, '#373543', 6) +
     box(13, 11, w - 26, 4, '#817889', 2) +
-    box(28, 24, 879, 38, black, 6) + box(40, 28, 855, 27, url(id + 'grip')) +
     box(411, 23, 113, 39, '#22202a') + path('M443 51L468 30L492 51Z', '#8c8693') +
     line('M8 79H927', black, 7) + line('M11 85H924', '#676476', 2.7) +
     seq(2, i => box(i ? 897 : 8, 76, 30, 26, black, 3) + box(i ? 900 : 11, 79, 24, 15, '#655f6c', 2)) +
     box(29, 99, 877, 323, black, 18) + box(34, 104, 867, 313, '#292735', 14, edge('#5e586a', 2)) +
     key(158, 0) + key(777, 1) +
-    seq(2, i => at(i ? 649 : 270, 144, seq(17, j => box(0, 14 * j, j % 4 ? 7 : 15, j % 4 ? 2 : 4, '#c6b9ad', 1)), 1, 0)) +
     cassetteLabel(id, state) +
     box(52, 439, 827, 55, '#0b0a13', 7) + box(55, 443, 821, 48, '#292834', 5) +
-    box(62, 448, 235, 35, url(id + 'grip'), 3) + box(634, 448, 236, 35, url(id + 'grip'), 3) +
     box(301, 447, 329, 38, '#414051', 4) + speedMark(325, 456, 1.2) +
-    label('speed', 459, 475, 23, cream) +
     screw(26, 467, 1.6) + screw(909, 467, 1.6);
 };
 

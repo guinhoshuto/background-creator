@@ -6,7 +6,7 @@ A channel recorded on a library of video tapes. The full-screen signal, the inde
 
 - `TapeClubLoop` is opaque at 1920 × 1080. The quiet `signal` goes below the live scene. `feature` puts an uncaptioned cassette in the full landscape. The `waiting`, `break` and `ending` versions leave room on the left for a separate playback card, so the channel, language, time and countdown remain editable.
 - `TapeClubFrame` surrounds the source. Rectangular windows have square inside corners. Their contrasting ink and light keylines end at the exact image boundary. A disc mask belongs only to a round camera. Full screens draw inwards with no bleed.
-- `TapeClubChat` has separate title and message boxes, a fixed index rule above the safe area, and a printed footer. `TapeClubBlock` selects a recording label, an index card or a reel by shape and aspect ratio. Its optional arrival includes a transparent lead and tail, so it ships as a video. Reserve the `content` rectangle from the position JSON for viewer data.
+- `TapeClubChat` has separate title and message boxes, a moving read head above the safe area and a transport icon below it. `TapeClubBlock` selects a recording label, an index card or a reel by shape and aspect ratio. Its optional arrival includes a transparent lead and tail, so it ships as a video. Reserve the `content` rectangle from the position JSON for viewer data.
 - `TapeClubSticker` draws a cassette, label or transport keys on a transparent 304 × 304 canvas.
 - Use the `tape` and `none` cuts at the same positions. Only the spare decoration changes. The labels use raspberry for follows, amber for subscriptions and cyan for tips. Gift, cheer and raid have their own icon paths and colors in `src/overlays/tape-club/print.ts`.
 
@@ -22,7 +22,7 @@ The coordinates below are source coordinates before transparent padding, from `S
 | Conversation index | 1506 | 40 | 364 × 990 |
 | Three event labels | 40, 529, 1018 | 920 | 456 × 112 |
 
-The video frame ends at x = 1474 in the grid, flush with the third label. Its clear window still ends at x = 1460. Only the right bezel of this size is 8 px narrower than the shared shadow allowance. The plain cut has no lettering. The printed cut carries a play key and device markings. Neither the case nor the cassette label carries a product name.
+The video frame ends at x = 1474 in the grid, flush with the third label. Its clear window still ends at x = 1460. Only the right bezel of this size is 8 px narrower than the shared shadow allowance. The plain cut has no lettering. Printed rectangular frames carry a play key, PLAY or CAM and the five stripes. Both cuts have smooth edges and a single moving read head. Round frames have three moving pink markers in the standard cut and one in the plain cut. Neither the case nor the cassette label carries a product name.
 
 The matching browser sources include their own graphics. Use either the browser source or the blank skin at each position. The index widget includes the 10 px case shadow to the right and below its box. Use 374 × 720 or 374 × 1000 for the browser layer. Place the optional matching goal layer directly over it with **Leave room for a goal** and **Place inside chat** enabled.
 

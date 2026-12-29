@@ -49,9 +49,7 @@ const sun = (x: number, t: number, seed: number) => {
       circle(0, 0, 613, url('flare')) + circle(0, 0, 398, '#fc7782', alpha(.15)) +
       circle(0, 0, 373, '#fcb472', alpha(.19)) +
       clip('sun', circle(0, 0, 346, 'white'), box(-350, -350, 700, 700, url('apricot')) +
-        seq(7, i => box(-350, -46 + i * 56, 700, 5 + i * 5, '#45194e'))) +
-      // A ticked winding scale, with one active splice, orbits the sun.
-      at(0, 0, seq(100, i => at(0, 0, box(-1.8, -373, 3.6, i % 5 ? 6 : 17, i ? '#ffe6b0' : sky, 1, alpha(i % 5 ? .35 : .82)), 1, i * 3.6)), 1, 360 * t));
+        seq(7, i => box(-350, -46 + i * 56, 700, 5 + i * 5, '#45194e'))));
 };
 
 const mountains = (mirror: boolean) => at(mirror ? 1920 : 0, 0,

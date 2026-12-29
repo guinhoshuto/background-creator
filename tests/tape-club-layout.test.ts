@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
+import {parsePackManifest, planPack, realPackDeps, type PlannedFile} from '../scripts/pack-plan';
+import {tapeClubLoopSchema} from '../src/backgrounds/TapeClubLoop';
+import {sceneAt} from '../src/backgrounds/tape-club/scene';
+import {loopPhase, TAU} from '../src/loop';
 import {getSize, sizeProps, sizesForKind} from '../src/sizes';
-import {frameSchema, frameLayout, maskFor, blockSchema, blockLayout, chatSchema, chatLayout, panelMotion} from '../src/overlays/tape-club/layout';
-import {frameWidth} from '../src/overlays/tape-club/panels';
+import {frameSchema, frameLayout, maskFor, blockSchema, blockLayout, chatSchema, chatLayout, panelMotion, stickerSchema} from '../src/overlays/tape-club/layout';
+import {blockArt, chatArt, frameArt, frameWidth, stickerArt} from '../src/overlays/tape-club/panels';
 import {STREAM_LAYOUT_16X9} from '../src/stream-grid';
 
 test('Tape Club keeps the two grid windows unmasked and at the exact published positions', () => {
@@ -36,8 +41,71 @@ test('Tape Club round cameras alone get cropped masks, every size gets the right
     assert.deepEqual(frameLayout(mask).content, {x: 0, y: 0, width: size.width, height: size.height});
     assert.equal(maskFor(mask), null);
     assert.equal(panelMotion(mask).strokeSpeed, 0);
+    assert.ok(panelMotion(props).strokeSpeed > 0);
+    assert.equal(panelMotion({...props, ornaments: 'none'}).strokeSpeed, panelMotion(props).strokeSpeed);
     assert.equal(frameSchema.safeParse({...mask, bleed: 4}).success, false);
     assert.equal(frameSchema.safeParse({...mask, outputFormat: 'webm'}).success, false);
+  }
+});
+
+const manifest = parsePackManifest(JSON.parse(readFileSync(new URL('../packs/tape-club.json', import.meta.url), 'utf8')));
+const plan = planPack(manifest, realPackDeps);
+
+// Compare the artwork under the same SVG id. A different filename, props object
+// or frame number in the Remotion wrapper cannot count as a visible change.
+const drawing = ({kind, exportProps}: PlannedFile): ((phase: number) => string) => {
+  if (kind === 'background') {
+    const {scene, seed} = tapeClubLoopSchema.parse(exportProps);
+    return t => sceneAt(scene, t, seed);
+  }
+  if (kind === 'sticker') {
+    const {item} = stickerSchema.parse(exportProps);
+    return t => stickerArt('panel', item, t);
+  }
+  if (kind === 'border') {
+    const frame = frameSchema.parse(exportProps);
+    return t => frameArt('panel', frame, t);
+  }
+  if (kind === 'chat') {
+    const chat = chatSchema.parse(exportProps);
+    return t => chatArt('panel', chat, t);
+  }
+  assert.equal(kind, 'block');
+  const block = blockSchema.parse(exportProps);
+  return t => blockArt('panel', block, t, block.durationSeconds);
+};
+
+test('Tape Club ships 31 distinct pairs of regular and plain panels', () => {
+  assert.equal(plan.length, 151);
+  for (const format of ['png', 'webm']) {
+    const panels = plan.filter(file => file.format === format && file.size && !file.role && !file.exportProps.alert);
+    const regular = panels.filter(file => !file.variant?.endsWith('plain'));
+    assert.equal(regular.length, 31);
+    for (const file of regular) {
+      const plainName = file.output.replace('.' + format, '-plain.' + format);
+      const plain = panels.find(other => other.output === plainName);
+      assert.ok(plain, plainName);
+      assert.deepEqual(file.canvas, plain.canvas);
+      assert.notEqual(drawing(file)(0), drawing(plain)(0), plainName);
+    }
+  }
+});
+
+test('Every Tape Club WebM moves throughout its cycle, including the plain rings', () => {
+  const videos = plan.filter(file => file.format === 'webm');
+  assert.equal(videos.length, 78);
+  for (const file of videos) {
+    const draw = drawing(file);
+    assert.equal(file.frames, file.exportProps.alert ? 300 : 720, file.output);
+    // A brief hold is deliberate at the start and end of the five-second alerts.
+    const changes = [0, 0, 0, 0];
+    let previous = draw(0);
+    for (let frame = 1; frame < file.frames; frame++) {
+      const art = draw(loopPhase(frame, file.frames) / TAU);
+      if (art !== previous) changes[Math.floor(4 * frame / file.frames)]++;
+      previous = art;
+    }
+    assert.ok(changes.every(count => count > 0), file.output + ' changes per quarter: ' + changes.join(', '));
   }
 });
 

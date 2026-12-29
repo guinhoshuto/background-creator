@@ -3,8 +3,9 @@ import {createHash} from 'node:crypto';
 import {test} from 'node:test';
 import {sceneAt, scenePose, scenes} from '../src/backgrounds/tape-club/scene';
 import {face} from '../src/overlays/tape-club/cassette';
+import {label} from '../src/overlays/tape-club/lettering';
 import {alertArt, alertPose, alertStamp, alertText, barGeometry, blockArt, blockText, chatArt, chatText, frameArt, frameWidth, stickerArt, windowOf, type Block} from '../src/overlays/tape-club/panels';
-import {colors, eventIndex, icon, lanes, P, stripes} from '../src/overlays/tape-club/print';
+import {colors, eventIndex, icon, lanes, P, speedMark, stripes} from '../src/overlays/tape-club/print';
 
 const size = {width: 456, height: 112};
 const base = {...size, ornaments: 'tape', shape: 'rectangle', tone: 'pink', alert: false} as const;
@@ -51,7 +52,7 @@ test('Tape Club stock, face, window and read head', () => {
 test('Tape Club screens at rest, in motion and at ejection', () => {
   const shots = scenes.flatMap(s => [0, .171, .711, .81, .94].map(t => sceneAt(s, t, 721)));
   assert.notEqual(sceneAt('feature', .171, 809), shots[6]);
-  inspect('screens', shots, 'acf090b7b9597e5d75c1');
+  inspect('screens', shots, '6cac613eaa798ca27fb1');
 });
 
 test('Tape Club parts, both cuts and all six inserts', () => {
@@ -71,7 +72,7 @@ test('Tape Club parts, both cuts and all six inserts', () => {
     drawings.push(...eventIndex.map(kind => alertArt('insert', {width: 830, height: 140}, kind, t, 5)));
     for (const item of ['cassette', 'transport', 'mark'] as const) drawings.push(stickerArt('decal', item, t));
   }
-  inspect('hardware', drawings, '586268116ce5c8101318');
+  inspect('hardware', drawings, '869defbef1011b1ac0e8');
 });
 
 test('Event stock leaves the left edge for the viewer, and uses exactly one small stamp', () => {
@@ -108,26 +109,68 @@ test('The wide insert keeps its amount and stamp 15 pixels inside the diagonal p
   }
 });
 
-test('Plain frames use no text paths. Printed cases and stickers do not carry a channel name', () => {
+test('Smooth stock has no grilles, scales, barcodes or decorative lettering', () => {
+  // Fixed words are outlined glyphs. Remove only the permitted transport legend
+  // before checking for any further paths using currentColor or live text.
+  const smooth = (art: string, legend = '') => {
+    assert.ok(art.includes(legend));
+    const rest = art.replace(legend, '');
+    assert.doesNotMatch(rest, /currentColor|<g color=|<text\b|grip|barcode/i);
+    for (const [, id] of rest.matchAll(/<pattern id="([^"]+)"/g)) assert.match(id, /dot$|^scan$/);
+    // The old barcode was 32 narrow bars. The case had twin graduated scales,
+    // the sunset had a ticked dial, and the frame had a second bank of lights.
+    assert.doesNotMatch(rest, /width="(?:1\.6|3\.2)" height="(?:18|21)"|#c6b9ad|y="-373" width="3\.6"|#90899f/);
+  };
   for (const [width, height, fit] of [[1408, 792, 'window'], [340, 192, 'window'], [1920, 1080, 'screen']] as const) {
     const frame = {...base, width, height, fit};
     const art = frameArt('frame', frame, .6);
     const clean = frameArt('frame', {...frame, ornaments: 'none'}, .6);
-    assert.doesNotMatch(clean, /currentColor|<g color=/);
+    smooth(clean);
+    smooth(art, label(width >= 1160 ? 'play' : 'capture', 45, 28, 18, P.cream));
     assert.ok(art.includes(icon('play', 25, 21, .62, P.sky)));
-    assert.equal(art.split('<g color=').length - 1, width >= 1160 ? 3 : 2);
+    assert.ok(art.includes(speedMark(frameWidth(frame) - 116, 13)));
+    for (const drawing of [clean, art]) {
+      assert.doesNotMatch(drawing, /width="182" height="28"/);
+      assert.equal(drawing.split('data-track=').length - 1, 1);
+    }
     assert.equal(frameWidth(frame), fit === 'screen' ? width : width === 1408 ? 1434 : 374);
     assert.ok(art.includes('M0.5 0.5H' + (frameWidth(frame) - .5)));
   }
+  for (const ornaments of ['none', 'tape'] as const) {
+    const p = {...base, ornaments};
+    smooth(chatArt('index', {...p, width: 364, height: 710}, .5));
+    for (const b of [p, {...p, width: 320, height: 64}, {...p, width: 640, height: 360}, {...p, alert: true}]) {
+      smooth(blockArt('case', b, .5, 5));
+    }
+    for (const width of [280, 400, 560]) {
+      const round = {...p, width, height: width, shape: 'circle', fit: 'window'} as const;
+      const ring = frameArt('ring', round, .5);
+      smooth(ring);
+      assert.doesNotMatch(ring, /width="2" height="6"/);
+      assert.equal(ring.split('fill="' + P.pink + '"').length - 1, ornaments === 'tape' ? 3 : 1);
+      assert.notEqual(ring, frameArt('ring', round, 0));
+      assert.match(frameArt('ring', round, .25), /rotate\(90\)/);
+    }
+  }
+  for (const scene of scenes) {
+    for (const t of [.2, .81]) {
+      const art = sceneAt(scene, t, 721);
+      const {state} = scenePose(scene, t);
+      const color = {play: P.sky, pause: P.gold, rewind: P.pink, eject: P.cream}[state];
+      smooth(art, scene === 'signal' ? '' : label(state, 529, 375, 23, color));
+      assert.ok(art.includes('fill="url(#scan)"'));
+    }
+  }
   const mark = stickerArt('stock', 'mark', .3);
-  assert.doesNotMatch(mark, /currentColor|<g color=/);
+  smooth(mark);
+  smooth(stickerArt('keys', 'transport', .3));
   // At (116,21) inside the clipped corner, the last stripe must still show.
   assert.ok(mark.includes(stripes(10, 31, 154, 10.5)));
   const normal = 106 * Math.sin(32 * Math.PI / 180) - 10 * Math.cos(32 * Math.PI / 180);
   assert.ok(normal > 4.22 * 10.5 && normal < 5 * 10.5);
   assert.ok(mark.includes('M-106 -24H67M-106 4H22'));
   const tape = stickerArt('tape', 'cassette', .3);
-  assert.equal(tape.split('<g color=').length - 1, 2);
+  smooth(tape, label('play', 529, 375, 23, P.sky));
   assert.equal(tape.split('data-reel').length - 1, 2);
   assert.ok(tape.includes('M322 157H598M322 201H532M322 245H461'));
 });

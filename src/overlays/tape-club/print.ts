@@ -41,7 +41,6 @@ export const defs = (id: string) => '<defs>' +
   gradient(id + 'case', ['#565265', '#363442', '#24222f', '#181621', '#373541']) +
   gradient(id + 'rim', ['#f4dcc8', '#777282', '#49465c', '#b5a8c4']) +
   gradient(id + 'glass', ['#252436', '#090810', '#36303e']) +
-  pattern(id + 'grip', 5, 4, box(0, 0, 2, 4, P.black) + box(2, 0, 1, 4, '#777184', 0, alpha(.68))) +
   pattern(id + 'dot', 7, 7, circle(2, 2, .84, '#a85732', alpha(.23)) + circle(5.5, 5.5, .68, '#a85732', alpha(.17))) + '</defs>';
 
 export const stripes = (x: number, y: number, length: number, unit: number, turn = -32) => {

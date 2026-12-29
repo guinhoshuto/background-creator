@@ -1,15 +1,12 @@
 import {cassette} from './cassette';
 import {label} from './lettering';
-import {alpha, at, box, circle, clip, colors, defs, edge, group, icon, line, n, P, path, screw, seq, speedMark, stripes, sweep, tau, transport, url, type EventId} from './print';
+import {at, box, circle, clip, colors, defs, edge, group, icon, line, n, P, path, screw, seq, speedMark, stripes, sweep, tau, transport, url, type EventId} from './print';
 
 const {cream, pink, sky, gold, black, ink} = P;
 export type Box = {width: number; height: number};
 export type Panel = Box & {ornaments: 'tape' | 'none'};
 export type Block = Panel & {shape: 'rectangle' | 'circle'; tone: 'pink' | 'gold' | 'sky'; alert: boolean};
 export type PanelSize = Box & {x: number; y: number};
-
-const barcode = (x: number, y: number, h: number) =>
-  at(x, y, seq(32, i => box(4.5 * i, 0, [1.6, 3, 2.5, 1, 4, 2, 3.2][(i + i % 4) % 7], h, ink)));
 
 const steelCase = (id: string, w: number, h: number) =>
   box(0, 0, w, h, black, 10) + box(2, 1, w - 4, h - 6, url(id + 'rim'), 9) +
@@ -28,11 +25,9 @@ export const chatArt = (id: string, {width: w, height: h, ornaments}: Panel, t: 
     box(1.5, 1.5, w - 3, h - 3, cream, 6, edge(ink, 3)) + box(4, 4, w - 8, h - 8, url(id + 'dot'), 5) +
     box(7, 7, w - 14, 99, ink, 4) +
     (loose ? clip(id + '-stripes', box(w - 163, 7, 156, 99, 'white', 3), stripes(w - 181, 116, 237, 13)) : '') +
-    label('format', 21, 36, 15, sky) +
-    label('index', 21, 137, 15, ink) + label('mark', w - 92, 137, 15, ink) +
     box(21, 145, w - 42, 2.4, ink) + readHead(21, 146, w - 42, t, pink) +
-    box(21, h - 49, w - 42, 2, ink) + label('cut', 21, h - 19, 15, ink) +
-    (loose ? barcode(w / 2 - 66, h - 37, 21) + icon('forward', w - 40, h - 26, 1.05, ink) :
+    box(21, h - 49, w - 42, 2, ink) +
+    (loose ? icon('forward', w - 40, h - 26, 1.05, ink) :
       icon('play', w - 34, h - 26, .76, ink));
 };
 
@@ -48,7 +43,7 @@ export const band = (id: string, w: number, h: number, color: string, t: number,
     box(g.x, g.y, g.width, g.height, cream, 2) +
     (loose ? box(g.x, g.y, g.width, g.height, url(id + 'dot'), 2) : '') +
     (g.small ? box(g.x, g.y, 7, g.height, color, 1) : box(g.x, g.y, g.width, g.band, color, 2)) +
-    (g.small || !loose ? '' : screw(15, h - 12, .7) + screw(w - 15, h - 12, .7) + box(29, h - 15, w - 58, 5, url(id + 'grip'))) +
+    (g.small || !loose ? '' : screw(15, h - 12, .7) + screw(w - 15, h - 12, .7)) +
     readHead(27, h - (g.small ? 6 : 12), w - 54, t, color);
 };
 
@@ -105,14 +100,14 @@ export const blockArt = (id: string, b: Block, t: number, seconds: number) => {
   if (w < 2 * h) {
     return defs(id) + box(0, 0, w, h, black, 9) + box(3, 3, w - 10, h - 11, cream, 6) +
       box(5, 5, w - 14, h - 15, url(id + 'dot'), 4) + box(10, 10, w - 24, 39, ink, 3) +
-      (loose ? speedMark(33, 21) + barcode(w - 182, h - 40, 18) : '') +
+      (loose ? speedMark(33, 21) : '') +
       box(25, h - 51, w - 54, 2, ink) + readHead(25, h - 50, w - 54, t, c) +
       icon('play', 37, h - 31, .62, ink);
   }
   return defs(id) + band(id, w, h, c, t, loose);
 };
 
-// The hardware cutout is independent of a moving reflection or lamp.
+// The hardware cutout is independent of the moving read head.
 export type Frame = Panel & {fit: 'window' | 'screen'; shape: 'rectangle' | 'circle'};
 export const windowOf = ({width: w, height: h, fit, shape}: Frame) => {
   const screen = fit === 'screen';
@@ -132,30 +127,22 @@ export const frameArt = (id: string, b: Frame, t: number) => {
     return defs(id) + at(r, r,
       circle(0, 0, r + 14, 'none', edge(black, 28)) + circle(0, 0, r + 14, 'none', edge(P.steel, 24)) +
       circle(0, 0, r + 14, 'none', edge(url(id + 'case'), 20)) +
-      at(0, 0, seq(3, i => at(0, 0, box(-16, -r - 20, 32, 12, pink, 4) +
-        (loose ? seq(6, j => at(0, 0, box(0, -r - 17, 2, 6, cream), 1, -13 - j * 3)) : ''), 1, i * 120)), 1, t * 360));
+      at(0, 0, seq(loose ? 3 : 1, i => at(0, 0, box(-16, -r - 20, 32, 12, pink, 4), 1, i * 120)), 1, t * 360));
   }
   const screen = fit === 'screen', main = width >= 1160;
   const w = frameWidth(b), h = screen ? height : height + 64;
   const {width: ww, height: wh} = windowOf(b), x = screen ? 16 : 12, y = screen ? 44 : 42;
   const fascia = (d: number) => `M${d} ${d}H${w - d}V${h - d}H${d}Z M${x} ${y}h${ww}v${wh}h-${ww}Z`;
   const surround = (d: number, color: string) => path(fascia(d), color, ' fill-rule="evenodd"');
-  const indicators = seq(5, i => box(w - 110 + 18 * i, h - 14, 13, 5, i < 1 ? pink : '#90899f', 1, alpha(.46 + .54 * sweep(t * 4, i / 5))));
   // Only the silhouette has a half-pixel bevel. The clear cutout stays on whole pixels.
   const bezel = surround(.5, black) + surround(2, url(id + 'rim')) + surround(4, url(id + 'case')) +
     box(x - 3.5, y - 3.5, ww + 7, wh + 7, 'none', 0, edge('#dfd7ec', 2.8)) +
     box(x - 1, y - 1, ww + 2, wh + 2, 'none', 0, edge(black, 2));
-  const vent = (start: number, end: number) => box(start, 13, w - end - start, 15, url(id + 'grip'));
   const top = loose
-    ? icon('play', 25, 21, .62, sky) + label(main ? 'play' : 'capture', 45, 28, 18, cream) +
-      (main ? vent(125, 378) + box(w - 334, 7, 182, 28, black, 4) + label('audio', w - 305, 27, 18, sky) : vent(105, 140)) +
-      speedMark(w - 116, 13) + label('sp', w - 34, 28, 15, cream)
-    : screw(22, 21, 1) + vent(46, 46) + screw(w - 22, 21, 1);
-  const side = w - x - ww;
+    ? icon('play', 25, 21, .62, sky) + label(main ? 'play' : 'capture', 45, 28, 18, cream) + speedMark(w - 116, 13)
+    : screw(22, 21, 1) + screw(w - 22, 21, 1);
   return defs(id) + at(screen ? 0 : -12, screen ? 0 : -42, bezel + top +
-    (loose ? box(w - side + 6, 51, side - 12, wh - 20, url(id + 'grip')) +
-      box(18, h - 15, w - 154, 6, url(id + 'grip')) : '') +
-    readHead(18, h - 12, w - 154, t, sky) + indicators);
+    readHead(18, h - 12, w - 154, t, sky));
 };
 
 export const stickerArt = (id: string, item: 'cassette' | 'mark' | 'transport', t: number) => {
