@@ -88,6 +88,8 @@ Review the sheets on enlarged crops, not by coordinates (AGENTS.md, Visual revie
 
 After the first green `qa:kit`, stop: open the review page it wrote (`index.html` in the review folder, titled with the pack), send the notification and show the mockups and the contact sheets with their captions. No full render, no second round of automated critique and no next phase until the owner answers; without an answer, at most one round. The ship is the owner's. When the owner answers with the board's notes and they ask for one line per item, reply with that list (the item and what changes; a rejection without a comment gets a question) before editing anything.
 
+The ok on the mockups does not release the full render. Before `render:pack` and the listing photos, the owner tests a sample in OBS: one scene, the game frame and one alert, as stills or as a render of those pieces alone, with the widgets saved in the overlay. The same question confirms the name the pack sells under. On 2026-12-29 the owner found Late Signal too busy in OBS after the whole pack, the zip and the photos were done, and 124 of its 125 files were rendered again.
+
 ## Delivery, once approved
 
 ```bash

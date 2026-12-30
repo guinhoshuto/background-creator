@@ -1,8 +1,9 @@
 // scripts/light-queue.ts: which test files are light, the wait for the machine and the copy a light mutation is judged in.
 // The CLI around it is in tests/mutate.test.ts.
 import assert from 'node:assert/strict';
-import {execFileSync, spawn, spawnSync} from 'node:child_process';
-import {existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync} from 'node:fs';
+import {execFileSync, spawnSync} from 'node:child_process';
+import fs, {existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync} from 'node:fs';
+import {syncBuiltinESMExports} from 'node:module';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {test, type TestContext} from 'node:test';
@@ -116,16 +117,22 @@ test('light queue: with another mutation at work in the checkout there is no cop
   writeFileSync(path.join(shelf, 'src__a.ts.orig'), 'original\n');
   await assert.rejects(inCopy(root, judge), (error: Error) => error instanceof CopyError && /src__a\.ts\.orig/.test(error.message));
   rmSync(path.join(shelf, 'src__a.ts.orig'));
-  // One whose backup comes and goes while the files are copied: seen in half the looks, so a look alone would miss some.
-  const other = spawn(process.execPath, ['-e', "const fs = require('fs'); const file = process.argv[1]; process.stdout.write('on'); for (;;) { fs.writeFileSync(file, ''); fs.rmSync(file); }", path.join(shelf, 'src__b.ts.orig')], {stdio: ['ignore', 'pipe', 'ignore']});
-  // Gone before the folder is: a writer still at work would make its removal fail, and outlive this test.
-  const gone = new Promise((resolve) => other.once('exit', resolve));
+  // Leave only the change to the shelf's mtime for the second check to see.
+  const transient = path.join(shelf, 'src__b.ts.orig');
+  const copy = fs.cpSync;
+  const hook = t.mock.method(fs, 'cpSync', (...args: Parameters<typeof copy>) => {
+    writeFileSync(transient, 'original\n');
+    copy(...args);
+    rmSync(transient);
+    utimesSync(shelf, 1, 1); // Even when the filesystem rounds both writes to the same tick.
+  }, {times: 1});
+  syncBuiltinESMExports();
   try {
-    await new Promise((resolve) => other.stdout.once('data', resolve));
-    for (let time = 0; time < 12; time++) await assert.rejects(inCopy(root, judge), CopyError);
+    await assert.rejects(inCopy(root, judge), CopyError);
+    assert.ok(hook.mock.callCount() > 0);
   } finally {
-    other.kill('SIGKILL');
-    await gone;
+    hook.mock.restore();
+    syncBuiltinESMExports();
   }
   assert.equal(judged, 0);
 });
