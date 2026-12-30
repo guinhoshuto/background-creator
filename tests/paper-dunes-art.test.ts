@@ -28,7 +28,8 @@ test('Paper Dunes: approved print, staff, event alphabet and altitude readings',
   assert.equal(new Set(events.map(e => emblem(e))).size, 6);
   for (const svg of all) {
     assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
-    digest.update(svg);
+    // What an outlined word reads (data-text) is a label, not part of the print.
+    digest.update(svg.replace(/ data-text="[^"]*"/g, ''));
   }
   assert.equal(digest.digest('hex'), '6638ec5faa97373a40158c136e941a2772ae20cc6418b84e0ec7dde83bc37626');
 });
