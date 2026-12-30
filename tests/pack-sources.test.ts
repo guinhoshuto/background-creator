@@ -36,10 +36,10 @@ const project = (t: {after: (fn: () => void) => void}, extra: Record<string, str
     'src/effect.ts': 'globalThis.x = 1;',
     'src/overlays/kit/index.ts': `export {chatEntry} from './Chat';\nexport {Frame as frameEntry} from './Frame';\nexport type {Unused} from './Unused';`,
     'src/overlays/kit/Chat.tsx': `import * as lines from './lines';\nexport const chatEntry = {component: lines};`,
-    'src/overlays/kit/Frame.tsx': `export const Frame = {component: () => import('./late')};`,
+    'src/overlays/kit/Frame.tsx': `import type {Unused} from './Unused';\nexport const Frame = {component: (_: Unused) => import('./late')};`,
     'src/overlays/kit/Unused.ts': 'export type Unused = 1;',
     'src/overlays/kit/late.ts': 'export const late = 1;',
-    'src/overlays/kit/lines.ts': `export * from './stroke';`,
+    'src/overlays/kit/lines.ts': `export * from './stroke';\nexport type {Unused} from './Unused';`,
     'src/overlays/kit/stroke.ts': 'export const WIDTH = 3;',
     ...extra,
   };
