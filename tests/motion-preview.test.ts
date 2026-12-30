@@ -176,10 +176,15 @@ test('motion preview: the script never loads Remotion\'s renderer nor the render
 });
 
 const onlyMac = {skip: process.platform === 'darwin' ? false : 'Quick Look exists only on macOS'};
+// The real script on a fake disk: `npm test` runs down to 0.7 GiB free (--light-disk), below the 3 GiB the command asks for.
+const freeFile = path.join(work, 'free');
+writeFileSync(freeFile, String(100 * GiB));
+const realPreview = ['--import', 'tsx', '--import', path.join(root, 'tests/helpers/fake-disk.ts'), 'scripts/motion-preview.ts'];
+const onFakeDisk: NodeJS.ProcessEnv = {...process.env, FAKE_FREE_FILE: freeFile};
 
 test('motion preview: interrupted, the command takes Quick Look and its pages with it', onlyMac, async () => {
   const output = path.join(work, 'stopped.mp4');
-  const run = spawn(process.execPath, ['--import', 'tsx', 'scripts/motion-preview.ts', 'HalloweenLoop', '--out', output], {cwd: root, stdio: 'ignore'});
+  const run = spawn(process.execPath, [...realPreview, 'HalloweenLoop', '--out', output], {cwd: root, env: onFakeDisk, stdio: 'ignore'});
   const closed = new Promise<number | null>((resolve) => { run.once('close', resolve); });
   const ps = (...args: string[]) => spawnSync('ps', args, {encoding: 'utf8'}).stdout;
   // The command line of its qlmanage, which names the scratch folder.
@@ -200,8 +205,8 @@ test('motion preview: the real command writes a video of the composition, whole,
   const propsFile = path.join(work, 'sticker.json');
   writeFileSync(propsFile, JSON.stringify({backgroundColor: '#204060'}));
   const output = path.join(work, 'sticker.mp4');
-  const run = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/motion-preview.ts', 'StickerLoop', '--props', propsFile, '--seconds', '0.4', '--out', output], {
-    cwd: root, encoding: 'utf8', env: {...process.env, REMOTION_BROWSER_EXECUTABLE: '/nonexistent/chrome'},
+  const run = spawnSync(process.execPath, [...realPreview, 'StickerLoop', '--props', propsFile, '--seconds', '0.4', '--out', output], {
+    cwd: root, encoding: 'utf8', env: {...onFakeDisk, REMOTION_BROWSER_EXECUTABLE: '/nonexistent/chrome'},
   });
   assert.equal(run.status, 0, run.stderr);
   const {streams: [stream]} = JSON.parse((await runProcess(ffprobePath(), [
