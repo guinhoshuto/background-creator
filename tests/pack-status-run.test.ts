@@ -80,10 +80,11 @@ test('render:pack logs the difference at the start and when it takes the slot ag
     children.push(child);
     return {pid: child.pid!, exited: new Promise<number | null>((resolve) => { child.on('exit', resolve); })};
   };
+  const withGit = ['--import', 'tsx', '--import', path.join(repo, 'tests/helpers/pack-git-timeout.ts')];
   const startPack = (name: string, logFile: string, more?: NodeJS.ProcessEnv, args: string[] = []) => {
     writeFileSync(at(`${name}.json`), JSON.stringify({name, items: [{composition: 'ChatLoop', formats: ['png', 'webm']}]}));
     return start([
-      '--import', 'tsx', '--import', path.join(repo, 'tests/helpers/fake-disk.ts'), '--import', path.join(repo, 'tests/helpers/fake-export.ts'),
+      ...withGit, '--import', path.join(repo, 'tests/helpers/fake-disk.ts'), '--import', path.join(repo, 'tests/helpers/fake-export.ts'),
       'scripts/pack.ts', at(`${name}.json`), ...args,
     ], openSync(logFile, 'a'), more);
   };
@@ -96,7 +97,7 @@ test('render:pack logs the difference at the start and when it takes the slot ag
   const other = start([path.join(elsewhere, 'scripts', 'pack.ts'), 'a-pack'], 'ignore');
   /** The pack's lines in pack:status, by label; other packs may be running on this machine. */
   const status = (pid: number) => {
-    const run = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/pack-status.ts'], {cwd: repo, env, encoding: 'utf8'});
+    const run = spawnSync(process.execPath, [...withGit, 'scripts/pack-status.ts'], {cwd: repo, env, encoding: 'utf8'});
     assert.equal(run.status, 0, run.stderr);
     const block = run.stdout.split('\n\n').find((part) => part.includes(`(pid ${pid},`));
     assert.ok(block, run.stdout);
