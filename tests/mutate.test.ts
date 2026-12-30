@@ -292,7 +292,7 @@ test('mutate CLI: a SIGTERM with a mutant on disk puts the file back, frees the 
   assert.equal(renderSlotHolder(box.dir), undefined);
 });
 
-test('mutate CLI: a plan that waits for the render slot cedes to a render that came later, until 90 min after it came', async (t) => {
+test('mutate CLI: a plan that waits for the render slot cedes to a render that came later, until 120 min after it came', async (t) => {
   const box = await cliCheckout(t);
   const slot = await box.holdSlot();
   const run = box.start(await box.writePlan([SUM]));

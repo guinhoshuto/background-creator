@@ -32,8 +32,8 @@ const main = async () => {
       console.log(`${error.message}\nThe copy cannot judge this plan: it goes to the checkout, in the render slot's queue.`);
       return undefined;
     });
-    // Every other plan waits in the render slot's queue, where a product render goes ahead of it for up to 90 min (the
-    // owner's decision of 2026-12-26). mutate checks again and reads the files with the slot in hand: the wait can last
+    // Every other plan waits in the render slot's queue, where a product render goes ahead of it for up to 120 min (the
+    // owner's decision of 2026-12-29). mutate checks again and reads the files with the slot in hand: the wait can last
     // hours, and restoring bytes read before it would drop an edit made during it, the loss this tool exists to prevent
     // (BGC-27).
     const {code, results} = (light ? await inCheckoutCopy() : undefined)
