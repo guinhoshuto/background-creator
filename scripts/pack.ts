@@ -7,7 +7,7 @@ import {watchPackCode} from './pack-code';
 import {dryRunReport, existingManifestFile, filterPlan, parsePackManifest, planPack, realPackDeps, runPack, scratchText} from './pack-plan';
 import {transcodeFromMaster} from './pack-master';
 import {checkSeedOptions, openSeed} from './pack-seed';
-import {packExitCode, parseSince, takePackSlot} from './pack-slot';
+import {packExitCode, packResumeCommand, parseSince, takePackSlot} from './pack-slot';
 import {runToEnd} from './process';
 import {watchSignalLine} from './signal-line';
 
@@ -60,11 +60,13 @@ const exists = async (file: string) => {
 
 const main = async () => {
   // The first signal listener, before the slot's and the queue's: an outside signal is logged, then they exit.
-  watchSignalLine();
+  let resumeCommand: string | undefined;
+  watchSignalLine({resumeCommand: () => resumeCommand});
   // The scripts this process has loaded, hashed before anything can change them in the checkout.
   const packCode = watchPackCode(projectRoot, (message) => console.log(message));
-  const {values, positionals} = parseArgs({
-    args: process.argv.slice(2), allowPositionals: true,
+  const args = process.argv.slice(2);
+  const {values, positionals, tokens} = parseArgs({
+    args, allowPositionals: true, tokens: true,
     options: {
       'dry-run': {type: 'boolean', default: false},
       only: {type: 'string'},
@@ -114,7 +116,9 @@ const main = async () => {
   // between files it goes to a product job waiting for it, and --wait-disk lends it out while it waits. Each time it
   // comes back, the bundle is made again: meanwhile `npm run clean -- --apply` may have deleted .cache/bundle, or
   // another render rewritten it.
-  const slot = await takePackSlot(since === undefined ? {} : {since});
+  const firstAttempt = since ?? Date.now();
+  resumeCommand = packResumeCommand(args, tokens, firstAttempt);
+  const slot = await takePackSlot({since: firstAttempt});
   const diskWait: DiskWait = {
     ...realWaitClock,
     withoutSlot: async (wait) => {
@@ -177,6 +181,7 @@ const main = async () => {
       },
     });
   } finally {
+    resumeCommand = undefined;
     slot.release();
   }
 };
