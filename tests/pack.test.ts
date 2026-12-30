@@ -1460,7 +1460,8 @@ test('render:pack stops at a stale file, dry or not, before it asks for the rend
   const run = pack();
   assert.equal(run.status, 1, run.stdout);
   assert.ok(run.stderr.includes(refusal), run.stderr);
-  assert.equal(existsSync(slot) || existsSync(`${slot}.queue`), false, 'it never queued');
+  // The slot leaves its history beside it even once it is given back.
+  assert.deepEqual(readdirSync(scratch), [path.basename(target)], 'it never asked for the slot');
   const accepted = pack('--dry-run', '--accept-stale');
   assert.equal(accepted.status, 0, accepted.stderr);
   assert.match(accepted.stdout, /^--accept-stale keeps 1 file drawn by other code/m);
