@@ -182,7 +182,7 @@ writeFileSync(freeFile, String(100 * GiB));
 const realPreview = ['--import', 'tsx', '--import', path.join(root, 'tests/helpers/fake-disk.ts'), 'scripts/motion-preview.ts'];
 const onFakeDisk: NodeJS.ProcessEnv = {...process.env, FAKE_FREE_FILE: freeFile};
 
-test('motion preview: interrupted, the command takes Quick Look and its pages with it', onlyMac, async () => {
+test('motion preview: interrupted, the command takes Quick Look and its pages with it', onlyMac, async (t) => {
   const output = path.join(work, 'stopped.mp4');
   const run = spawn(process.execPath, [...realPreview, 'HalloweenLoop', '--out', output], {cwd: root, env: onFakeDisk, stdio: 'ignore'});
   const closed = new Promise<number | null>((resolve) => { run.once('close', resolve); });
@@ -191,6 +191,12 @@ test('motion preview: interrupted, the command takes Quick Look and its pages wi
   const quickLook = () => ps('-A', '-o', 'pid=,ppid=,command=').split('\n').map((line) => /^\s*(\d+)\s+(\d+)\s+(\S*qlmanage .*)$/.exec(line)).find((match) => match?.[2] === String(run.pid));
   let child = quickLook();
   for (const end = Date.now() + 90_000; !child && run.exitCode === null && Date.now() < end; child = quickLook()) await sleep(100);
+  if (child) {
+    // Frozen, it cannot end by itself: on an idle machine it did in 1 to 2 s, and passed for killed.
+    const pid = Number(child[1]);
+    process.kill(pid, 'SIGSTOP');
+    t.after(() => { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone, as it should be */ } });
+  }
   run.kill('SIGTERM');
   assert.equal(await closed, 143);
   assert.ok(child, 'Quick Look was drawing');
