@@ -13,6 +13,7 @@
     "render:mov": "node --import tsx scripts/render.ts --format mov",
     "render:png": "node --import tsx scripts/render.ts --format png",
     "render:proof": "node --import tsx scripts/proof.ts",
+    "preview:motion": "node --import tsx scripts/motion-preview.ts",
     "render:pack": "node --import tsx scripts/pack.ts",
     "pack:status": "node --import tsx scripts/pack-status.ts",
     "zip:pack": "tsx scripts/zip-pack.ts",
