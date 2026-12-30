@@ -61,6 +61,7 @@ export const THEMED_COMPOSITIONS: readonly string[] = [
   'SundayGrooveChat', 'SundayGrooveBlock', 'SundayGrooveFrame', 'SundayGrooveSticker', 'AirmailLoop', 'ParcelTagLoop', 'StampFrameLoop', 'LooseStampLoop',
   'CutPasteZineChat', 'CutPasteZineBlock', 'CutPasteZineFrame',
   'SunSurveyChat', 'SunSurveyBlock', 'SunSurveyFrame',
+  'LateSignalChat', 'LateSignalBlock', 'LateSignalFrame',
 ];
 
 /** The themes every overlay, preset and pack test covers. */
@@ -252,6 +253,6 @@ export const VERTICAL_PACKS = ['prismatic-pop-vertical'] as const;
  * KIT_SETS. The rules of every sold pack cover them (tests/pack.test.ts), and what each one ships is in
  * its own test (tests/<pack>-pack.test.ts).
  */
-export const THEMED_PACKS = ['corner-store', 'pen-pal-post', 'sunday-groove', 'cut-paste-zine', 'paper-dunes'] as const;
+export const THEMED_PACKS = ['corner-store', 'pen-pal-post', 'sunday-groove', 'cut-paste-zine', 'paper-dunes', 'late-signal'] as const;
 export const expectedPackFiles = (files: readonly string[]): string[] =>
   [...new Set([...OVERLAY_THEMES.map((name) => `${name}.json`), ...VERTICAL_PACKS.map((name) => `${name}.json`), ...THEMED_PACKS.map((name) => `${name}.json`), ...files.filter((file) => BACKGROUND_PACK_FILE.test(file))])].sort();

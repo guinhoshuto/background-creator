@@ -36,6 +36,7 @@ const groove = backgroundCatalog.GrooveLoop;
 const sundayGroove = backgroundCatalog.SundayGrooveLoop;
 const cutPasteZine = backgroundCatalog.CutPasteZineLoop;
 const sunSurvey = backgroundCatalog.SunSurveyLoop;
+const lateSignal = backgroundCatalog.LateSignalLoop;
 const chat = overlayCatalog.ChatLoop;
 const block = overlayCatalog.BlockLoop;
 const border = overlayCatalog.BorderLoop;
@@ -65,6 +66,9 @@ const cutPasteZineBlock = overlayCatalog.CutPasteZineBlock;
 const sunSurveyBlock = overlayCatalog.SunSurveyBlock;
 const cutPasteZineFrame = overlayCatalog.CutPasteZineFrame;
 const sunSurveyFrame = overlayCatalog.SunSurveyFrame;
+const lateSignalChat = overlayCatalog.LateSignalChat;
+const lateSignalBlock = overlayCatalog.LateSignalBlock;
+const lateSignalFrame = overlayCatalog.LateSignalFrame;
 
 type MetadataProps = Pick<BaseBackgroundProps, 'durationSeconds' | 'outputFormat' | 'transparent'>
   & {width?: number; height?: number; bleed?: number};
@@ -393,6 +397,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(sunSurvey.defaultProps)}
         calculateMetadata={({props}: {props: typeof sunSurvey.defaultProps}) => metadataFor(sunSurvey.id, sunSurvey.schema.parse(props))}
       />
+      <Composition
+        id="LateSignalLoop"
+        component={lateSignal.component}
+        schema={lateSignal.schema}
+        defaultProps={{durationSeconds: 12, seed: 7, transparent: false, backgroundColor: '#171A15', outputFormat: 'webm', scene: 'desk'}}
+        {...getCompositionMetadata(lateSignal.defaultProps)}
+        calculateMetadata={({props}: {props: typeof lateSignal.defaultProps}) => metadataFor(lateSignal.id, lateSignal.schema.parse(props))}
+      />
     </Folder>
     {/* Sized overlays: the Studio size is the layout's canvas (box + 2·bleed), as in the export. */}
     <Folder name={kindPolicies.chat.folder}>
@@ -444,6 +456,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(sunSurveyChat.defaultProps, sunSurveyChat.getLayout(sunSurveyChat.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof sunSurveyChat.defaultProps}) => metadataFor(sunSurveyChat.id, sunSurveyChat.schema.parse(props))}
       />
+      <Composition
+        id="LateSignalChat"
+        component={lateSignalChat.component}
+        schema={lateSignalChat.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#171A15","outputFormat":"webm" as const,"width":400,"height":600,"bleed":32,"guides":false,"ornaments":"radio" as const,"ornamentOpenSides":[]}}
+        {...getCompositionMetadata(lateSignalChat.defaultProps, lateSignalChat.getLayout(lateSignalChat.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof lateSignalChat.defaultProps}) => metadataFor(lateSignalChat.id, lateSignalChat.schema.parse(props))}
+      />
     </Folder>
     <Folder name={kindPolicies.block.folder}>
       <Composition
@@ -494,6 +514,14 @@ export const RemotionRoot = () => (
         {...getCompositionMetadata(sunSurveyBlock.defaultProps, sunSurveyBlock.getLayout(sunSurveyBlock.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof sunSurveyBlock.defaultProps}) => metadataFor(sunSurveyBlock.id, sunSurveyBlock.schema.parse(props))}
       />
+      <Composition
+        id="LateSignalBlock"
+        component={lateSignalBlock.component}
+        schema={lateSignalBlock.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#171A15","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"ornaments":"radio" as const,"ornamentOpenSides":[],"shape":"rectangle" as const,"glow":0 as const,"halo":0 as const,"depth":0 as const}}
+        {...getCompositionMetadata(lateSignalBlock.defaultProps, lateSignalBlock.getLayout(lateSignalBlock.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof lateSignalBlock.defaultProps}) => metadataFor(lateSignalBlock.id, lateSignalBlock.schema.parse(props))}
+      />
     </Folder>
     <Folder name={kindPolicies.border.folder}>
       <Composition
@@ -543,6 +571,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#CBC6B3","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"ornaments":true,"ornamentOpenSides":[],"fit":"window" as const,"shape":"rectangle" as const,"mask":false,"radius":0}}
         {...getCompositionMetadata(sunSurveyFrame.defaultProps, sunSurveyFrame.getLayout(sunSurveyFrame.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof sunSurveyFrame.defaultProps}) => metadataFor(sunSurveyFrame.id, sunSurveyFrame.schema.parse(props))}
+      />
+      <Composition
+        id="LateSignalFrame"
+        component={lateSignalFrame.component}
+        schema={lateSignalFrame.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#171A15","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"ornaments":"radio" as const,"ornamentOpenSides":[],"fit":"window" as const,"shape":"rectangle" as const,"radius":0,"mask":false}}
+        {...getCompositionMetadata(lateSignalFrame.defaultProps, lateSignalFrame.getLayout(lateSignalFrame.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof lateSignalFrame.defaultProps}) => metadataFor(lateSignalFrame.id, lateSignalFrame.schema.parse(props))}
       />
     </Folder>
     {/* Vertical overlays: the kind's fixed 1080×1920 screen, passed explicitly (the default is 1920×1080). */}
