@@ -14,7 +14,7 @@ const TURN_FILE = 'scripts/render-turn.ts';
 
 test('the running packs in ps: node running scripts/pack.ts, not npm, a shell, tsx\'s launcher or a dry run', () => {
   assert.deepEqual(packCommand('node --import tsx scripts/pack.ts --only a --since 2026-12-23T16:03:00Z groove --wait-disk'), {script: 'scripts/pack.ts', pack: 'groove'});
-  assert.deepEqual(packCommand('/opt/homebrew/bin/node --import tsx /w/scripts/pack.ts --seed old packs/groove.json'), {script: '/w/scripts/pack.ts', pack: 'groove'});
+  assert.deepEqual(packCommand('/opt/homebrew/bin/node --import tsx /w/scripts/pack.ts --seed old --seed-name previous packs/groove.json'), {script: '/w/scripts/pack.ts', pack: 'groove'});
   for (const command of [
     'npm run render:pack groove', 'sh -c node --import tsx scripts/pack.ts groove', 'node scripts/zip-pack.ts groove', 'node --import tsx scripts/pack.ts',
     ...['--dry-run', '--help', '-h'].map((flag) => `node --import tsx scripts/pack.ts groove ${flag}`), 'grep scripts/pack.ts groove', 'node other-scripts/pack.ts groove',

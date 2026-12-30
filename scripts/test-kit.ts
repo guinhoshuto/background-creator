@@ -1,4 +1,5 @@
-// npm run test:kit -- <set> [--kind <kind>] [--radii <list>] [--sizes <list>] [--sparse]: one set's ornament harness, narrowed.
+// npm run test:kit -- <set|pack> [--kind <kind>] [--radii <list>] [--sizes <list>] [--sparse]: one set's ornament harness,
+// narrowed, and the check that its pack's name is in no piece.
 import {spawnSync} from 'node:child_process';
 import {readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -10,8 +11,10 @@ if (args.includes('--help')) {
 } else {
   const root = fileURLToPath(new URL('../', import.meta.url));
   try {
-    const plan = testKitPlan(args, readdirSync(`${root}tests`));
+    const packs = readdirSync(`${root}packs`).filter((file) => file.endsWith('.json')).map((file) => file.slice(0, -'.json'.length));
+    const plan = testKitPlan(args, readdirSync(`${root}tests`), packs);
     console.log(`test:kit: ${plan.files.join(' ')}${plan.narrowed.length > 0 ? ` (narrowed: ${plan.narrowed.join(', ')})` : ''}`);
+    for (const note of plan.notes) console.log(`test:kit: ${note}`);
     const run = spawnSync(process.execPath, plan.nodeArgs, {cwd: root, stdio: 'inherit', env: {...process.env, ...plan.env}});
     process.exitCode = run.status ?? 1;
   } catch (error) {

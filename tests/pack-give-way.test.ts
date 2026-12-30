@@ -5,8 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
+import {parseArgs} from 'node:util';
 import {packPropsHash, parsePackManifest, planPack, realPackDeps, runPack, type PackRunEffects, type PackSeed} from '../scripts/pack-plan';
-import {EXIT_QUEUE_GAVE_UP, PACK_CEDE_LIMIT_MS, PACK_WAIT_LIMIT_MS, PACK_WINDOW_MS, packExitCode, parseSince, productWaiting, takePackSlot, type PackSlotOptions} from '../scripts/pack-slot';
+import {EXIT_QUEUE_GAVE_UP, PACK_CEDE_LIMIT_MS, PACK_WAIT_LIMIT_MS, PACK_WINDOW_MS, packExitCode, packResumeCommand, parseSince, productWaiting, takePackSlot, type PackSlotOptions} from '../scripts/pack-slot';
 import {CEDE_ENV, HELD_ENV, RenderSlotError, queueDir, recordSlotEvent, renderSlotHolder, renderSlotQueue, slotHistory, type QueueTicket} from '../scripts/render-slot';
 import './helpers/fake-boot';
 
@@ -103,7 +104,7 @@ const packRun = (t: TestContext, name: string, {gateOpen = false, held, slot, ar
     () => `the ticket of pid ${pid} in the queue`,
   );
   return {
-    pack, packExit, slotDir, packFolder, outputs, env, lines, at, slotJob, queued, born,
+    pack, packExit, slotDir, packFolder, manifestFile, outputs, env, lines, at, slotJob, queued, born,
     openGate: () => writeFileSync(gate, ''),
     /** Puts the pack's clock this many minutes ahead of the real one. */
     clockAt: (minutes: number) => writeFileSync(clockFile, String(minutes * 60_000)),
@@ -398,6 +399,50 @@ test('the fake clock takes the uptime along: 241 minutes ahead, the Mac booted w
     near(cut!.now, after!.now, 'the clock read while its file is being written');
   }
 });
+
+test('render:pack resume command quotes long paths and keeps the option terminator', () => {
+  const seed = `a pack's $${'x'.repeat(200)}.zip`;
+  const args = ['--seed', seed, '--since', 'old', '--since=older', '--', '-name.json'];
+  const {tokens} = parseArgs({args, allowPositionals: true, tokens: true, options: {seed: {type: 'string'}, since: {type: 'string'}}});
+  const command = packResumeCommand(args, tokens, 0);
+  assert.equal(command, `npm run render:pack -- --seed 'a pack'\\''s $${'x'.repeat(200)}.zip' --since 1970-01-01T00:00:00.000Z -- -name.json`);
+});
+
+// BGC-65: inspect the ticket on disk before the signal. A dead ticket would disappear from renderSlotQueue
+// even if its owner failed to remove it.
+test('render:pack resume command on SIGTERM while queued uses the first ticket and all options', async (t) => {
+  const holder = slotRun(t);
+  await holder.take({});
+  const run = packRun(t, 'bgc-resume-queued', {slot: holder.dir, args: ['--only', 'png', '--wait-disk', '--overwrite']});
+  await run.queued(run.pack.pid);
+  const ticket = renderSlotQueue(holder.dir).find((item) => item.pid === run.pack.pid)!;
+  const since = new Date(ticket.enqueuedAt).toISOString();
+  run.clockAt(5);
+  run.pack.kill('SIGTERM');
+  assert.equal(await within(run.packExit, 'SIGTERM in the queue'), 143);
+  assert.equal(existsSync(path.join(queueDir(holder.dir), ticket.name)), false);
+  assert.equal(renderSlotHolder(holder.dir)?.owner?.pid, process.pid);
+  assert.deepEqual(run.output().stderr.split('\n').filter((line) => line.startsWith('npm run render:pack')), [
+    `npm run render:pack -- ${run.manifestFile} --only png --wait-disk --overwrite --since ${since}`,
+  ]);
+});
+
+for (const [signal, code] of [['SIGTERM', 143], ['SIGINT', 130]] as const) {
+  test(`render:pack resume command on ${signal} while holding the slot keeps the supplied --since once`, async (t) => {
+    const since = new Date(Date.now() - 60_000).toISOString();
+    const args = signal === 'SIGTERM' ? ['--since', since] : [`--since=${since}`];
+    const run = packRun(t, `bgc-resume-${signal.toLowerCase()}`, {args});
+    await run.inFile1();
+    assert.equal(renderSlotHolder(run.slotDir)?.owner?.pid, run.pack.pid);
+    run.pack.kill(signal);
+    assert.equal(await within(run.packExit, signal), code);
+    assert.equal(existsSync(run.slotDir), false);
+    assert.match(run.output().stderr, new RegExp(`received ${signal} at`));
+    assert.deepEqual(run.output().stderr.split('\n').filter((line) => line.startsWith('npm run render:pack')), [
+      `npm run render:pack -- ${run.manifestFile} --since ${since}`,
+    ]);
+  });
+}
 
 test('render:pack cedes for 30 minutes of its wait, then goes ahead, and a queue that gives up at 4 hours exits 75', async (t) => {
   const slotRoot = mkdtempSync(path.join(os.tmpdir(), 'pack-gave-up-'));

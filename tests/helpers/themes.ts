@@ -2,6 +2,7 @@ import type {AssetKind} from '../../src/kinds';
 import type {OrnamentSetId} from '../../src/overlays/shared';
 import {sizesForKind, type NamedSize} from '../../src/sizes';
 import {LAYOUT_SIZES} from '../../src/stream-grid';
+import type {PackNameException} from './pack-name';
 
 /**
  * The overlay themes the tests loop over: each has presets/{chat,block,border}-<theme>.json and
@@ -58,8 +59,10 @@ export type PresetKind = (typeof PRESET_KINDS)[number];
 export const THEMED_COMPOSITIONS: readonly string[] = [
   'CornerStoreChat', 'CornerStoreBlock', 'CornerStoreFrame', 'CornerStoreSticker',
   'SundayGrooveChat', 'SundayGrooveBlock', 'SundayGrooveFrame', 'SundayGrooveSticker', 'AirmailLoop', 'ParcelTagLoop', 'StampFrameLoop', 'LooseStampLoop',
+  'TapeClubChat', 'TapeClubBlock', 'TapeClubFrame', 'TapeClubSticker',
   'CutPasteZineChat', 'CutPasteZineBlock', 'CutPasteZineFrame',
   'SunSurveyChat', 'SunSurveyBlock', 'SunSurveyFrame',
+  'LateSignalChat', 'LateSignalBlock', 'LateSignalFrame',
 ];
 
 /** The themes every overlay, preset and pack test covers. */
@@ -81,6 +84,26 @@ export const PRE_GRID_PACKS: readonly string[] = [
  * new line needs the owner's yes.
  */
 export const GRID_4X3_PACKS: readonly string[] = ['sticker-pop'];
+
+/**
+ * Overlay packs on sale before the rule that a pack's name never appears in the art that goes on air (owner,
+ * 2026-12-29): they stay as they are, and the name check (tests/pack-name-kits.test.ts) leaves them out. The list is
+ * closed: a new pack never joins it.
+ */
+export const PRE_NAME_RULE_PACKS: readonly string[] = [
+  'back-page-doodles', 'corner-store', 'cut-paste-zine', 'halloween-cobweb', 'halloween-haunted-interior',
+  'halloween-haunted-mansion', 'halloween-midnight', 'pen-pal-post', 'prismatic-pop-vertical', 'sticker-pop', 'sunday-groove',
+];
+
+/** Whether the name check covers a pack: every overlay pack but those; a pack of backgrounds only is no kit. */
+export const isNameChecked = (pack: string): boolean =>
+  !PRE_NAME_RULE_PACKS.includes(pack) && !BACKGROUND_PACK_FILE.test(`${pack}.json`);
+
+/**
+ * Texts a pack may draw although they hold its name, because the word means something else there: the text as the
+ * piece draws it and the reason, per pack.
+ */
+export const PACK_NAME_EXCEPTIONS: Readonly<Record<string, readonly PackNameException[]>> = {};
 
 /** The cam and the chat under it, by the cam's proportion: a pack on the grid ships one pair, never both. */
 const GRID_4X3_SIZES: readonly string[] = ['layout-cam', 'layout-chat'];
@@ -231,6 +254,6 @@ export const VERTICAL_PACKS = ['prismatic-pop-vertical'] as const;
  * KIT_SETS. The rules of every sold pack cover them (tests/pack.test.ts), and what each one ships is in
  * its own test (tests/<pack>-pack.test.ts).
  */
-export const THEMED_PACKS = ['corner-store', 'pen-pal-post', 'sunday-groove', 'cut-paste-zine', 'paper-dunes'] as const;
+export const THEMED_PACKS = ['corner-store', 'pen-pal-post', 'sunday-groove', 'cut-paste-zine', 'paper-dunes', 'late-signal', 'tape-club'] as const;
 export const expectedPackFiles = (files: readonly string[]): string[] =>
   [...new Set([...OVERLAY_THEMES.map((name) => `${name}.json`), ...VERTICAL_PACKS.map((name) => `${name}.json`), ...THEMED_PACKS.map((name) => `${name}.json`), ...files.filter((file) => BACKGROUND_PACK_FILE.test(file))])].sort();

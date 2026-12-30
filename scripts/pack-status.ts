@@ -52,7 +52,7 @@ export const packCommand = (command: string): {script: string; pack: string} | u
   if (at < 0) return undefined;
   const rest = args.slice(at + 1);
   if (rest.some((arg) => ['--dry-run', '--help', '-h'].includes(arg))) return undefined;
-  const target = rest.find((arg, index) => !arg.startsWith('-') && !['--only', '--seed', '--since'].includes(rest[index - 1] ?? ''));
+  const target = rest.find((arg, index) => !arg.startsWith('-') && !['--only', '--seed', '--seed-name', '--since'].includes(rest[index - 1] ?? ''));
   return target === undefined ? undefined : {script: args[at]!, pack: path.basename(target, '.json')};
 };
 

@@ -2,11 +2,11 @@ import {createReadStream} from 'node:fs';
 import {mkdir, open, readFile, rename, rm, stat} from 'node:fs/promises';
 import path from 'node:path';
 import {SEED_PARTIAL_SUFFIX} from './export';
-import {SEED_WITH_OVERWRITE, type PackFileEntry, type PackSeed} from './pack-plan';
+import {buyerPathPattern, packManifestSchema, SEED_WITH_OVERWRITE, type PackFileEntry, type PackSeed} from './pack-plan';
 import {readZipEntries, streamZipEntry, type ZipEntry} from './zip-read';
 
 /*
- * render:pack --seed <folder|zip>: an earlier build of the same pack to copy unchanged files from.
+ * render:pack --seed <folder|zip> [--seed-name <old>]: an earlier build to copy unchanged files from.
  * - folder: an old out/packs/<name>/, with manifest.json and the files at their relative paths;
  * - zip: a delivery zip (stored entries at the zip root), with its manifest as
  *   <zip minus .zip>.manifest.json beside it (what ship:pack archives) or a manifest.json entry.
@@ -24,8 +24,12 @@ export type OpenSeed = PackSeed & {
 const SEED_WAY_OUT = 'Give the folder of an earlier build (out/packs/<pack>/) or a delivery zip with its <zip name>.manifest.json beside it.';
 
 /** Refused before anything is read: one seed per run, and never with --overwrite. */
-export const checkSeedOptions = (seed: string | undefined, overwrite: boolean) => {
+export const checkSeedOptions = (seed: string | undefined, overwrite: boolean, seedName?: string) => {
   if (seed !== undefined && overwrite) throw new SeedError(SEED_WITH_OVERWRITE);
+  if (seedName !== undefined && seed === undefined) throw new SeedError('--seed-name needs --seed <folder|zip>.');
+  if (seedName !== undefined && !packManifestSchema.shape.name.safeParse(seedName).success) {
+    throw new SeedError('--seed-name takes the old pack name, using lowercase letters, digits and single hyphens.');
+  }
 };
 
 const exists = async (file: string) => {
@@ -67,27 +71,35 @@ const writeChecked = async (destination: string, fill: (write: (chunk: Buffer) =
 const parseSeedManifest = (raw: unknown, where: string, pack: string) => {
   const data = raw as {name?: unknown; files?: unknown} | null;
   if (data === null || typeof data !== 'object' || !Array.isArray(data.files)) throw new SeedError(`${where} is not a pack manifest (no "files" list). ${SEED_WAY_OUT}`);
-  if (data.name !== pack) throw new SeedError(`${where} is the manifest of pack "${String(data.name)}", not "${pack}". ${SEED_WAY_OUT}`);
+  if (data.name !== pack) throw new SeedError(`${where} is the manifest of pack "${String(data.name)}", not "${pack}". For a rename, pass --seed-name <old-name>. ${SEED_WAY_OUT}`);
   return data.files as PackFileEntry[];
 };
 
 const readJsonFile = async (file: string) => JSON.parse(await readFile(file, 'utf8')) as unknown;
 
 /**
- * Opens a seed for pack `pack`. Refused (SeedError, with the way out) when the path is missing,
- * neither a folder nor a .zip, has no manifest, or holds another pack's manifest.
+ * Index by destination, retaining the original entry for folder reads and zip lookups.
+ * Only the prefix of the buyer file changes, never its folder, size or variant.
  */
-export const openSeed = async (seedPath: string, pack: string, label = seedPath): Promise<OpenSeed> => {
+export const openSeed = async (seedPath: string, pack: string, label = seedPath, seedName = pack): Promise<OpenSeed> => {
   if (!await exists(seedPath)) throw new SeedError(`Seed not found: ${label}. ${SEED_WAY_OUT}`);
   const packRoot = path.posix.join('out', 'packs', pack);
-  const keyed = (files: readonly PackFileEntry[]) => new Map(files.map((entry) => [path.posix.join(packRoot, entry.file), entry]));
+  const keyed = (raw: unknown, where: string) => {
+    const entries = new Map<string, PackFileEntry>();
+    const pattern = buyerPathPattern(seedName);
+    for (const entry of parseSeedManifest(raw, where, seedName)) {
+      if (!pattern.test(entry.file)) continue;
+      const {dir, base} = path.posix.parse(entry.file);
+      entries.set(path.posix.join(packRoot, dir, pack + base.slice(seedName.length)), entry);
+    }
+    return entries;
+  };
 
   if ((await stat(seedPath)).isDirectory()) {
     const manifestPath = path.join(seedPath, 'manifest.json');
     if (!await exists(manifestPath)) throw new SeedError(`The seed folder ${label} has no manifest.json. ${SEED_WAY_OUT}`);
-    const files = parseSeedManifest(await readJsonFile(manifestPath), `${label}/manifest.json`, pack);
     return {
-      label, entries: keyed(files),
+      label, entries: keyed(await readJsonFile(manifestPath), `${label}/manifest.json`),
       copy: async (entry, destination) => {
         const source = path.join(seedPath, entry.file);
         const {size} = await stat(source);
@@ -121,9 +133,8 @@ export const openSeed = async (seedPath: string, pack: string, label = seedPath)
     raw = JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
     where = `${label}:manifest.json`;
   }
-  const files = parseSeedManifest(raw, where, pack);
   return {
-    label, entries: keyed(files),
+    label, entries: keyed(raw, where),
     copy: async (entry, destination) => {
       const zipEntry = zipEntries.get(entry.file);
       if (zipEntry === undefined) throw new SeedError(`${entry.file} is not in the seed zip.`);

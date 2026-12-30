@@ -13,6 +13,8 @@ export const rect = (x: number, y: number, w: number, h: number, c: string, opac
 export const line = (d: string, color: string, width: number, opacity = 1) =>
   `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" opacity="${opacity}"/>`;
 export const fill = (d: string, c: string) => `<path d="${d}" fill="${c}"/>`;
+/** A word drawn as outlines says what it reads: the check of the pack's name (tests/helpers/pack-name.ts) reads it here. */
+const word = (reads: string, d: string, c: string) => `<path data-text="${reads}" d="${d}" fill="${c}"/>`;
 export const at = (x: number, y: number, body: string, scale = 1) =>
   `<g transform="translate(${q(x)} ${q(y)}) scale(${scale})">${body}</g>`;
 export const circle = (x: number, y: number, r: number, c: string, weight = 0, opacity = 1) =>
@@ -87,7 +89,7 @@ export const index = (x: number, y: number, w: number, phase: number, color: str
 export const chat = (w: number, h: number, phase: number, ornament: boolean, caption = true, shade = 4) =>
   ledger(w, h, shade) + rect(0, 0, w, 78, ink) + rect(0, 83, w, 2, ink)
   + (ornament ? at(42, 39, mark(), 0.77) + at(w - 94, 32, hatch(dust)) : '')
-  + (caption && ornament ? at(86, 53, fill(CHAT, paper)) : '')
+  + (caption && ornament ? at(86, 53, word('Chat', CHAT, paper)) : '')
   + index(18, h - 11, w - 36, phase, ink, ornament);
 
 const compass = (r: number, phase: number, ornament: boolean) => {
@@ -112,8 +114,8 @@ export const bezel = (w: number, h: number, phase: number, ornament: boolean, ro
     + rect(w, 0, t, h, c) + rect(-t, h, w + 2 * t, t, c);
   const trim = rim(band, edgeInk) + rim(10, paper) + rim(2, ink);
   const cap = screen ? '' : rect(-band, -top, span, 34, ink)
-    + (ornament ? rect(-6, -37, 96, 24, paper) + rect(7, -30, 10, 10, ink) + at(26, -18, fill(LIVE, ink))
-      + (w <= 400 ? at(108, -18, fill(CAMERA, paper)) : '')
+    + (ornament ? rect(-6, -37, 96, 24, paper) + rect(7, -30, 10, 10, ink) + at(26, -18, word('LIVE', LIVE, ink))
+      + (w <= 400 ? at(108, -18, word('CAMERA', CAMERA, paper)) : '')
       + at(w - 72, -33, hatch(dust)) : '')
     + (w > 400 ? index(122, -25, w - 224, phase, paper, ornament) : '');
   return trim + cap + index(20, h + 6, w - 40, phase, ink, ornament)
