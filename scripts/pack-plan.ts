@@ -646,6 +646,9 @@ export const recordedFiles = (manifest: unknown, packRoot: string): Map<string, 
 /** The hash of the code that draws a planned file; none for one transcoded from a master, which is that video's frames. */
 const sourcesHashFor = (file: PlannedFile, sourcesHash: SourcesHash) => (file.master === undefined ? sourcesHash(file.composition) : undefined);
 
+/** The compositions the repo's code draws in a plan, to read their sources (openSources): a master's files have none. */
+export const drawnCompositions = (plan: readonly PlannedFile[]) => plan.filter((file) => file.master === undefined).map((file) => file.composition);
+
 type SourceState = 'current' | 'stale' | 'unrecorded';
 
 /** Whether the code that drew a finished file, by its entry, is the checkout's. An entry without the hash cannot say. */
@@ -672,9 +675,12 @@ export const finishedFiles = ({plan, existing, recorded, sourcesHash}: {
 const countText = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 const listText = (outputs: readonly string[]) => outputs.map((output) => `  ${output}`);
 
+/** What is wrong with stale files on disk; the list of them follows. */
+export const staleHeadline = (count: number) => `The code that draws ${countText(count, 'finished file')} changed after the render, with the same props:`;
+
 /** Why a pack with stale files on disk stops, naming them, and the ways out. */
 export const staleText = (stale: readonly PlannedFile[]) => [
-  `The code that draws ${countText(stale.length, 'finished file')} changed after the render, with the same props:`,
+  staleHeadline(stale.length),
   ...listText(stale.map((file) => file.output)),
   'Stale files stop the pack. To render them again, delete them and run the same command, or pass --overwrite (with --only <text> for a slice); to keep them as they are, pass --accept-stale.',
 ].join('\n');
@@ -685,7 +691,7 @@ const acceptedText = (outputs: readonly string[]) => [
   ...listText(outputs),
 ].join('\n');
 
-const unrecordedText = (count: number, what: string) =>
+export const unrecordedText = (count: number, what: string) =>
   `Warning: no source hash is recorded for ${countText(count, what)}, so nothing says whether the code that draws ${count === 1 ? 'it' : 'them'} changed since.`;
 
 /** The checkout's drawing code, and whether a finished file that other code drew is kept (--accept-stale). */

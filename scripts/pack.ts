@@ -5,7 +5,7 @@ import {freeBytes as diskFreeBytes, existingAncestor, realWaitClock, type DiskWa
 import {createBundle, exportAsset, findScratchDirectories, projectRoot, removeScratchDirectories} from './export';
 import {watchPackCode} from './pack-code';
 import {
-  ACCEPT_WITH_OVERWRITE, dryRunReport, existingManifestFile, filterPlan, finishedFiles, parsePackManifest, planPack, realPackDeps, recordedFiles,
+  ACCEPT_WITH_OVERWRITE, drawnCompositions, dryRunReport, existingManifestFile, filterPlan, finishedFiles, parsePackManifest, planPack, realPackDeps, recordedFiles,
   runPack, scratchText, staleText,
 } from './pack-plan';
 import {transcodeFromMaster} from './pack-master';
@@ -116,8 +116,7 @@ const main = async () => {
   // Older runs put them inside the pack itself: both places are swept.
   const scratchRoots = [packDirectory, scratchDirectory];
 
-  // A master's files are not drawn by the repo's code, so they have no sources to read.
-  const compositions = plan.filter((entry) => entry.master === undefined).map((entry) => entry.composition);
+  const compositions = drawnCompositions(plan);
   let sourcesHash = openSources(projectRoot, compositions);
   const acceptStale = values['accept-stale'];
   const existing = new Set<string>();

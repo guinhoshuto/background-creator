@@ -148,9 +148,10 @@ export const decideShip = async (pack: PackToShip, state: ShipState, effects: Pi
     }
   }
   const record = shipped ? {shipped} : {};
-  // Exit 0 only when every planned file is there with the plan's props hash and the zip holds exactly them. The
-  // check takes neither the render slot nor the disk floor: on 2026-11-25 a zip ready at 22:04 still waited at
-  // 23:19 for the render's floor before an upload that only needs the network (BGC-46).
+  // Exit 0 only when every planned file is there with the plan's props hash, none drawn by other code than the
+  // checkout's (BGC-69), and the zip holds exactly them. The check takes neither the render slot nor the disk floor:
+  // on 2026-11-25 a zip ready at 22:04 still waited at 23:19 for the render's floor before an upload that only needs
+  // the network (BGC-46).
   if (zipBytes !== null && await effects.npm('zip:pack', [pack.name, '--check'], zipCheckLogName(pack.name)) === 0) {
     return {action: 'zipped', ...record};
   }

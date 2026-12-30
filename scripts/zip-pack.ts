@@ -4,7 +4,8 @@ import {parseArgs} from 'node:util';
 import {freeBytes as diskFreeBytes} from './disk';
 import {projectRoot} from './export';
 import {PackContentsError, zipFileName, zipPack} from './pack-contents';
-import {deliveryVersion, existingManifestFile, parsePackManifest, planPack, realPackDeps} from './pack-plan';
+import {deliveryVersion, drawnCompositions, existingManifestFile, parsePackManifest, planPack, realPackDeps} from './pack-plan';
+import {openSources} from './pack-sources';
 
 const ZIP_HELP_TEXT = `usage: npm run zip:pack -- <name|file.json> [--check]
 
@@ -12,6 +13,8 @@ Builds out/deliveries/<name>-overlay-pack-v<N>.zip (N: "version" in the manifest
 exactly the files the whole plan lists (masks included), with no root folder, stored without
 compression in a fixed order and date, so the same files always give the same zip. The pack folder
 and its manifest.json are only checked, never shipped: the buyer gets the zip, never the folder.
+A file whose drawing code changed after its render is refused, like render:pack refuses it: render it
+again, or keep it with render:pack --accept-stale.
 
 Options:
   --check      runs every check and compares with the existing zip, writing nothing
@@ -42,7 +45,7 @@ const main = async () => {
   const packLabel = path.posix.join('out', 'packs', manifest.name);
   const deliveriesDirectory = path.join(projectRoot, 'out', 'deliveries');
   const {code} = await zipPack({
-    pack: manifest.name, version, plan, check: values.check,
+    pack: manifest.name, version, plan, check: values.check, sourcesHash: openSources(projectRoot, drawnCompositions(plan)),
     packDirectory: path.join(projectRoot, packLabel), packLabel,
     deliveriesDirectory, zipLabel: path.posix.join('out', 'deliveries', zipFileName(manifest.name, version)),
     effects: {
