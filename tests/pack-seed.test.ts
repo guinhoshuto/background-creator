@@ -42,6 +42,8 @@ const plan1 = planPack(V1, deps);
 const plan2 = planPack(V2, deps);
 const relative = (file: PlannedFile) => path.posix.relative('out/packs/test', file.output);
 
+const sourcesHash = (composition: string) => `sources of ${composition}`;
+
 /** A run loop over a real temporary project folder: "rendering" writes bytes that name the file. */
 const fsRun = (projectRoot: string, seed?: OpenSeed) => {
   const at = (file: string) => path.join(projectRoot, file);
@@ -63,11 +65,12 @@ const fsRun = (projectRoot: string, seed?: OpenSeed) => {
       await writeFile(at(file), `${JSON.stringify(data, null, 2)}\n`);
     },
     sweepScratch: async () => [],
+    sourcesHash,
     log: (message) => logs.push(message),
     ...(seed === undefined ? {} : {seedFile: (file, entry) => seed.copy(entry, at(file.output))}),
   };
-  const go = (manifest: PackManifest, plan: readonly PlannedFile[]) =>
-    runPack({manifest, plan, fullPlan: plan, overwrite: false, deps, effects, diskLabel: 'out', ...(seed === undefined ? {} : {seed})});
+  const go = (manifest: PackManifest, plan: readonly PlannedFile[], acceptStale = false) =>
+    runPack({manifest, plan, fullPlan: plan, overwrite: false, acceptStale, deps, effects, diskLabel: 'out', ...(seed === undefined ? {} : {seed})});
   return {exported, logs, effects, go, at};
 };
 
@@ -117,7 +120,7 @@ for (const kind of ['zip', 'folder'] as const) {
       await assert.rejects(openSeed(source, manifest.name, kind, 'wrong'), /manifest of pack "test", not "wrong"/);
       const seed = await openSeed(source, manifest.name, kind, V1.name);
       const run = fsRun(path.join(shipped.dir, 'renamed'), seed);
-      const dry = dryRunReport({plan, existing: new Set(), seed}).split('\n');
+      const dry = dryRunReport({plan, existing: new Set(), seed, sourcesHash}).split('\n');
       const remaining = plan.slice(1).map((file) => file.output);
       assert.deepEqual(dry.filter((line) => line.endsWith(' (to render)')).map((line) => line.split('  ')[0]), remaining);
       const result = await run.go(manifest, plan);
@@ -134,7 +137,7 @@ for (const kind of ['zip', 'folder'] as const) {
       const seed = await openSeed(seedPath, 'test', 'the-seed');
       const run = fsRun(path.join(shipped.dir, 'v2'), seed);
 
-      const dry = dryRunReport({plan: plan2, existing: new Set(), seed}).split('\n');
+      const dry = dryRunReport({plan: plan2, existing: new Set(), seed, sourcesHash}).split('\n');
       assert.ok(dry.includes('seed the-seed: 2 files reused, 1 to render'), dry.join('\n'));
       assert.deepEqual(dry.filter((line) => line.endsWith(' (from seed)')).map((line) => line.split('  ')[0]), plan1.map((file) => file.output));
       assert.ok(dry.some((line) => /^ {2}left to render: 1 file, .*\(2 copied from the seed\)$/.test(line)), dry.join('\n'));
@@ -164,7 +167,7 @@ test('pack --seed: an entry with another hash or without one renders; a file alr
     });
     const seed = await openSeed(shipped.folder, 'test');
     const run = fsRun(path.join(shipped.dir, 'v2'), seed);
-    const dry = dryRunReport({plan: plan2, existing: new Set(), seed});
+    const dry = dryRunReport({plan: plan2, existing: new Set(), seed, sourcesHash});
     assert.match(dry, /: 0 files reused, 3 to render$/m);
     const result = await run.go(V2, plan2);
     assert.deepEqual(run.exported, plan2.map((file) => file.output));
@@ -177,8 +180,50 @@ test('pack --seed: an entry with another hash or without one renders; a file alr
     const again = await onDisk.go(V2, plan2);
     assert.equal(await readFile(onDisk.at(plan2[0]!.output), 'utf8'), 'mine');
     assert.deepEqual([again.rendered, again.skipped, again.copied], [1, 1, 1]);
-    assert.match(dryRunReport({plan: plan2, existing: new Set([plan2[0]!.output]), seed: await openSeed(shipped.zip, 'test')}),
+    assert.match(dryRunReport({plan: plan2, existing: new Set([plan2[0]!.output]), seed: await openSeed(shipped.zip, 'test'), sourcesHash}),
       /: 1 file reused, 1 to render, 1 already on disk$/m);
+  });
+});
+
+test('pack --seed: a file drawn by other code is rendered, not copied, and --accept-stale copies it as current', async () => {
+  await withShipped(async (shipped) => {
+    const [first, second] = plan1 as [PlannedFile, PlannedFile];
+    await editManifest(shipped.manifest, (files) => {files.find((entry) => entry.file === relative(first))!.sourcesHash = 'other code';});
+    const seed = await openSeed(shipped.zip, 'test', 'v1');
+    const dry = dryRunReport({plan: plan2, existing: new Set(), seed, sourcesHash});
+    assert.match(dry, /^seed v1: 1 file reused, 2 to render, 1 not reused because the code that draws it changed$/m);
+    assert.deepEqual(dry.split('\n').filter((line) => line.endsWith(' (to render, stale in the seed)')).map((line) => line.split('  ')[0]), [first.output]);
+    const run = fsRun(path.join(shipped.dir, 'v2'), seed);
+    const result = await run.go(V2, plan2);
+    assert.deepEqual(run.exported, [first.output, plan2[2]!.output]);
+    assert.deepEqual([result.rendered, result.copied], [2, 1]);
+    assert.ok(run.logs.includes(`[1/3] ${first.output}: Warning: the code that draws it changed since the seed's was rendered; rendering it again.`), run.logs.join('\n'));
+
+    const kept = `--accept-stale keeps 1 file drawn by other code than the checkout's, and records it as current:\n  ${first.output}`;
+    const accepted = dryRunReport({plan: plan2, existing: new Set(), seed, sourcesHash, acceptStale: true});
+    assert.match(accepted, /^seed v1: 2 files reused, 1 to render$/m);
+    assert.ok(accepted.endsWith(kept), accepted);
+    const taken = fsRun(path.join(shipped.dir, 'accepted'), seed);
+    assert.equal((await taken.go(V2, plan2, true)).copied, 2);
+    assert.deepEqual(taken.exported, [plan2[2]!.output]);
+    assert.ok(taken.logs.includes(kept), taken.logs.join('\n'));
+    const written = JSON.parse(await readFile(taken.at('out/packs/test/manifest.json'), 'utf8')) as {files: PackFileEntry[]};
+    assert.deepEqual(written.files.map((entry) => entry.sourcesHash), plan2.map((file) => sourcesHash(file.composition)));
+    assert.equal(relative(second), written.files[1]!.file);
+  });
+});
+
+test('pack --seed: a seed with no source hash is copied with one warning, and its files stay without a hash', async () => {
+  await withShipped(async (shipped) => {
+    await editManifest(shipped.manifest, (files) => {for (const entry of files) delete entry.sourcesHash;});
+    const seed = await openSeed(shipped.zip, 'test', 'v1');
+    const warning = 'Warning: no source hash is recorded for 2 seed files, so nothing says whether the code that draws them changed since.';
+    assert.ok(dryRunReport({plan: plan2, existing: new Set(), seed, sourcesHash}).split('\n').includes(warning));
+    const run = fsRun(path.join(shipped.dir, 'v2'), seed);
+    assert.equal((await run.go(V2, plan2)).copied, 2);
+    assert.equal(run.logs.filter((line) => line === warning).length, 1, run.logs.join('\n'));
+    const written = JSON.parse(await readFile(run.at('out/packs/test/manifest.json'), 'utf8')) as {files: PackFileEntry[]};
+    assert.deepEqual(written.files.map((entry) => entry.sourcesHash), [undefined, undefined, sourcesHash('FakeLoop')]);
   });
 });
 
@@ -201,7 +246,7 @@ test('pack --seed: a video from before BT.709 is rendered, not copied, on disk o
     });
 
     const seed = await openSeed(folder, 'test', 'before');
-    assert.match(dryRunReport({plan, existing: new Set(), seed}), /^seed before: 1 file reused, 2 to render$/m);
+    assert.match(dryRunReport({plan, existing: new Set(), seed, sourcesHash}), /^seed before: 1 file reused, 2 to render$/m);
     const next = fsRun(path.join(dir, 'next'), seed);
     const result = await next.go(manifest, plan);
     assert.deepEqual(next.exported, [webm, mp4]);

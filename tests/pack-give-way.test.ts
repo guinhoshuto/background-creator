@@ -134,6 +134,7 @@ test('runPack calls betweenFiles only between two files, before the next file\'s
     writeManifest: async () => {},
     sweepScratch: async () => [],
     betweenFiles: async (wrote) => { calls.push(`between ${wrote}`); },
+    sourcesHash: (composition) => composition,
     log: () => {},
   };
   const run = {manifest: parsePackManifest(manifest), plan, fullPlan: plan, overwrite: false, deps: realPackDeps, diskLabel: '.'};

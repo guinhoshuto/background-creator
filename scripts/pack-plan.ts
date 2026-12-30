@@ -13,10 +13,14 @@ import {NAMED_SIZES, getSize, sizeTag, sizesForKind} from '../src/sizes';
 import {colorSpaceOf} from './color-space';
 import {RUN_MIN_FREE_BYTES, assertCanGoOn, assertCanStart, gibibytes, startWaitingLine, waitForFloor, type DiskWait} from './disk';
 import {diskNeed, estimateText} from './pack-estimate';
+import type {SourcesHash} from './pack-sources';
 import {expandSize} from './render-args';
 
 /** --seed copies only missing files; --overwrite renders every file again: the run takes one of them. */
 export const SEED_WITH_OVERWRITE = '--seed copies the files that are missing from an earlier build; --overwrite renders every file again. Drop one of them: --seed to reuse the earlier files, --overwrite to render everything.';
+
+/** --accept-stale keeps what --overwrite renders again: the run takes one of them. */
+export const ACCEPT_WITH_OVERWRITE = '--accept-stale keeps the finished files whose drawing code changed; --overwrite renders every file again. Drop one of them.';
 
 /** How to get out of a pack refused for disk: the build resumes where it stopped. */
 const PACK_RESUME = 'Free space (npm run clean -- --apply) and run the same command again; finished files will be skipped.';
@@ -476,13 +480,18 @@ export const filterPlan = (plan: readonly PlannedFile[], only: string | undefine
 /**
  * One line per file for --dry-run: path, file (canvas) dimensions, timing and, for sized kinds,
  * the speeds the file actually shows (rounded to whole periods per cycle, so they vary by size).
+ * `stale`: the files, on disk or in the seed, that other code than the checkout's drew.
  */
-export const dryRunText = (plan: readonly PlannedFile[], existing: ReadonlySet<string> = new Set(), seeded?: ReadonlySet<string>) => [
+export const dryRunText = (
+  plan: readonly PlannedFile[], existing: ReadonlySet<string> = new Set(), seeded?: ReadonlySet<string>, stale: ReadonlySet<string> = new Set(),
+) => [
   ...plan.map((file) => {
     const still = file.frame === undefined ? `${file.fps} fps, ${file.frames} frames` : `frame ${file.frame}`;
     // A still does not move: its speeds would only be noise there.
     const speeds = file.motion && file.frame === undefined ? `, stroke ${file.motion.strokeSpeed} px/s, fill ${file.motion.fillSpeed} px/s` : '';
-    const note = existing.has(file.output) ? ' (already exists)' : !seeded ? '' : seeded.has(file.output) ? ' (from seed)' : ' (to render)';
+    const where = existing.has(file.output) ? 'already exists' : !seeded ? '' : seeded.has(file.output) ? 'from seed' : 'to render';
+    const other = !stale.has(file.output) ? '' : where === 'to render' ? ', stale in the seed' : ', stale';
+    const note = where === '' ? '' : ` (${where}${other})`;
     const master = file.master === undefined ? '' : `, transcoded from ${path.basename(file.master.file)}`;
     return `${file.output}  ${file.canvas.width}×${file.canvas.height}, ${still}${speeds}${master}${note}`;
   }),
@@ -528,6 +537,11 @@ export type PackFileEntry = {
    * older manifest, or a finished file found without an entry.
    */
   propsHash?: string;
+  /**
+   * The hash of the code that drew the file (openSources, pack-sources.ts), or of the code it was accepted against with
+   * --accept-stale. Missing when the run cannot tell, like propsHash, and for a file transcoded from a master.
+   */
+  sourcesHash?: string;
   canvas: {width: number; height: number};
   box: Rect;
   content: Rect;
@@ -560,12 +574,13 @@ type Sidecar = {
  * defaults); without one (backgrounds, or a file skipped on a resumed run) the planned layout is used.
  */
 export const packFileEntry = (
-  file: PlannedFile, packRoot: string, asset: PackAsset, sidecar: Sidecar | null, propsHash?: string,
+  file: PlannedFile, packRoot: string, asset: PackAsset, sidecar: Sidecar | null, propsHash?: string, sourcesHash?: string,
 ): PackFileEntry => {
   const base = {
     file: path.posix.relative(packRoot, file.output),
     composition: file.composition, kind: file.kind, size: file.size ?? null, format: file.format,
     ...(propsHash === undefined ? {} : {propsHash}),
+    ...(sourcesHash === undefined ? {} : {sourcesHash}),
   };
   // The pack's own references win over the sidecar's: a mask is named per pack, not per export.
   const links = {
@@ -622,42 +637,125 @@ export const seedEntryFor = (file: PlannedFile, seed: PackSeed | undefined): Pac
   return found.propsHash === packPropsHash(file) ? found : undefined;
 };
 
-export type FileSource = {source: 'on-disk'} | {source: 'seed'; entry: PackFileEntry} | {source: 'render'};
+/** The entries of a pack's manifest.json by output path, like a seed's; empty when there is none to read. */
+export const recordedFiles = (manifest: unknown, packRoot: string): Map<string, PackFileEntry> => new Map(
+  (isPlainObject(manifest) && Array.isArray(manifest.files) ? manifest.files as PackFileEntry[] : [])
+    .map((entry) => [path.posix.join(packRoot, entry.file), entry]),
+);
+
+/** The hash of the code that draws a planned file; none for one transcoded from a master, which is that video's frames. */
+const sourcesHashFor = (file: PlannedFile, sourcesHash: SourcesHash) => (file.master === undefined ? sourcesHash(file.composition) : undefined);
+
+type SourceState = 'current' | 'stale' | 'unrecorded';
+
+/** Whether the code that drew a finished file, by its entry, is the checkout's. An entry without the hash cannot say. */
+const sourceState = (file: PlannedFile, entry: PackFileEntry | undefined, sourcesHash: SourcesHash): SourceState => {
+  const current = sourcesHashFor(file, sourcesHash);
+  if (current === undefined) return 'current';
+  if (entry?.sourcesHash === undefined) return 'unrecorded';
+  return entry.sourcesHash === current ? 'current' : 'stale';
+};
+
+/** A finished file's props differ from the plan's: the run renders it again, whatever drew it. */
+const propsChanged = (file: PlannedFile, entry: PackFileEntry | undefined) =>
+  entry?.propsHash !== undefined && entry.propsHash !== packPropsHash(file);
+
+/** The files on disk that the run would keep, by the state of the code that drew them (sourceState). */
+export const finishedFiles = ({plan, existing, recorded, sourcesHash}: {
+  plan: readonly PlannedFile[]; existing: ReadonlySet<string>; recorded: ReadonlyMap<string, PackFileEntry>; sourcesHash: SourcesHash;
+}) => {
+  const kept = plan.filter((file) => existing.has(file.output) && !propsChanged(file, recorded.get(file.output)));
+  const inState = (state: SourceState) => kept.filter((file) => sourceState(file, recorded.get(file.output), sourcesHash) === state);
+  return {stale: inState('stale'), unrecorded: inState('unrecorded')};
+};
+
+const countText = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+const listText = (outputs: readonly string[]) => outputs.map((output) => `  ${output}`);
+
+/** Why a pack with stale files on disk stops, naming them, and the ways out. */
+export const staleText = (stale: readonly PlannedFile[]) => [
+  `The code that draws ${countText(stale.length, 'finished file')} changed after the render, with the same props:`,
+  ...listText(stale.map((file) => file.output)),
+  'Stale files stop the pack. To render them again, delete them and run the same command, or pass --overwrite (with --only <text> for a slice); to keep them as they are, pass --accept-stale.',
+].join('\n');
+
+/** The files --accept-stale keeps: on disk, or copied from the seed. */
+const acceptedText = (outputs: readonly string[]) => [
+  `--accept-stale keeps ${countText(outputs.length, 'file')} drawn by other code than the checkout's, and records ${outputs.length === 1 ? 'it' : 'them'} as current:`,
+  ...listText(outputs),
+].join('\n');
+
+const unrecordedText = (count: number, what: string) =>
+  `Warning: no source hash is recorded for ${countText(count, what)}, so nothing says whether the code that draws ${count === 1 ? 'it' : 'them'} changed since.`;
+
+/** The checkout's drawing code, and whether a finished file that other code drew is kept (--accept-stale). */
+export type SourceCheck = {sourcesHash: SourcesHash; acceptStale: boolean};
+
+/** `staleSeed`: the seed has the file from the plan's props, drawn by other code. */
+export type FileSource = {source: 'on-disk'} | {source: 'seed'; entry: PackFileEntry} | {source: 'render'; staleSeed: boolean};
 
 /**
  * Where a planned file comes from, the one rule the dry run and the run share: a file on disk keeps
  * its own logic; a missing one is copied from the seed when the seed's entry matches, else rendered.
+ * A seed entry drawn by other code is copied only with --accept-stale, and then recorded as current.
  */
-export const fileSource = (file: PlannedFile, onDisk: boolean, seed: PackSeed | undefined): FileSource => {
+export const fileSource = (file: PlannedFile, onDisk: boolean, seed: PackSeed | undefined, {sourcesHash, acceptStale}: SourceCheck): FileSource => {
   if (onDisk) return {source: 'on-disk'};
   const entry = seedEntryFor(file, seed);
-  return entry === undefined ? {source: 'render'} : {source: 'seed', entry};
+  if (entry === undefined) return {source: 'render', staleSeed: false};
+  if (sourceState(file, entry, sourcesHash) !== 'stale') return {source: 'seed', entry};
+  return acceptStale ? {source: 'seed', entry: {...entry, sourcesHash: sourcesHash(file.composition)}} : {source: 'render', staleSeed: true};
 };
 
-/** The dry run's split of a plan with a seed: the outputs copied from it, and how many render. */
-export const classifyPlan = (plan: readonly PlannedFile[], existing: ReadonlySet<string>, seed: PackSeed | undefined) => {
+/**
+ * The split of a plan with a seed: the outputs copied from it, the ones it has drawn by other code (copied too with
+ * --accept-stale), how many of the copied ones do not say what drew them, and how many files render.
+ */
+export const classifyPlan = (plan: readonly PlannedFile[], existing: ReadonlySet<string>, seed: PackSeed | undefined, check: SourceCheck) => {
   const seeded = new Set<string>();
+  const staleInSeed = new Set<string>();
+  let unrecorded = 0;
   let toRender = 0;
   for (const file of plan) {
-    const {source} = fileSource(file, existing.has(file.output), seed);
-    if (source === 'seed') seeded.add(file.output);
-    if (source === 'render') toRender += 1;
+    const from = fileSource(file, existing.has(file.output), seed, check);
+    if (from.source === 'on-disk') continue;
+    const state = sourceState(file, seedEntryFor(file, seed), check.sourcesHash);
+    if (state === 'stale') staleInSeed.add(file.output);
+    if (from.source === 'render') {
+      toRender += 1;
+      continue;
+    }
+    seeded.add(file.output);
+    if (state === 'unrecorded') unrecorded += 1;
   }
-  return {seeded, toRender};
+  return {seeded, staleInSeed, unrecorded, toRender};
 };
 
-/** The dry run's seed line: `seed <path>: 2 files reused, 1 to render` (and the files already on disk, when any). */
-export const seedSummaryText = (label: string, reused: number, toRender: number, onDisk: number) =>
-  `seed ${label}: ${reused} ${reused === 1 ? 'file' : 'files'} reused, ${toRender} to render${onDisk > 0 ? `, ${onDisk} already on disk` : ''}`;
+/**
+ * The dry run's seed line: `seed <path>: 2 files reused, 1 to render` (and, when any, the files already on disk and the
+ * ones to render because the seed's are stale).
+ */
+export const seedSummaryText = (label: string, reused: number, toRender: number, onDisk: number, stale = 0) =>
+  `seed ${label}: ${countText(reused, 'file')} reused, ${toRender} to render${onDisk > 0 ? `, ${onDisk} already on disk` : ''}${stale > 0 ? `, ${stale} not reused because the code that draws ${stale === 1 ? 'it' : 'them'} changed` : ''}`;
 
-/** Everything --dry-run prints about the files: one line each, the seed's split when there is one, the estimate. */
-export const dryRunReport = ({plan, existing, seed}: {plan: readonly PlannedFile[]; existing: ReadonlySet<string>; seed?: PackSeed}) => {
-  const {seeded, toRender} = classifyPlan(plan, existing, seed);
+/** Everything --dry-run prints about the files: one line each, the seed's split when there is one, the estimate, what the sources say. */
+export const dryRunReport = ({plan, existing, seed, recorded = new Map(), sourcesHash, acceptStale = false}: {
+  plan: readonly PlannedFile[]; existing: ReadonlySet<string>; seed?: PackSeed;
+  /** The entries of the pack's manifest.json (recordedFiles). */
+  recorded?: ReadonlyMap<string, PackFileEntry>;
+  sourcesHash: SourcesHash; acceptStale?: boolean;
+}) => {
+  const {seeded, staleInSeed, unrecorded, toRender} = classifyPlan(plan, existing, seed, {sourcesHash, acceptStale});
+  const finished = finishedFiles({plan, existing, recorded, sourcesHash});
   const onDisk = plan.filter((file) => existing.has(file.output)).length;
+  const stale = [...finished.stale.map((file) => file.output), ...staleInSeed];
   return [
-    dryRunText(plan, existing, seed && seeded),
-    ...(seed === undefined ? [] : [seedSummaryText(seed.label, seeded.size, toRender, onDisk)]),
+    dryRunText(plan, existing, seed && seeded, new Set(stale)),
+    ...(seed === undefined ? [] : [seedSummaryText(seed.label, seeded.size, toRender, onDisk, acceptStale ? 0 : staleInSeed.size)]),
     estimateText(plan, existing, seeded),
+    ...(acceptStale && stale.length > 0 ? [acceptedText(stale)] : []),
+    ...(finished.unrecorded.length > 0 ? [unrecordedText(finished.unrecorded.length, 'finished file')] : []),
+    ...(unrecorded > 0 ? [unrecordedText(unrecorded, 'seed file')] : []),
   ].join('\n');
 };
 
@@ -687,6 +785,11 @@ export type PackRunEffects = {
    */
   seedFile?: (file: PlannedFile, entry: PackFileEntry) => Promise<void>;
   /**
+   * The hash of the code that draws a composition: the checkout's as the run starts, and, once exportFile resolves, the
+   * one it rendered with.
+   */
+  sourcesHash: SourcesHash;
+  /**
    * Called between two files of the plan, before the next file's disk check: where render:pack gives the render slot
    * back to a product job waiting for it (scripts/pack-slot.ts). Never during a file. `wrote`: the file before was
    * rendered or copied from the seed, not skipped.
@@ -698,7 +801,9 @@ export type PackRunEffects = {
 /**
  * Renders the plan strictly one file at a time. Existing files are skipped unless `overwrite`,
  * so an interrupted build resumes where it stopped. A file whose recorded props hash differs from
- * the plan's renders again, with a warning; a file without a recorded hash is skipped with a warning. The pack manifest is rewritten after every
+ * the plan's renders again, with a warning; a file without a recorded hash is skipped with a warning. A finished file that
+ * other code drew (its props the same, its sources hash not) stops the run before it changes anything, unless
+ * `acceptStale` keeps it as it is. The pack manifest is rewritten after every
  * file: the per-file sidecars are deleted once read, so their data must already be on disk.
  * `plan` is what this run renders (an --only slice or all of it); `fullPlan` is the pack's whole
  * plan, before --only: manifest entries it no longer has are pruned before the first save.
@@ -707,7 +812,7 @@ export type PackRunEffects = {
 export const packCounter = (index: number, total: number) => `[${index + 1}/${total}]`;
 export const PACK_COUNTER_PATTERN = '\\[(\\d+)/(\\d+)\\]';
 
-export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effects, diskLabel, target = manifest.name, diskWait, seed}: {
+export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effects, diskLabel, target = manifest.name, diskWait, seed, acceptStale = false}: {
   manifest: PackManifest; plan: readonly PlannedFile[]; fullPlan: readonly PlannedFile[]; overwrite: boolean;
   deps: PackDeps; effects: PackRunEffects; diskLabel: string;
   /** How the CLI named the pack (a name or a .json path), repeated in the next step it points to. */
@@ -716,6 +821,8 @@ export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effect
   diskWait?: DiskWait;
   /** `--seed`: a missing file whose seed entry matches the plan is copied (effects.seedFile) instead of rendered. */
   seed?: PackSeed;
+  /** `--accept-stale`: finished files that other code drew are kept, on disk or from the seed, and recorded as current. */
+  acceptStale?: boolean;
 }) => {
   if (seed !== undefined && overwrite) throw new Error(SEED_WITH_OVERWRITE);
   if (seed !== undefined && effects.seedFile === undefined) throw new Error('A seeded run needs the seedFile effect.');
@@ -725,13 +832,20 @@ export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effect
   };
   const packRoot = path.posix.join('out', 'packs', manifest.name);
   const manifestPath = path.posix.join(packRoot, 'manifest.json');
-  const previous = await effects.readJson(manifestPath);
-  const previousFiles = new Map<string, PackFileEntry>();
-  if (isPlainObject(previous) && Array.isArray(previous.files)) {
-    for (const entry of previous.files as PackFileEntry[]) previousFiles.set(entry.file, entry);
+  const previousFiles = recordedFiles(await effects.readJson(manifestPath), packRoot);
+  if (!overwrite) {
+    const existing = new Set<string>();
+    for (const file of plan) if (await effects.exists(file.output)) existing.add(file.output);
+    const {stale} = finishedFiles({plan, existing, recorded: previousFiles, sourcesHash: effects.sourcesHash});
+    if (stale.length > 0 && !acceptStale) throw new Error(staleText(stale));
+    for (const file of stale) previousFiles.set(file.output, {...previousFiles.get(file.output)!, sourcesHash: effects.sourcesHash(file.composition)});
+    const {staleInSeed, unrecorded} = classifyPlan(plan, existing, seed, {sourcesHash: effects.sourcesHash, acceptStale});
+    const accepted = acceptStale ? [...stale.map((file) => file.output), ...staleInSeed] : [];
+    if (accepted.length > 0) effects.log(acceptedText(accepted));
+    if (unrecorded > 0) effects.log(unrecordedText(unrecorded, 'seed file'));
   }
   // Files outside this run (another --only slice) keep their entries; files the whole plan no longer has lose them.
-  const planned = new Set(fullPlan.map((file) => path.posix.relative(packRoot, file.output)));
+  const planned = new Set(fullPlan.map((file) => file.output));
   const entries = new Map([...previousFiles].filter(([file]) => planned.has(file)));
   const save = () => effects.writeManifest(manifestPath, {
     name: manifest.name,
@@ -752,15 +866,13 @@ export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effect
   for (const [index, file] of plan.entries()) {
     if (index > 0) await effects.betweenFiles?.(wrote);
     const counter = packCounter(index, plan.length);
-    const relative = path.posix.relative(packRoot, file.output);
     const sidecar = `${file.output}.json`;
     const asset = deps.getAsset(file.composition);
-    const known = previousFiles.get(relative);
-    const expected = packPropsHash(file);
+    const known = previousFiles.get(file.output);
     const onDisk = !overwrite && await effects.exists(file.output);
     // The name alone does not say the file matches the plan: a recorded hash that differs renders it again.
-    const changed = onDisk && known?.propsHash !== undefined && known.propsHash !== expected;
-    const source = fileSource(file, onDisk, seed);
+    const changed = onDisk && propsChanged(file, known);
+    const source = fileSource(file, onDisk, seed, {sourcesHash: effects.sourcesHash, acceptStale});
     let fromSeed: PackFileEntry | undefined;
     if (source.source === 'seed') {
       // The copy lands on this disk like a render: the same floor, against the seed's own size.
@@ -783,9 +895,12 @@ export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effect
     if (fromSeed !== undefined) {
       // Counted as copied above.
     } else if (!renderNow) {
-      effects.log(known?.propsHash === undefined
-        ? `${counter} ${file.output}: already exists, skipping. Warning: no props hash is recorded for it, so it may not match the plan; run with --overwrite to render it again.`
-        : `${counter} ${file.output}: already exists, skipping.`);
+      const warning = known?.propsHash === undefined
+        ? ' Warning: no props hash is recorded for it, so it may not match the plan; run with --overwrite to render it again.'
+        : sourceState(file, known, effects.sourcesHash) === 'unrecorded'
+          ? ' Warning: no source hash is recorded for it, so the code that draws it may have changed since; run with --overwrite to render it again.'
+          : '';
+      effects.log(`${counter} ${file.output}: already exists, skipping.${warning}`);
       skipped += 1;
     } else {
       // Checked again per file, against what this file takes: one pack can take many gigabytes.
@@ -796,21 +911,25 @@ export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effect
       );
       effects.log(changed
         ? `${counter} ${file.output}: Warning: its props changed since it was rendered; rendering it again.`
-        : `${counter} ${file.output}`);
+        : source.source === 'render' && source.staleSeed
+          ? `${counter} ${file.output}: Warning: the code that draws it changed since the seed's was rendered; rendering it again.`
+          : `${counter} ${file.output}`);
       await effects.exportFile(file, overwrite || changed);
       rendered += 1;
     }
-    // What the file on disk now comes from: the plan when it was just rendered, the old entry otherwise.
-    const propsHash = renderNow ? expected : known?.propsHash;
+    // What the file on disk now comes from: the plan and the bundle's code when it was just rendered, the old entry otherwise.
+    const {propsHash, sourcesHash} = renderNow
+      ? {propsHash: packPropsHash(file), sourcesHash: sourcesHashFor(file, effects.sourcesHash)}
+      : fromSeed ?? known ?? {};
     // A leftover sidecar (fresh render or an interrupted run) wins over older data, then leaves the pack folder.
     // A seeded file has none: the seed's entry is its record.
     const data = fromSeed ?? await effects.readJson(sidecar);
     // Take geometry from the source, but file names and OBS mask links from the current plan.
     const entry = data !== null
-      ? packFileEntry(file, packRoot, asset, data as Sidecar, fromSeed?.propsHash ?? propsHash)
-      : (renderNow ? null : known) ?? packFileEntry(file, packRoot, asset, null, propsHash);
+      ? packFileEntry(file, packRoot, asset, data as Sidecar, propsHash, sourcesHash)
+      : (renderNow ? null : known) ?? packFileEntry(file, packRoot, asset, null, propsHash, sourcesHash);
     // Read from the disk every time: an entry from an older run may predate the field or the file.
-    entries.set(relative, {...entry, bytes: await effects.fileBytes(file.output)});
+    entries.set(file.output, {...entry, bytes: await effects.fileBytes(file.output)});
     await save();
     if (fromSeed === undefined && data !== null) await effects.remove(sidecar);
   }
