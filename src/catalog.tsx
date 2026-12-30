@@ -12,12 +12,14 @@ import {ChristmasLoop, christmasLoopSchema} from './backgrounds/ChristmasLoop';
 import {SunSurveyLoop, sunSurveyLoopSchema} from './backgrounds/SunSurveyLoop';
 import {sunSurveyChat, sunSurveyBlock, sunSurveyFrame} from './overlays/sun-survey';
 import {CutPasteZineLoop, cutPasteZineLoopSchema} from './backgrounds/CutPasteZineLoop';
+import {LateSignalLoop, lateSignalLoopSchema} from './backgrounds/LateSignalLoop';
 import {DotGridLoop, dotGridLoopSchema} from './backgrounds/DotGridLoop';
 import {CheckerboardLoop, checkerboardLoopSchema} from './backgrounds/CheckerboardLoop';
 import {TerminalGridLoop, terminalGridLoopSchema} from './backgrounds/TerminalGridLoop';
 import {SunburstLoop, sunburstLoopSchema} from './backgrounds/SunburstLoop';
 import {PenPalCrowdLoop, penPalCrowdLoopSchema} from './backgrounds/PenPalCrowdLoop';
 import {PenPalMapLoop, penPalMapLoopSchema} from './backgrounds/PenPalMapLoop';
+import {TapeClubLoop, tapeClubLoopSchema} from './backgrounds/TapeClubLoop';
 import {SundayGrooveLoop, sundayGrooveLoopSchema} from './backgrounds/SundayGrooveLoop';
 import {StickerStageLoop, stickerStageLoopSchema} from './backgrounds/StickerStageLoop';
 import {DoodleMazeLoop, doodleMazeLoopSchema} from './backgrounds/DoodleMazeLoop';
@@ -40,8 +42,12 @@ import {
   sundayGrooveBlockCatalogEntry, sundayGrooveChatCatalogEntry, sundayGrooveFrameCatalogEntry, sundayGrooveStickerCatalogEntry,
 } from './overlays/sunday-groove';
 import {
+  tapeClubBlockCatalogEntry, tapeClubChatCatalogEntry, tapeClubFrameCatalogEntry, tapeClubStickerCatalogEntry,
+} from './overlays/tape-club';
+import {
   cutPasteZineBlockCatalogEntry, cutPasteZineChatCatalogEntry, cutPasteZineFrameCatalogEntry,
 } from './overlays/cut-paste-zine';
+import {lateSignalBlockCatalogEntry, lateSignalChatCatalogEntry, lateSignalFrameCatalogEntry} from './overlays/late-signal';
 import type {AssetLayout} from './overlays/shared/box';
 import type {AssetMotion} from './overlays/shared/motion';
 import {stickerCatalogEntry} from './overlays/stickers';
@@ -246,6 +252,13 @@ export const backgroundCatalog = {
     // Drawn whole by one shader: WebGL2 needs ANGLE in Chrome Headless, like WebGLLoop.
     gl: 'angle',
   },
+  TapeClubLoop: {
+    id: 'TapeClubLoop',
+    kind: 'background',
+    component: TapeClubLoop,
+    schema: tapeClubLoopSchema,
+    defaultProps: tapeClubLoopSchema.parse({}),
+  },
   SundayGrooveLoop: {
     id: 'SundayGrooveLoop',
     kind: 'background',
@@ -265,6 +278,13 @@ export const backgroundCatalog = {
     component: CutPasteZineLoop,
     schema: cutPasteZineLoopSchema,
     defaultProps: cutPasteZineLoopSchema.parse({}),
+  },
+  LateSignalLoop: {
+    id: 'LateSignalLoop',
+    kind: 'background',
+    component: LateSignalLoop,
+    schema: lateSignalLoopSchema,
+    defaultProps: lateSignalLoopSchema.parse({}),
   },
 } as const satisfies Record<string, CatalogEntry>;
 
@@ -323,12 +343,19 @@ export const overlayCatalog = {
   SundayGrooveBlock: sundayGrooveBlockCatalogEntry,
   SundayGrooveFrame: sundayGrooveFrameCatalogEntry,
   SundayGrooveSticker: sundayGrooveStickerCatalogEntry,
+  TapeClubChat: tapeClubChatCatalogEntry,
+  TapeClubBlock: tapeClubBlockCatalogEntry,
+  TapeClubFrame: tapeClubFrameCatalogEntry,
+  TapeClubSticker: tapeClubStickerCatalogEntry,
   CutPasteZineChat: cutPasteZineChatCatalogEntry,
   CutPasteZineBlock: cutPasteZineBlockCatalogEntry,
   CutPasteZineFrame: cutPasteZineFrameCatalogEntry,
   SunSurveyChat: sunSurveyChat,
   SunSurveyBlock: sunSurveyBlock,
   SunSurveyFrame: sunSurveyFrame,
+  LateSignalChat: lateSignalChatCatalogEntry,
+  LateSignalBlock: lateSignalBlockCatalogEntry,
+  LateSignalFrame: lateSignalFrameCatalogEntry,
 } as const satisfies Record<string, CatalogEntry>;
 
 /** Every composition of every kind: the backgrounds, then the overlays. */

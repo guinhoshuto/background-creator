@@ -225,11 +225,13 @@ test('qa:kit: only a pack that sells its bar in three colors gets the scene with
     const expected = file === 'corner-store.json' ? [...GRID_SCENES_BAR_COLORS, screen]
       // The same scenes as a new kit's, with the pieces by their one name.
       : file === 'back-page-doodles.json' ? MOCK_LAYOUTS.map(({out, layers}) => ({out, layers: layers.map(({size, x, y}) => ({size, x, y}))}))
+      : file === 'tape-club.json' ? [...ONE_LOOK_SCENES, screen]
       : file === 'pen-pal-post.json' ? [...ONE_LOOK_SCENES, {out: 'mock-screen', layers: [{size: 'fullscreen', x: 0, y: 0}, {size: 'layout-bar', variant: 'gold', x: 80, y: 880}]}]
       : file === 'cut-paste-zine.json' ? [...PAPER_BAR_SCENES, {out: 'mock-screen', layers: [{size: 'fullscreen', x: 0, y: 0}, {size: 'layout-bar', variant: 'blue', x: 80, y: 880}]}]
       : file === 'sunday-groove.json' ? [...SCHEME_SCENES, {out: 'mock-screen', layers: [
         {size: 'fullscreen', variant: 'plain-orange-teal', x: 0, y: 0}, {size: 'label-sm', variant: 'orange-teal', x: 80, y: 960}]}]
       : file === 'paper-dunes.json' ? MOCK_LAYOUTS
+      : file === 'late-signal.json' ? MOCK_LAYOUTS
       : file === 'sticker-pop.json' ? [...GRID_SCENES, screen] : LEGACY_MOCK_LAYOUTS;
     assert.deepEqual(scenesOf(file), expected, file);
   }
