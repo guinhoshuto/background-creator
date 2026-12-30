@@ -477,12 +477,12 @@ export const filterPlan = (plan: readonly PlannedFile[], only: string | undefine
  * One line per file for --dry-run: path, file (canvas) dimensions, timing and, for sized kinds,
  * the speeds the file actually shows (rounded to whole periods per cycle, so they vary by size).
  */
-export const dryRunText = (plan: readonly PlannedFile[], existing: ReadonlySet<string> = new Set(), seeded: ReadonlySet<string> = new Set()) => [
+export const dryRunText = (plan: readonly PlannedFile[], existing: ReadonlySet<string> = new Set(), seeded?: ReadonlySet<string>) => [
   ...plan.map((file) => {
     const still = file.frame === undefined ? `${file.fps} fps, ${file.frames} frames` : `frame ${file.frame}`;
     // A still does not move: its speeds would only be noise there.
     const speeds = file.motion && file.frame === undefined ? `, stroke ${file.motion.strokeSpeed} px/s, fill ${file.motion.fillSpeed} px/s` : '';
-    const note = existing.has(file.output) ? ' (already exists)' : seeded.has(file.output) ? ' (from seed)' : '';
+    const note = existing.has(file.output) ? ' (already exists)' : !seeded ? '' : seeded.has(file.output) ? ' (from seed)' : ' (to render)';
     const master = file.master === undefined ? '' : `, transcoded from ${path.basename(file.master.file)}`;
     return `${file.output}  ${file.canvas.width}×${file.canvas.height}, ${still}${speeds}${master}${note}`;
   }),
@@ -655,7 +655,7 @@ export const dryRunReport = ({plan, existing, seed}: {plan: readonly PlannedFile
   const {seeded, toRender} = classifyPlan(plan, existing, seed);
   const onDisk = plan.filter((file) => existing.has(file.output)).length;
   return [
-    dryRunText(plan, existing, seeded),
+    dryRunText(plan, existing, seed && seeded),
     ...(seed === undefined ? [] : [seedSummaryText(seed.label, seeded.size, toRender, onDisk)]),
     estimateText(plan, existing, seeded),
   ].join('\n');
@@ -804,14 +804,15 @@ export const runPack = async ({manifest, plan, fullPlan, overwrite, deps, effect
     const propsHash = renderNow ? expected : known?.propsHash;
     // A leftover sidecar (fresh render or an interrupted run) wins over older data, then leaves the pack folder.
     // A seeded file has none: the seed's entry is its record.
-    const data = fromSeed === undefined ? await effects.readJson(sidecar) : null;
-    const entry = fromSeed !== undefined ? {...fromSeed, file: relative} : data !== null
-      ? packFileEntry(file, packRoot, asset, data as Sidecar, propsHash)
+    const data = fromSeed ?? await effects.readJson(sidecar);
+    // Take geometry from the source, but file names and OBS mask links from the current plan.
+    const entry = data !== null
+      ? packFileEntry(file, packRoot, asset, data as Sidecar, fromSeed?.propsHash ?? propsHash)
       : (renderNow ? null : known) ?? packFileEntry(file, packRoot, asset, null, propsHash);
     // Read from the disk every time: an entry from an older run may predate the field or the file.
     entries.set(relative, {...entry, bytes: await effects.fileBytes(file.output)});
     await save();
-    if (data !== null) await effects.remove(sidecar);
+    if (fromSeed === undefined && data !== null) await effects.remove(sidecar);
   }
   await save();
   const seedPart = seed === undefined ? '' : `, ${copied} copied from the seed ${seed.label}`;

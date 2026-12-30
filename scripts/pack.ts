@@ -28,6 +28,9 @@ Options:
                    inside); every copy is checked (size, CRC-32 from a zip), and a failed one renders.
                    --dry-run marks those files (from seed) and prints how many are reused and rendered.
                    Not with --overwrite
+  --seed-name <old-name>
+                   reuse a renamed pack from --seed. The seed manifest must name the old pack.
+                   Example: npm run render:pack -- new-name --seed out/packs/old-name --seed-name old-name --dry-run
   --wait-disk      below the disk floor, gives the render slot back and waits for space (a check every
                    5 min, each wait up to 6 h) instead of exiting; one line in the log per wait
   --since <date>   when the first attempt of this pack started (ISO date and time, like
@@ -73,21 +76,22 @@ const main = async () => {
       overwrite: {type: 'boolean', default: false},
       'wait-disk': {type: 'boolean', default: false},
       seed: {type: 'string'},
+      'seed-name': {type: 'string'},
       since: {type: 'string'},
       help: {type: 'boolean', short: 'h'},
     },
   });
   if (values.help) {console.log(PACK_HELP_TEXT); return;}
   if (positionals.length !== 1) throw new Error('Name one pack: npm run render:pack -- <name|file.json>. Use --help.');
-  checkSeedOptions(values.seed, values.overwrite);
+  checkSeedOptions(values.seed, values.overwrite, values['seed-name']);
   const since = values.since === undefined ? undefined : parseSince(values.since);
   const file = existingManifestFile(positionals[0]!);
   const manifest = parsePackManifest(JSON.parse(await readFile(file, 'utf8')));
   // The whole plan, before --only: the manifest keeps only the entries it has.
   const fullPlan = planPack(manifest, realPackDeps);
   const plan = filterPlan(fullPlan, values.only);
-  // Refused here, before the slot: a missing seed, one without a manifest or another pack's.
-  const seed = values.seed === undefined ? undefined : await openSeed(path.resolve(values.seed), manifest.name, values.seed);
+  // Check the source name before taking the slot, even for an explicit rename.
+  const seed = values.seed === undefined ? undefined : await openSeed(path.resolve(values.seed), manifest.name, values.seed, values['seed-name']);
 
   const packDirectory = fromRoot(path.posix.join('out', 'packs', manifest.name));
   // Scratch directories live outside the pack folder, on the same disk (out/) so results link or rename.
