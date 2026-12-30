@@ -6,13 +6,16 @@
  *
  * Every run, a plan or one mutation, waits for its turn in the render slot's queue and holds the slot until it ends
  * (scripts/mutate.ts): neither a plan's size nor a free machine at the start bounds what a run holds. On 2026-11-04
- * a plan of 20 mutations started on a machine the check called busy and ran beside the other jobs (issue #16).
+ * a plan of 20 mutations started on a machine the check called busy and ran beside the other jobs (issue #16). A plan
+ * whose tests open no Chrome, render nothing and call no ffmpeg has a queue of its own, and a copy of the checkout
+ * (scripts/light-queue.ts, HAR-817).
  */
 import {execFileSync, spawn, type ChildProcess} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync, rmSync, writeFileSync} from 'node:fs';
 import {lstat, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {dirname, isAbsolute, relative, resolve, sep} from 'node:path';
+import {lightSlotDir} from './light-queue';
 import {RenderSlotError, slotDir} from './render-slot';
 
 export const EXIT = {killed: 0, survived: 1, usage: 2, restore: 3, noTurn: 75} as const;
@@ -20,6 +23,8 @@ export const DEFAULT_TIMEOUT_MS = 120_000;
 const KEYS = ['file', 'from', 'to', 'test', 'name', 'occurrences'];
 
 export class UsageError extends Error {}
+/** A named test that is red before any mutation. */
+export class BaselineError extends UsageError {}
 export class RestoreError extends Error {}
 const usage: (condition: unknown, message: string) => asserts condition = (condition, message) => {
   if (!condition) throw new UsageError(message);
@@ -37,14 +42,17 @@ sits in .cache/mutate/ while the file is mutated. The named test must be green b
 least one of its tests: --name (a plan's "name") is a --test-name-pattern, never a label, and one that matches
 no test is refused. A mutation is killed when the run is not green: a failure, a cancellation (a timeout),
 a crash or a hang.
-A plan that fails its checks is refused at once. Past them every run, a plan or one mutation, waits for its turn
-in the render slot's queue, up to 4 h, and holds the slot until it ends. It reads the files again with the slot in
-hand, so an edit made during the wait is what it judges and restores.
+A plan that fails its checks is refused at once. Past them a run whose tests open no Chrome, render nothing and call
+no ffmpeg waits only for the other light mutations of the machine, and is judged in a copy of the checkout as it is
+when its turn comes (.cache/mutate/run-<pid>, removed at the end). Every other run, one with a test or a file that git
+ignores (it is not in the copy) and one whose test is red in the copy wait for their turn in the render slot's queue,
+up to 4 h, let product renders go ahead of them for up to 120 min, and hold the slot until they end. They read the
+files again with the slot in hand, so an edit made during the wait is what they judge and restore.
 A plan is a JSON array of {file, from, to, test, name?, occurrences?}, or {"mutations": [...]}: code with
 quotes, $ or backticks needs no shell quoting there.
 Never undo a mutation with git checkout or git restore: they take uncommitted work along.
 Exit codes: 0 all killed, 1 some survived, 2 usage or setup error, 3 a file could not be restored, 75 no turn in
-the render slot's queue (no file was touched).`;
+the queue (no file was touched).`;
 
 export type Mutation = {file: string; from: string; to: string; test: string; name?: string; occurrences?: number};
 type Checked = Mutation & {occurrences: number};
@@ -305,8 +313,8 @@ export async function checkPlan(mutations: readonly unknown[], {root, allowLiveC
  * file stays changed.
  */
 export async function mutate(mutations: readonly unknown[], {
-  root, allowLiveCheckout = false, timeoutMs = DEFAULT_TIMEOUT_MS, log = console.log,
-}: {root: string; allowLiveCheckout?: boolean; timeoutMs?: number; log?: (line: string) => void}) {
+  root, allowLiveCheckout = false, allowSkips = true, timeoutMs = DEFAULT_TIMEOUT_MS, log = console.log,
+}: {root: string; allowLiveCheckout?: boolean; allowSkips?: boolean; timeoutMs?: number; log?: (line: string) => void}) {
   const {checked, originals, diff} = await checkPlan(mutations, {root, allowLiveCheckout});
   const results: MutationResult[] = [];
   const baselines = new Set<string>();
@@ -314,7 +322,11 @@ export async function mutate(mutations: readonly unknown[], {
     const key = `${test}\0${name ?? ''}`;
     if (baselines.has(key)) continue;
     const run = await runTest({root, test, name, timeoutMs});
-    usage(isGreen(run), `${test}${name ? ` (--name ${name})` : ''} is not green before any mutation, so a kill would prove nothing: ${describe(run)}.\n${tail(run.output)}`);
+    if (!isGreen(run)) {
+      throw new BaselineError(`${test}${name ? ` (--name ${name})` : ''} is not green before any mutation, so a kill would prove nothing: ${describe(run)}.\n${tail(run.output)}`);
+    }
+    // In a copy, a test may skip for want of a file git ignores: a mutation it would catch would survive.
+    if (!allowSkips && run.skipped) throw new BaselineError(`${test} skipped ${run.skipped} test(s) before any mutation.`);
     usage(!ranNoTest(run, test), `${test}${name ? ` (--name ${name})` : ''} ran none of its tests, so a kill would prove nothing${
       name ? ': the pattern matches no test name ("name" is a test name pattern, not a label)' : ''}.`);
     baselines.add(key);
@@ -356,7 +368,7 @@ export function failure(error: unknown): {code: number; message: string} {
   if (error instanceof UsageError) return {code: EXIT.usage, message: error.message};
   // The Codex sandbox denies the mkdir of the slot (HAR-68): nothing ran, the write is not allowed.
   const {code, path} = (error ?? {}) as NodeJS.ErrnoException;
-  if ((code === 'EPERM' || code === 'EACCES') && path?.startsWith(slotDir())) {
+  if ((code === 'EPERM' || code === 'EACCES') && [slotDir(), lightSlotDir()].some((dir) => path?.startsWith(dir))) {
     return {code: EXIT.usage, message: `No permission for the render slot (sandbox): run again with escalation. ${(error as Error).message}`};
   }
   return {code: EXIT.usage, message: error instanceof Error ? error.stack ?? error.message : String(error)};

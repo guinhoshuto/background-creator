@@ -6,7 +6,13 @@ The loose stickers (`StickerLoop`, the `sticker` kind) draw the Sticker Pop orna
 
 The Pen Pal Post pieces (`AirmailLoop`, `ParcelTagLoop`, `StampFrameLoop` and the loose stamps of `LooseStampLoop`) are drawn in one look, with a few controls of their own and none of the ones below but the box, `fit` and `shape`: see [Pen Pal Post](themes/pen-pal-post.md).
 
+The [Paper Dunes](themes/paper-dunes.md) chart uses SunSurveyChat, SunSurveyBlock and SunSurveyFrame, with a separate measuring index beside each still outline.
+
 The [Corner Store](themes/corner-store.md) kit draws its overlays with compositions of its own (`CornerStoreChat`, `CornerStoreBlock`, `CornerStoreFrame`, `CornerStoreSticker`), whose controls, ornaments and movement are on that page, and so does [Sunday Groove](themes/sunday-groove.md) (`SundayGrooveChat`, `SundayGrooveBlock`, `SundayGrooveFrame`, `SundayGrooveSticker`) and [Cut and Paste Zine](themes/cut-paste-zine.md) (`CutPasteZineChat`, `CutPasteZineBlock`, `CutPasteZineFrame`): everything below is about `ChatLoop`, `BlockLoop` and `BorderLoop`.
+
+The [Late Signal](themes/late-signal.md) kit uses `LateSignalChat`, `LateSignalBlock` and `LateSignalFrame` for receiver dials, station marks and plain cases. The browser sources share the drawing helpers.
+
+The [Tape Club](themes/tape-club.md) compositions share one video cassette, its read head and printed index with the matching browser sources.
 
 ## Controls
 

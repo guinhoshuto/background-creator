@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync, readFileSync, readdirSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
@@ -8,9 +9,10 @@ import {gibibytes, type DiskWait} from '../scripts/disk';
 import {resolveExport} from '../scripts/export';
 import {diskNeed} from '../scripts/pack-estimate';
 import {
-  deliveryVersion, dryRunText, existingManifestFile, filterPlan, packFileEntry, packManifestSchema, packPropsHash, parsePackManifest, planPack,
-  realPackDeps, runPack, scratchText, type PackAsset, type PackDeps, type PackManifest, type PlannedFile, type PackRunEffects,
+  deliveryVersion, dryRunReport, dryRunText, existingManifestFile, filterPlan, packFileEntry, packManifestSchema, packPropsHash, parsePackManifest,
+  planPack, realPackDeps, recordedFiles, runPack, scratchText, type PackAsset, type PackDeps, type PackManifest, type PlannedFile, type PackRunEffects,
 } from '../scripts/pack-plan';
+import {openSources} from '../scripts/pack-sources';
 import {assetCatalog, getAsset, getMaskCompositionOf, getMotionOf} from '../src/catalog';
 import {doodleMazeLoopSchema, doodlePalette} from '../src/backgrounds/DoodleMazeLoop';
 import {DOODLE_PALETTE} from '../src/backgrounds/doodle-maze/pen';
@@ -274,6 +276,9 @@ test('pack: --dry-run lists each file with its file size and the total', () => {
 
 const FAKE_BYTES: Record<string, number> = {webm: 4_321_000, png: 12_345, mp4: 2_000_000, gif: 300_000, mov: 9_000_000};
 
+/** Stands for the hash of a composition's sources. */
+const fakeSources = (composition: string) => `sources of ${composition}`;
+
 /** In-memory disk for the run loop: files are paths, JSON files hold parsed data. */
 const fakeRun = (initial: Record<string, unknown> = {}, freeBytes = 10 * 1024 ** 3) => {
   const disk = new Map<string, unknown>(Object.entries(initial));
@@ -311,6 +316,7 @@ const fakeRun = (initial: Record<string, unknown> = {}, freeBytes = 10 * 1024 **
       logs.push('sweep');
       return leftovers;
     },
+    sourcesHash: fakeSources,
     log: (message) => logs.push(message),
   };
   return {disk, exported, logs, effects};
@@ -338,7 +344,7 @@ test('pack: the run exports one at a time, moves the sidecars into the manifest 
     canvas: {width: 736, height: 456}, box: {x: 48, y: 48, width: 640, height: 360},
     content: {x: 64, y: 64, width: 608, height: 328}, hole: {x: 48, y: 48, width: 640, height: 360},
     bleed: 48, fps: 60, frames: 1, frame: 0, alpha: true,
-    propsHash: packPropsHash(plan.find((file) => file.composition === 'BorderLoop')!),
+    propsHash: packPropsHash(plan.find((file) => file.composition === 'BorderLoop')!), sourcesHash: fakeSources('BorderLoop'),
     bytes: 12_345,
   });
   const background = data.files.find((entry) => entry.file === 'backgrounds/test-background.webm')!;
@@ -618,7 +624,7 @@ test('pack: a finished file without a recorded props hash is skipped with a warn
   const first = fakeRun();
   await runPack({manifest: manifest([]), plan, fullPlan: plan, overwrite: false, deps: fakeDeps, effects: first.effects, diskLabel: 'out'});
   const before = first.disk.get(MANIFEST) as {files: Record<string, unknown>[]};
-  const unhashed = before.files.map((entry) => Object.fromEntries(Object.entries(entry).filter(([key]) => key !== 'propsHash')));
+  const unhashed = before.files.map((entry) => Object.fromEntries(Object.entries(entry).filter(([key]) => key !== 'propsHash' && key !== 'sourcesHash')));
   // Two finished files lost their entries: the background has nothing else, the chat PNG left its sidecar behind.
   const lost = ['backgrounds/test-background.webm', 'chat/test-chat-standard.png'];
   const png = unhashed.find((entry) => entry.file === lost[1])!;
@@ -635,6 +641,142 @@ test('pack: a finished file without a recorded props hash is skipped with a warn
   assert.equal(warnings.length, 4);
   // Skipping never vouches for a file: the entry stays without a hash, for zip:pack to refuse.
   assert.deepEqual(savedFiles(run), unhashed);
+});
+
+/**
+ * A pack of real compositions finished on an in-memory disk, over a copy of src/ whose drawings a test may change.
+ * MOTIF_TILT draws the loose sticker, and neither the particles nor the Corner Store chat.
+ */
+const drawnPack = async (t: {after: (fn: () => void) => void}) => {
+  const project = mkdtempSync(path.join(tmpdir(), 'pack-sources-'));
+  t.after(() => rmSync(project, {recursive: true, force: true}));
+  cpSync(path.join(root, 'src'), path.join(project, 'src'), {recursive: true});
+  const real = parsePackManifest({name: 'test', items: [
+    {composition: 'StickerLoop', formats: ['webm', 'png']},
+    {composition: 'ParticleLoop', formats: ['mp4']},
+    {composition: 'CornerStoreChat', sizes: ['chat-standard'], formats: ['png']},
+  ]});
+  const plan = planPack(real, realPackDeps);
+  const start = (disk: Record<string, unknown>) => {
+    const run = fakeRun(disk);
+    run.effects.sourcesHash = openSources(project, plan.map((file) => file.composition));
+    run.effects.exportFile = async (file) => {
+      run.exported.push(file.output);
+      run.disk.set(file.output, FAKE_BYTES[file.format]);
+    };
+    const go = (options: {overwrite?: boolean; acceptStale?: boolean} = {}) =>
+      runPack({manifest: real, plan, fullPlan: plan, overwrite: false, deps: realPackDeps, effects: run.effects, diskLabel: 'out', ...options});
+    const dry = (acceptStale = false) => dryRunReport({
+      plan, existing: new Set(plan.map((file) => file.output)), recorded: recordedFiles(run.disk.get(MANIFEST), 'out/packs/test'),
+      sourcesHash: run.effects.sourcesHash, acceptStale,
+    });
+    return {...run, go, dry};
+  };
+  const first = start({});
+  await first.go();
+  assert.equal(first.exported.length, plan.length);
+  const redraw = () => {
+    const file = path.join(project, 'src/overlays/shared/ornaments/sets/sticker-motifs.ts');
+    const source = readFileSync(file, 'utf8');
+    const changed = source.replace('star: -14,', 'star: -13,');
+    assert.notEqual(changed, source, 'MOTIF_TILT moved: pick another drawing constant of the sticker');
+    writeFileSync(file, changed);
+  };
+  const stickers = plan.filter((file) => file.composition === 'StickerLoop').map((file) => file.output);
+  assert.equal(stickers.length, 2);
+  return {plan, start, redraw, stickers, finished: () => Object.fromEntries(structuredClone([...first.disk]))};
+};
+
+test('pack: a changed drawing constant alone names the finished files that use it, and stops the run before it touches them', async (t) => {
+  const {plan, start, redraw, stickers, finished} = await drawnPack(t);
+  const marked = (report: string) => report.split('\n').filter((line) => /\(already exists.*stale\)$/.test(line)).map((line) => line.split('  ')[0]);
+  const same = start(finished());
+  assert.deepEqual(marked(same.dry()), []);
+  assert.doesNotMatch(same.dry(), /Warning/);
+  await same.go();
+  assert.deepEqual(same.exported, [], 'nothing changed: every file is kept');
+  assert.equal(same.logs.some((line) => line.includes('Warning')), false, same.logs.join('\n'));
+
+  redraw();
+  const run = start(finished());
+  assert.deepEqual(marked(run.dry()), stickers);
+  await assert.rejects(run.go(), (error: Error) => {
+    const lines = error.message.split('\n');
+    assert.equal(lines[0], 'The code that draws 2 finished files changed after the render, with the same props:');
+    assert.deepEqual(lines.slice(1, -1).map((line) => line.trim()), stickers);
+    assert.match(lines.at(-1)!, /--overwrite .*--accept-stale\.$/);
+    return true;
+  });
+  assert.deepEqual([run.exported, run.logs], [[], []], 'it stops before the scratch sweep and the first file');
+  assert.deepEqual(Object.fromEntries(run.disk), finished());
+
+  // Deleted, they render again, and only they do.
+  const again = start(Object.fromEntries(Object.entries(finished()).filter(([file]) => !stickers.includes(file))));
+  await again.go();
+  assert.deepEqual(again.exported, stickers);
+  assert.deepEqual(marked(again.dry()), []);
+  const over = start(finished());
+  await over.go({overwrite: true});
+  assert.deepEqual(over.exported, plan.map((file) => file.output));
+});
+
+test('pack: --accept-stale keeps the stale files, names them and records them as current', async (t) => {
+  const {start, redraw, stickers, finished} = await drawnPack(t);
+  redraw();
+  const run = start(finished());
+  const kept = [`--accept-stale keeps 2 files drawn by other code than the checkout's, and records them as current:`, ...stickers.map((file) => `  ${file}`)].join('\n');
+  assert.ok(run.dry(true).endsWith(kept), run.dry(true));
+  const result = await run.go({acceptStale: true});
+  assert.deepEqual([result.rendered, result.skipped, run.exported], [0, 4, []]);
+  assert.ok(run.logs.includes(kept), run.logs.join('\n'));
+  const next = start(Object.fromEntries(run.disk));
+  await next.go();
+  assert.deepEqual(next.exported, [], 'accepted once: the next run has nothing to ask');
+});
+
+test('pack: a finished file with no source hash is kept with a warning, and gets none; one from a master has none to miss', async () => {
+  const plan = samplePlan();
+  const first = fakeRun();
+  const pack = {manifest: manifest([]), plan, fullPlan: plan, overwrite: false, deps: fakeDeps, diskLabel: 'out'};
+  await runPack({...pack, effects: first.effects});
+  const before = savedFiles(first).map((entry) => Object.fromEntries(Object.entries(entry).filter(([key]) => key !== 'sourcesHash')));
+  const run = fakeRun({...Object.fromEntries(first.disk), [MANIFEST]: {name: 'test', files: before}});
+  const result = await runPack({...pack, effects: run.effects});
+  assert.deepEqual([result.rendered, result.skipped], [0, 4]);
+  assert.equal(run.logs.filter((line) => line.endsWith('already exists, skipping. Warning: no source hash is recorded for it, so the code that draws it may have changed since; run with --overwrite to render it again.')).length, 4);
+  assert.deepEqual(savedFiles(run), before);
+  const report = (files: readonly PlannedFile[]) => dryRunReport({
+    plan: files, existing: new Set(files.map((file) => file.output)), recorded: recordedFiles({files: before}, 'out/packs/test'), sourcesHash: fakeSources,
+  });
+  assert.match(report(plan), /^Warning: no source hash is recorded for 4 finished files, so nothing says whether the code that draws them changed since\.$/m);
+
+  // Transcoded, not drawn: no hash is asked for, recorded or missed.
+  const mastered = plan.filter((file) => file.kind === 'background').map((file) => ({...file, master: {file: 'street.mp4', sha256: 'a'.repeat(64)}}));
+  assert.equal(mastered.length, 1);
+  const transcoded = fakeRun();
+  transcoded.effects.sourcesHash = () => assert.fail('a master has no sources');
+  const transcode = () => runPack({...pack, plan: mastered, fullPlan: mastered, effects: transcoded.effects});
+  await transcode();
+  await transcode();
+  assert.equal(transcoded.exported.length, 1);
+  assert.equal('sourcesHash' in savedFiles(transcoded)[0]!, false);
+  assert.equal(transcoded.logs.some((line) => line.includes('Warning')), false, transcoded.logs.join('\n'));
+});
+
+test('pack: a rendered file records the code its bundle had, not the one the run started with', async () => {
+  const plan = samplePlan().slice(0, 1);
+  const run = fakeRun();
+  const {exportFile} = run.effects;
+  run.effects.exportFile = async (file, overwrite) => {
+    run.effects.sourcesHash = () => 'bundled later';
+    await exportFile(file, overwrite);
+  };
+  await runPack({manifest: manifest([]), plan, fullPlan: plan, overwrite: false, deps: fakeDeps, effects: run.effects, diskLabel: 'out'});
+  assert.equal(savedFiles(run)[0]!.sourcesHash, 'bundled later');
+  // The CLI's side of it: every new bundle comes with the sources read again just before.
+  const source = readFileSync(path.join(root, 'scripts/pack.ts'), 'utf8');
+  assert.match(source, /const bundleNow = \(\) => \{\n\s+\/\/.*\n\s+sourcesHash = openSources\(projectRoot, compositions\);\n\s+return createBundle\(\);/);
+  assert.equal(source.match(/createBundle\(\)/g)!.length, 1);
 });
 
 test('pack: the scratch folders of an interrupted export are removed before anything else, including those in the sold folder', async () => {
@@ -1293,6 +1435,39 @@ test('pack: both CLIs refuse an unknown pack with the options, and --dry-run poi
   assert.equal(dry.status, 0, dry.stderr);
   assert.match(dry.stdout, /^Pack: neon \(profile master\)$/m);
   assert.doesNotMatch(dry.stdout + dry.stderr, /Next:/);
+});
+
+test('render:pack stops at a stale file, dry or not, before it asks for the render slot, and --accept-stale lets it through', (t) => {
+  const name = 'bgc-stale-cli';
+  const folder = path.join(root, 'out', 'packs', name);
+  const scratch = mkdtempSync(path.join(tmpdir(), 'pack-stale-'));
+  t.after(() => { for (const dir of [folder, scratch]) rmSync(dir, {recursive: true, force: true}); });
+  const target = path.join(scratch, `${name}.json`);
+  writeFileSync(target, JSON.stringify({name, items: [{composition: 'ParticleLoop', formats: ['png']}]}));
+  const [file] = planPack(parsePackManifest(JSON.parse(readFileSync(target, 'utf8'))), realPackDeps) as [PlannedFile];
+  mkdirSync(path.dirname(path.join(root, file.output)), {recursive: true});
+  writeFileSync(path.join(root, file.output), 'finished');
+  const entry = packFileEntry(file, `out/packs/${name}`, realPackDeps.getAsset(file.composition), null, packPropsHash(file), 'other code');
+  writeFileSync(path.join(folder, 'manifest.json'), JSON.stringify({name, files: [entry]}));
+  const slot = path.join(scratch, 'render-slot');
+  const pack = (...args: string[]) => spawnSync(process.execPath, ['--import', 'tsx', path.join(root, 'scripts/pack.ts'), target, ...args],
+    {cwd: root, encoding: 'utf8', env: {...process.env, RENDER_SLOT_DIR: slot}});
+  const refusal = `The code that draws 1 finished file changed after the render, with the same props:\n  ${file.output}\n`;
+  const dry = pack('--dry-run');
+  assert.equal(dry.status, 1, dry.stderr);
+  assert.ok(dry.stderr.includes(refusal), dry.stderr);
+  assert.ok(dry.stdout.split('\n').some((line) => line.startsWith(`${file.output}  `) && line.endsWith(' (already exists, stale)')), dry.stdout);
+  const run = pack();
+  assert.equal(run.status, 1, run.stdout);
+  assert.ok(run.stderr.includes(refusal), run.stderr);
+  // The slot leaves its history beside it even once it is given back.
+  assert.deepEqual(readdirSync(scratch), [path.basename(target)], 'it never asked for the slot');
+  const accepted = pack('--dry-run', '--accept-stale');
+  assert.equal(accepted.status, 0, accepted.stderr);
+  assert.match(accepted.stdout, /^--accept-stale keeps 1 file drawn by other code/m);
+  const both = pack('--accept-stale', '--overwrite');
+  assert.equal(both.status, 1);
+  assert.match(both.stderr, /^--accept-stale keeps the finished files .* Drop one of them\.$/m);
 });
 
 test('pack: the plan refuses a buyer file name used twice or over 100 characters, before any render', () => {

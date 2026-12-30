@@ -23,7 +23,30 @@ const waitFor = async (condition: () => boolean, what: () => string) => {
   assert.fail(`timed out waiting for ${what()}`);
 };
 
+/** SIGTERM, which `render-slot run` passes on to its command; SIGKILL, which leaves that command running, only after 10 s. */
+const stop = async (child: ChildProcess) => {
+  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise((resolve) => { child.once('exit', resolve); });
+  child.kill('SIGTERM');
+  const limit = setTimeout(() => { child.kill('SIGKILL'); }, 10_000);
+  await exited;
+  clearTimeout(limit);
+};
+
+/**
+ * Runs under `render-slot run` until the file argv[1] exists. It also ends by itself, with status 1, when that file's
+ * folder is gone or after 2 minutes: a test that stopped halfway left it waiting for good (issue #46).
+ */
+const WAIT_FOR_GATE = `const {existsSync} = require('node:fs');
+const gate = process.argv[1];
+const folder = require('node:path').dirname(gate);
+setInterval(() => { if (existsSync(gate)) process.exit(0); if (!existsSync(folder)) process.exit(1); }, 20);
+setTimeout(() => process.exit(1), 120_000);`;
+
 test('render:pack logs the difference at the start and when it takes the slot again, and pack:status marks it', async (t) => {
+  // Before the folders: the hooks run in this order, and what still runs must end before its folder goes.
+  const children: ChildProcess[] = [];
+  t.after(() => Promise.all(children.map(stop)));
   const repo = scratchFolder(t);
   const aside = scratchFolder(t);
   for (const folder of ['scripts', 'src', 'packs', 'presets', 'tests/helpers']) cpSync(path.join(root, folder), path.join(repo, folder), {recursive: true});
@@ -52,17 +75,16 @@ test('render:pack logs the difference at the start and when it takes the slot ag
   };
   delete env[HELD_ENV];
   delete env[CEDE_ENV];
-  const children: ChildProcess[] = [];
-  t.after(() => { for (const child of children) child.kill('SIGKILL'); });
   const start = (args: string[], stdout: number | 'ignore', more: NodeJS.ProcessEnv = {}) => {
     const child = spawn(process.execPath, args, {cwd: repo, env: {...env, ...more}, stdio: ['ignore', stdout, stdout]});
     children.push(child);
     return {pid: child.pid!, exited: new Promise<number | null>((resolve) => { child.on('exit', resolve); })};
   };
+  const withGit = ['--import', 'tsx', '--import', path.join(repo, 'tests/helpers/pack-git-timeout.ts')];
   const startPack = (name: string, logFile: string, more?: NodeJS.ProcessEnv, args: string[] = []) => {
     writeFileSync(at(`${name}.json`), JSON.stringify({name, items: [{composition: 'ChatLoop', formats: ['png', 'webm']}]}));
     return start([
-      '--import', 'tsx', '--import', path.join(repo, 'tests/helpers/fake-disk.ts'), '--import', path.join(repo, 'tests/helpers/fake-export.ts'),
+      ...withGit, '--import', path.join(repo, 'tests/helpers/fake-disk.ts'), '--import', path.join(repo, 'tests/helpers/fake-export.ts'),
       'scripts/pack.ts', at(`${name}.json`), ...args,
     ], openSync(logFile, 'a'), more);
   };
@@ -70,11 +92,12 @@ test('render:pack logs the difference at the start and when it takes the slot ag
   const elsewhere = scratchFolder(t);
   mkdirSync(path.join(elsewhere, 'scripts'));
   writeFileSync(path.join(elsewhere, 'package.json'), '{"name": "another-repo"}');
-  writeFileSync(path.join(elsewhere, 'scripts', 'pack.ts'), 'setInterval(() => {}, 1000);\n');
+  // It ends with this test, even one killed by SIGKILL, which runs no hook.
+  writeFileSync(path.join(elsewhere, 'scripts', 'pack.ts'), 'const parent = process.ppid;\nsetInterval(() => { if (process.ppid !== parent) process.exit(); }, 200);\n');
   const other = start([path.join(elsewhere, 'scripts', 'pack.ts'), 'a-pack'], 'ignore');
   /** The pack's lines in pack:status, by label; other packs may be running on this machine. */
   const status = (pid: number) => {
-    const run = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/pack-status.ts'], {cwd: repo, env, encoding: 'utf8'});
+    const run = spawnSync(process.execPath, [...withGit, 'scripts/pack-status.ts'], {cwd: repo, env, encoding: 'utf8'});
     assert.equal(run.status, 0, run.stderr);
     const block = run.stdout.split('\n\n').find((part) => part.includes(`(pid ${pid},`));
     assert.ok(block, run.stdout);
@@ -83,7 +106,7 @@ test('render:pack logs the difference at the start and when it takes the slot ag
   };
 
   /** A product job that keeps the slot until its gate opens. */
-  const productJob = (jobGate: string) => start(['scripts/render-slot.ts', 'run', '--', process.execPath, '-e', `setInterval(() => { if (require('node:fs').existsSync(${JSON.stringify(jobGate)})) process.exit(0); }, 20)`], 'ignore');
+  const productJob = (jobGate: string) => start(['scripts/render-slot.ts', 'run', '--', process.execPath, '-e', WAIT_FOR_GATE, jobGate], 'ignore');
   const queued = (pid: number) => waitFor(() => renderSlotQueue(slotDir).some((ticket) => ticket.pid === pid), () => `pid ${pid} in the queue; ${log()}`);
   const holds = (pid: number) => waitFor(() => renderSlotHolder(slotDir)?.owner?.pid === pid, () => `pid ${pid} with the slot; ${log()}`);
 

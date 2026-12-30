@@ -3,27 +3,37 @@ import assert from 'node:assert/strict';
 import {execFileSync, spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync} from 'node:fs';
-import {copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises';
+import {appendFile, copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {test, type TestContext} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {EXIT, RestoreError, UsageError, applySwap, failure, isGreen, mutate, parseArgs, type TestRun} from '../scripts/mutate-run';
-import {HELD_ENV, RenderSlotError, acquireRenderSlot, renderSlotHolder, renderSlotQueue, slotDir} from '../scripts/render-slot';
+import {CEDE_LIMIT_MS, HELD_ENV, RenderSlotError, acquireRenderSlot, renderSlotHolder, renderSlotQueue, slotDir} from '../scripts/render-slot';
 
 const REPO = fileURLToPath(new URL('../', import.meta.url));
+// What makes a test file wait for the render slot (scripts/light-queue.ts), split so that this file is a light one itself.
+const HEAVY = `// ${'ff'}${'mpeg'}\n`;
+const WAIT_TEST = "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport {ready} from '../lib/wait.mjs';\ntest('is ready', async () => assert.equal(await ready(), true));\n";
 const FILES: Record<string, string> = {
   'lib/math.mjs': 'export const sum = (a, b) => a + b;\nexport const unused = 1;\n',
   'lib/wait.mjs': 'export const ready = () => Promise.resolve(true);\n',
   'src/answer.mjs': 'export const answer = 42;\n',
   'scripts/tool.mjs': 'export const tool = 1;\n',
   'tests/math.test.mjs': "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport {sum} from '../lib/math.mjs';\ntest('adds', () => assert.equal(sum(2, 3), 5));\n",
-  'tests/wait.test.mjs': "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport {ready} from '../lib/wait.mjs';\ntest('is ready', async () => assert.equal(await ready(), true));\n",
+  'tests/wait.test.mjs': WAIT_TEST,
+  'tests/wait-slot.test.mjs': HEAVY + WAIT_TEST,
   'tests/answer.test.mjs': "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport {answer} from '../src/answer.mjs';\ntest('answers', () => assert.equal(answer, 42));\n",
   'tests/red.test.mjs': "import assert from 'node:assert/strict';\nimport test from 'node:test';\ntest('always fails', () => assert.fail('red'));\n",
   // A test that writes to a tracked file: the run must not pass that off as restored.
   // Logs who owns the render slot and whose slot this process inherits: it fails with no slot held.
-  'tests/held.test.mjs': "import assert from 'node:assert/strict';\nimport {appendFileSync, readFileSync} from 'node:fs';\nimport {join} from 'node:path';\nimport test from 'node:test';\nimport {sum} from '../lib/math.mjs';\ntest('runs under the slot', () => {\n  const {pid} = JSON.parse(readFileSync(join(process.env.RENDER_SLOT_DIR, 'owner.json'), 'utf8'));\n  appendFileSync(process.env.HELD_LOG, `${pid} ${process.env.RENDER_SLOT_HELD}\\n`);\n  assert.equal(sum(2, 3), 5);\n});\n",
+  'tests/held.test.mjs': HEAVY + "import assert from 'node:assert/strict';\nimport {appendFileSync, readFileSync} from 'node:fs';\nimport {join} from 'node:path';\nimport test from 'node:test';\nimport {sum} from '../lib/math.mjs';\ntest('runs under the slot', () => {\n  const {pid} = JSON.parse(readFileSync(join(process.env.RENDER_SLOT_DIR, 'owner.json'), 'utf8'));\n  appendFileSync(process.env.HELD_LOG, `${pid} ${process.env.RENDER_SLOT_HELD}\\n`);\n  assert.equal(sum(2, 3), 5);\n});\n",
+  // Logs the slot it inherits, the queue it would wait in and where it runs.
+  'tests/turn.test.mjs': "import assert from 'node:assert/strict';\nimport {appendFileSync} from 'node:fs';\nimport test from 'node:test';\nimport {sum} from '../lib/math.mjs';\ntest('logs its turn', () => {\n  appendFileSync(process.env.HELD_LOG, `${process.env.RENDER_SLOT_HELD} ${process.env.RENDER_SLOT_DIR} ${process.cwd()}\\n`);\n  assert.equal(sum(2, 3), 5);\n});\n",
+  // Green only in the checkout: .slot/ is ignored by git, so no copy has it.
+  'tests/here.test.mjs': "import assert from 'node:assert/strict';\nimport {existsSync} from 'node:fs';\nimport test from 'node:test';\nimport {sum} from '../lib/math.mjs';\ntest('runs in the checkout', () => {\n  assert.ok(existsSync(new URL('../.slot', import.meta.url)));\n  assert.equal(sum(2, 3), 5);\n});\n",
+  // Skips the test that counts where .slot/ is missing, as in a copy.
+  'tests/skips.test.mjs': "import assert from 'node:assert/strict';\nimport {existsSync} from 'node:fs';\nimport test from 'node:test';\nimport {sum} from '../lib/math.mjs';\ntest('passes anywhere', () => {});\ntest('adds in the checkout', {skip: !existsSync(new URL('../.slot', import.meta.url))}, () => assert.equal(sum(2, 3), 5));\n",
   'tests/writes.test.mjs': "import {appendFileSync} from 'node:fs';\nimport test from 'node:test';\nimport {ready} from '../lib/wait.mjs';\ntest('writes', async () => {\n  await ready();\n  appendFileSync(new URL('../lib/wait.mjs', import.meta.url), '// written by a test\\n');\n});\n",
 };
 // Uncommitted work under test, like the code a new test is written for: git diff must come back as it was.
@@ -153,15 +163,19 @@ test('mutate: a test that writes to a tracked file fails the run, even with ever
 // The real CLI: its root is where the script sits, so it runs from a copy in the throwaway checkout, on a private slot.
 const cliCheckout = async (t: TestContext) => {
   const box = await checkout(t);
-  for (const script of ['mutate.ts', 'mutate-run.ts', 'render-slot.ts']) await copyFile(join(REPO, 'scripts', script), join(box.root, 'scripts', script));
+  for (const script of ['mutate.ts', 'mutate-run.ts', 'render-slot.ts', 'light-queue.ts', 'machine-check.ts']) await copyFile(join(REPO, 'scripts', script), join(box.root, 'scripts', script));
+  await writeFile(join(box.root, '.git/info/exclude'), '.cache/\n.slot/\n');
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'base'], {cwd: box.root, stdio: 'ignore'});
   const dir = join(box.root, '.slot', 'render-slot');
   const heldLog = join(box.root, '.slot', 'held.log');
   await mkdir(dirname(dir));
   const plan = join(box.root, '.slot', 'plan.json');
-  const start = (args: string[]) => {
-    const env: NodeJS.ProcessEnv = {...process.env, RENDER_SLOT_DIR: dir, HELD_LOG: heldLog};
+  const start = (args: string[], own: NodeJS.ProcessEnv = {}) => {
+    // No machine check: with none at MACHINE_CHECK, a light run starts at its turn.
+    const env: NodeJS.ProcessEnv = {...process.env, RENDER_SLOT_DIR: dir, HELD_LOG: heldLog, MACHINE_CHECK: join(box.root, '.slot', 'none.py')};
     // A slot this process held would be inherited: the run would skip the queue.
     delete env[HELD_ENV];
+    Object.assign(env, own);
     // --import tsx resolves from the working directory, the repo's; the script's root is still the copy's folder.
     const child = spawn(process.execPath, ['--import', 'tsx', join(box.root, 'scripts/mutate.ts'), ...args], {cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe']});
     t.after(() => { child.kill('SIGKILL'); });
@@ -190,7 +204,13 @@ const cliCheckout = async (t: TestContext) => {
     return ['--plan', plan];
   };
   const heldLines = async () => (await readFile(heldLog, 'utf8')).trim().split('\n');
-  return {...box, dir, heldLog, start, until, queued, holdSlot, writePlan, heldLines};
+  /** What a render of this checkout would read, and what git says of it. */
+  const state = async () => ({
+    status: execFileSync('git', ['status', '--porcelain'], {cwd: box.root, encoding: 'utf8'}), diff: box.diff(),
+    files: await Promise.all(['lib/math.mjs', 'lib/wait.mjs', 'tests/wait.test.mjs'].map(box.read)),
+  });
+  const copyOf = (run: Run) => join(box.root, '.cache/mutate', `run-${run.child.pid}`);
+  return {...box, dir, lightDir: `${dir}-light`, heldLog, start, until, queued, holdSlot, writePlan, heldLines, state, copyOf};
 };
 
 const SUM = {file: 'lib/math.mjs', from: 'a + b', to: 'a - b', test: 'tests/held.test.mjs'};
@@ -262,7 +282,7 @@ test('mutate CLI: a SIGTERM with a mutant on disk puts the file back, frees the 
   const box = await cliCheckout(t);
   const wait = await box.read('lib/wait.mjs');
   const to = 'new Promise(() => {})';
-  const run = box.start(await box.writePlan([{file: 'lib/wait.mjs', from: 'Promise.resolve(true)', to, test: 'tests/wait.test.mjs'}]));
+  const run = box.start(await box.writePlan([{file: 'lib/wait.mjs', from: 'Promise.resolve(true)', to, test: 'tests/wait-slot.test.mjs'}]));
   await box.until(async () => (await box.read('lib/wait.mjs')).includes(to), run, 'the mutant never landed');
   assert.equal(renderSlotHolder(box.dir)?.owner?.pid, run.child.pid);
   run.child.kill('SIGTERM');
@@ -271,6 +291,166 @@ test('mutate CLI: a SIGTERM with a mutant on disk puts the file back, frees the 
   assert.deepEqual(await readdir(join(box.root, '.cache/mutate')), []);
   assert.equal(renderSlotHolder(box.dir), undefined);
 });
+
+test('mutate CLI: a plan that waits for the render slot cedes to a render that came later, until 120 min after it came', async (t) => {
+  const box = await cliCheckout(t);
+  const slot = await box.holdSlot();
+  const run = box.start(await box.writePlan([SUM]));
+  await box.queued(run);
+  const ticket = renderSlotQueue(box.dir).find(({pid}) => pid === run.child.pid)!;
+  assert.equal(ticket.cede, true);
+  assert.equal(ticket.cedeUntil, ticket.enqueuedAt + CEDE_LIMIT_MS);
+  const env: NodeJS.ProcessEnv = {...process.env, RENDER_SLOT_DIR: box.dir, RENDER_SLOT_CHECK: 'off'};
+  delete env[HELD_ENV];
+  const render = spawn(process.execPath, [join(REPO, 'scripts/render-slot.ts'), 'run', '--', 'sh', '-c', `echo render >> '${box.heldLog}'`], {env, stdio: 'ignore'});
+  t.after(() => { render.kill('SIGKILL'); });
+  await box.until(() => renderSlotQueue(box.dir).length === 2, run, 'the render never joined the queue');
+  slot.release();
+  assert.equal(await run.exited, EXIT.killed, run.output());
+  assert.equal((await box.heldLines())[0], 'render', 'the mutation ran ahead of the render');
+});
+
+const HANG = {file: 'lib/wait.mjs', from: 'Promise.resolve(true)', to: 'new Promise(() => {})', test: 'tests/wait.test.mjs'};
+
+test('mutate CLI: a light plan ends with the render slot held, in a copy with the uncommitted work, and the checkout stays as it is before, during and after', async (t) => {
+  const box = await cliCheckout(t);
+  await box.holdSlot();
+  const before = await box.state();
+  const run = box.start([...await box.writePlan([HANG]), '--timeout', '3000']);
+  const copy = box.copyOf(run);
+  await box.until(async () => existsSync(join(copy, 'lib/wait.mjs')) && (await readFile(join(copy, 'lib/wait.mjs'), 'utf8')).includes(HANG.to), run, 'the mutant never landed in the copy');
+  assert.deepEqual(await box.state(), before, 'the checkout changed while a mutant was on the disk');
+  assert.equal(await readFile(join(copy, 'lib/math.mjs'), 'utf8'), FILES['lib/math.mjs'] + WORK_IN_PROGRESS, 'the uncommitted work is judged too');
+  // An edit during the run is not in it, stays in the checkout and does not fail the run.
+  const edited = `${before.files[1]}// edited during the run\n`;
+  await writeFile(join(box.root, 'lib/wait.mjs'), edited);
+  const during = await box.state();
+  assert.equal((await readFile(join(copy, 'lib/wait.mjs'), 'utf8')).includes('edited during'), false);
+  assert.equal(await run.exited, EXIT.killed, run.output());
+  assert.deepEqual(await box.state(), during);
+  assert.equal(await box.read('lib/wait.mjs'), edited);
+  const head = execFileSync('git', ['rev-parse', '--short', 'HEAD'], {cwd: box.root, encoding: 'utf8'}).trim();
+  // lib/math.mjs changed, package.json and the five scripts untracked.
+  assert.ok(run.output().includes(`Judging in a copy of ${head} with 7 uncommitted file(s)`), run.output());
+  assert.deepEqual(await readdir(join(box.root, '.cache/mutate')), [], 'the copy is still there');
+  assert.equal(renderSlotHolder(box.dir)?.owner?.command, 'another render');
+  assert.equal(renderSlotHolder(box.lightDir), undefined);
+});
+
+test('mutate CLI: a light test inherits no slot and runs in the copy; with the render slot already in hand it runs in the checkout', async (t) => {
+  const box = await cliCheckout(t);
+  await box.holdSlot();
+  const root = await realpath(box.root);
+  // Absolute paths, as a plan may give them: they point into the checkout, and the copy has its own.
+  const plan = await box.writePlan([{...SUM, file: join(root, SUM.file), test: join(root, 'tests/turn.test.mjs')}]);
+  const before = await box.state();
+  // As a git hook would start it: its git must not reach the index of the checkout.
+  const light = box.start(plan, {GIT_DIR: join(root, '.git'), GIT_INDEX_FILE: join(root, '.git/index')});
+  assert.equal(await light.exited, EXIT.killed, light.output());
+  assert.deepEqual(await box.state(), before);
+  const inCopy = `undefined ${box.dir} ${root}/.cache/mutate/run-${light.child.pid}`;
+  assert.deepEqual(await box.heldLines(), [inCopy, inCopy]);
+  await rm(box.heldLog);
+  const inside = box.start(plan, {[HELD_ENV]: String(process.pid)});
+  assert.equal(await inside.exited, EXIT.killed, inside.output());
+  const inPlace = `${process.pid} ${box.dir} ${root}`;
+  assert.deepEqual(await box.heldLines(), [inPlace, inPlace]);
+});
+
+test('mutate CLI: a second light plan waits for the first one', async (t) => {
+  const box = await cliCheckout(t);
+  const plan = [...await box.writePlan([HANG]), '--timeout', '3000'];
+  const first = box.start(plan);
+  await box.until(() => existsSync(box.copyOf(first)), first, 'the first never started');
+  const second = box.start(plan);
+  await box.until(() => renderSlotQueue(box.lightDir).some(({pid}) => pid === second.child.pid), second, 'the second never joined the queue');
+  assert.equal(first.child.exitCode, null);
+  assert.equal(existsSync(box.copyOf(second)), false);
+  assert.deepEqual([await first.exited, await second.exited], [EXIT.killed, EXIT.killed], first.output() + second.output());
+});
+
+for (const [what, file, reason] of [
+  ['is red in the copy', 'tests/here.test.mjs', /tests\/here\.test\.mjs is not green before any mutation/],
+  ['skips in the copy', 'tests/skips.test.mjs', /tests\/skips\.test\.mjs skipped 1 test\(s\) before any mutation/],
+] as const) test(`mutate CLI: a light plan whose test ${what} says why and goes to the render slot's queue, ceding`, async (t) => {
+  const box = await cliCheckout(t);
+  const slot = await box.holdSlot();
+  const run = box.start(await box.writePlan([{...SUM, test: file}]));
+  await box.queued(run);
+  assert.match(run.output(), reason);
+  assert.match(run.output(), /The copy cannot judge this plan: it goes to the checkout, in the render slot's queue\./);
+  assert.equal(renderSlotQueue(box.dir)[0]!.cede, true);
+  assert.equal(existsSync(box.copyOf(run)), false);
+  slot.release();
+  assert.equal(await run.exited, EXIT.killed, run.output());
+});
+
+// The plan of tests/signal-line.test.ts lives in out/.scratch: read in the copy, its test ended the run with ENOENT.
+for (const [what, own, missing] of [
+  ['test in out/', {test: 'out/.scratch/math.test.mjs'}, 'out/.scratch/math.test.mjs'],
+  ['mutated file git ignores', {file: '.slot/math.mjs', test: 'tests/ignored.test.mjs'}, '.slot/math.mjs'],
+  ['test that may render', {}, undefined],
+] as const) test(`mutate CLI: a plan with a ${what} goes straight to the render slot's queue, ceding, with no wait for a light turn`, async (t) => {
+  const box = await cliCheckout(t);
+  const slot = await box.holdSlot();
+  const turn = await acquireRenderSlot({dir: box.lightDir, command: 'another light plan', wait: false, repo: 'test', log: quiet});
+  t.after(() => turn.release());
+  await mkdir(join(box.root, 'out/.scratch'), {recursive: true});
+  await writeFile(join(box.root, 'out/.scratch/math.test.mjs'), FILES['tests/math.test.mjs']!.replace('../lib', '../../lib'));
+  await writeFile(join(box.root, '.slot/math.mjs'), FILES['lib/math.mjs']!);
+  await writeFile(join(box.root, 'tests/ignored.test.mjs'), FILES['tests/math.test.mjs']!.replace('../lib', '../.slot'));
+  const run = box.start(await box.writePlan([{...SUM, ...own}]));
+  await box.queued(run);
+  assert.equal(renderSlotQueue(box.dir)[0]!.cede, true);
+  slot.release();
+  assert.equal(await run.exited, EXIT.killed, run.output());
+  assert.equal(/^(\S+) is not in the copy/m.exec(run.output())?.[1], missing, run.output());
+});
+
+for (const [what, change, reason] of [
+  ['stops being light', (root: string) => writeFile(join(root, 'tests/new.test.mjs'), HEAVY + FILES['tests/math.test.mjs']), /A test of this plan stopped being light during the wait\./],
+  ['gets ignored by git', (root: string) => appendFile(join(root, '.git/info/exclude'), 'tests/new.test.mjs\n'), /tests\/new\.test\.mjs is not in the copy/],
+] as const) test(`mutate CLI: a test that ${what} while its plan waits takes the plan to the render slot's queue`, async (t) => {
+  const box = await cliCheckout(t);
+  const slot = await box.holdSlot();
+  const turn = await acquireRenderSlot({dir: box.lightDir, command: 'another light plan', wait: false, repo: 'test', log: quiet});
+  t.after(() => turn.release());
+  await writeFile(join(box.root, 'tests/new.test.mjs'), FILES['tests/math.test.mjs']!);
+  const run = box.start(await box.writePlan([{...SUM, test: 'tests/new.test.mjs'}]));
+  await box.until(() => renderSlotQueue(box.lightDir).some(({pid}) => pid === run.child.pid), run, 'it never joined the light queue');
+  await change(box.root);
+  turn.release();
+  await box.queued(run);
+  slot.release();
+  assert.equal(await run.exited, EXIT.killed, run.output());
+  assert.match(run.output(), reason);
+});
+
+test('mutate CLI: a light plan asks the machine check at its turn, before it copies', async (t) => {
+  const box = await cliCheckout(t);
+  const check = join(box.root, '.slot', 'busy.py');
+  await writeFile(check, 'print(\'{"livre": false, "reasons": ["disk below its floor"]}\')\n');
+  const run = box.start(await box.writePlan([HANG]), {MACHINE_CHECK: check});
+  await box.until(() => /Waiting for the machine: disk below its floor/.test(run.output()), run, 'it never waited for the machine');
+  assert.equal(renderSlotHolder(box.lightDir)?.owner?.pid, run.child.pid);
+  assert.equal(existsSync(box.copyOf(run)), false);
+  run.child.kill('SIGTERM');
+  assert.equal(await run.exited, 143);
+});
+
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]] as const) {
+  test(`mutate CLI: a ${signal} during a light plan removes the copy and frees its turn`, async (t) => {
+    const box = await cliCheckout(t);
+    const before = await box.state();
+    const run = box.start(await box.writePlan([HANG]));
+    await box.until(async () => existsSync(join(box.copyOf(run), 'lib/wait.mjs')) && (await readFile(join(box.copyOf(run), 'lib/wait.mjs'), 'utf8')).includes(HANG.to), run, 'the mutant never landed in the copy');
+    run.child.kill(signal);
+    assert.equal(await run.exited, code, run.output());
+    assert.deepEqual(await readdir(join(box.root, '.cache/mutate')), []);
+    assert.deepEqual(await box.state(), before);
+    assert.equal(renderSlotHolder(box.lightDir), undefined);
+  });
+}
 
 test('mutate: a run with no turn in the slot exits 75; each failure keeps its code, and a denied slot points to the way out', () => {
   assert.deepEqual(failure(new RenderSlotError('RENDER_SLOT_TIMEOUT', 'Gave up after 240 minutes.', 'Run again.')), {code: 75, message: 'Gave up after 240 minutes. Run again.'});

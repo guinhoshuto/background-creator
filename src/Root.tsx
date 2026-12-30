@@ -33,8 +33,11 @@ const watercolor = backgroundCatalog.WatercolorLoop;
 const galaxy = backgroundCatalog.GalaxyLoop;
 const cornerStore = backgroundCatalog.CornerStoreLoop;
 const groove = backgroundCatalog.GrooveLoop;
+const tapeClub = backgroundCatalog.TapeClubLoop;
 const sundayGroove = backgroundCatalog.SundayGrooveLoop;
 const cutPasteZine = backgroundCatalog.CutPasteZineLoop;
+const sunSurvey = backgroundCatalog.SunSurveyLoop;
+const lateSignal = backgroundCatalog.LateSignalLoop;
 const chat = overlayCatalog.ChatLoop;
 const block = overlayCatalog.BlockLoop;
 const border = overlayCatalog.BorderLoop;
@@ -58,9 +61,19 @@ const sundayGrooveChat = overlayCatalog.SundayGrooveChat;
 const sundayGrooveBlock = overlayCatalog.SundayGrooveBlock;
 const sundayGrooveFrame = overlayCatalog.SundayGrooveFrame;
 const sundayGrooveSticker = overlayCatalog.SundayGrooveSticker;
+const tapeClubChat = overlayCatalog.TapeClubChat;
+const tapeClubBlock = overlayCatalog.TapeClubBlock;
+const tapeClubFrame = overlayCatalog.TapeClubFrame;
+const tapeClubSticker = overlayCatalog.TapeClubSticker;
 const cutPasteZineChat = overlayCatalog.CutPasteZineChat;
+const sunSurveyChat = overlayCatalog.SunSurveyChat;
 const cutPasteZineBlock = overlayCatalog.CutPasteZineBlock;
+const sunSurveyBlock = overlayCatalog.SunSurveyBlock;
 const cutPasteZineFrame = overlayCatalog.CutPasteZineFrame;
+const sunSurveyFrame = overlayCatalog.SunSurveyFrame;
+const lateSignalChat = overlayCatalog.LateSignalChat;
+const lateSignalBlock = overlayCatalog.LateSignalBlock;
+const lateSignalFrame = overlayCatalog.LateSignalFrame;
 
 type MetadataProps = Pick<BaseBackgroundProps, 'durationSeconds' | 'outputFormat' | 'transparent'>
   & {width?: number; height?: number; bleed?: number};
@@ -359,6 +372,17 @@ export const RemotionRoot = () => (
         calculateMetadata={({props}: {props: typeof cornerStore.defaultProps}) => metadataFor(cornerStore.id, cornerStore.schema.parse(props))}
       />
       <Composition
+        id="TapeClubLoop"
+        component={tapeClub.component}
+        schema={tapeClub.schema}
+        defaultProps={{
+          durationSeconds: 12, seed: 721, transparent: false, backgroundColor: '#171421', outputFormat: 'webm',
+          scene: 'signal',
+        }}
+        {...getCompositionMetadata(tapeClub.defaultProps)}
+        calculateMetadata={({props}: {props: typeof tapeClub.defaultProps}) => metadataFor(tapeClub.id, tapeClub.schema.parse(props))}
+      />
+      <Composition
         id="SundayGrooveLoop"
         component={sundayGroove.component}
         schema={sundayGroove.schema}
@@ -378,6 +402,24 @@ export const RemotionRoot = () => (
         }}
         {...getCompositionMetadata(cutPasteZine.defaultProps)}
         calculateMetadata={({props}: {props: typeof cutPasteZine.defaultProps}) => metadataFor(cutPasteZine.id, cutPasteZine.schema.parse(props))}
+      />
+      <Composition
+        id="SunSurveyLoop"
+        component={sunSurvey.component}
+        schema={sunSurvey.schema}
+        defaultProps={{
+          durationSeconds: 12, seed: 1, transparent: false, backgroundColor: '#CBC6B3', outputFormat: 'webm', scene: 'field',
+        }}
+        {...getCompositionMetadata(sunSurvey.defaultProps)}
+        calculateMetadata={({props}: {props: typeof sunSurvey.defaultProps}) => metadataFor(sunSurvey.id, sunSurvey.schema.parse(props))}
+      />
+      <Composition
+        id="LateSignalLoop"
+        component={lateSignal.component}
+        schema={lateSignal.schema}
+        defaultProps={{durationSeconds: 12, seed: 7, transparent: false, backgroundColor: '#171A15', outputFormat: 'webm', scene: 'desk'}}
+        {...getCompositionMetadata(lateSignal.defaultProps)}
+        calculateMetadata={({props}: {props: typeof lateSignal.defaultProps}) => metadataFor(lateSignal.id, lateSignal.schema.parse(props))}
       />
     </Folder>
     {/* Sized overlays: the Studio size is the layout's canvas (box + 2·bleed), as in the export. */}
@@ -415,12 +457,36 @@ export const RemotionRoot = () => (
         calculateMetadata={({props}: {props: typeof sundayGrooveChat.defaultProps}) => metadataFor(sundayGrooveChat.id, sundayGrooveChat.schema.parse(props))}
       />
       <Composition
+        id="TapeClubChat"
+        component={tapeClubChat.component}
+        schema={tapeClubChat.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#171421","outputFormat":"webm" as const,"width":400,"height":600,"bleed":32,"guides":false,"ornaments":"tape" as const,"ornamentOpenSides":[],"glow":0 as const,"halo":0 as const,"depth":0 as const}}
+        {...getCompositionMetadata(tapeClubChat.defaultProps, tapeClubChat.getLayout(tapeClubChat.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof tapeClubChat.defaultProps}) => metadataFor(tapeClubChat.id, tapeClubChat.schema.parse(props))}
+      />
+      <Composition
         id="CutPasteZineChat"
         component={cutPasteZineChat.component}
         schema={cutPasteZineChat.schema}
         defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#1F4F43","outputFormat":"webm" as const,"width":400,"height":600,"bleed":32,"guides":false,"copies":4 as const,"ornamentOpenSides":[]}}
         {...getCompositionMetadata(cutPasteZineChat.defaultProps, cutPasteZineChat.getLayout(cutPasteZineChat.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof cutPasteZineChat.defaultProps}) => metadataFor(cutPasteZineChat.id, cutPasteZineChat.schema.parse(props))}
+      />
+      <Composition
+        id="SunSurveyChat"
+        component={sunSurveyChat.component}
+        schema={sunSurveyChat.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#CBC6B3","outputFormat":"webm" as const,"width":400,"height":600,"bleed":32,"guides":false,"ornaments":true,"ornamentOpenSides":[]}}
+        {...getCompositionMetadata(sunSurveyChat.defaultProps, sunSurveyChat.getLayout(sunSurveyChat.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof sunSurveyChat.defaultProps}) => metadataFor(sunSurveyChat.id, sunSurveyChat.schema.parse(props))}
+      />
+      <Composition
+        id="LateSignalChat"
+        component={lateSignalChat.component}
+        schema={lateSignalChat.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#171A15","outputFormat":"webm" as const,"width":400,"height":600,"bleed":32,"guides":false,"ornaments":"radio" as const,"ornamentOpenSides":[]}}
+        {...getCompositionMetadata(lateSignalChat.defaultProps, lateSignalChat.getLayout(lateSignalChat.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof lateSignalChat.defaultProps}) => metadataFor(lateSignalChat.id, lateSignalChat.schema.parse(props))}
       />
     </Folder>
     <Folder name={kindPolicies.block.folder}>
@@ -457,12 +523,36 @@ export const RemotionRoot = () => (
         calculateMetadata={({props}: {props: typeof sundayGrooveBlock.defaultProps}) => metadataFor(sundayGrooveBlock.id, sundayGrooveBlock.schema.parse(props))}
       />
       <Composition
+        id="TapeClubBlock"
+        component={tapeClubBlock.component}
+        schema={tapeClubBlock.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#171421","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"ornaments":"tape" as const,"ornamentOpenSides":[],"glow":0 as const,"halo":0 as const,"depth":0 as const,"shape":"rectangle" as const,"tone":"pink" as const,"alert":false}}
+        {...getCompositionMetadata(tapeClubBlock.defaultProps, tapeClubBlock.getLayout(tapeClubBlock.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof tapeClubBlock.defaultProps}) => metadataFor(tapeClubBlock.id, tapeClubBlock.schema.parse(props))}
+      />
+      <Composition
         id="CutPasteZineBlock"
         component={cutPasteZineBlock.component}
         schema={cutPasteZineBlock.schema}
         defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#1F4F43","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"copies":4 as const,"ornamentOpenSides":[],"shape":"rectangle" as const,"glow":0 as const,"halo":0 as const,"depth":0 as const,"build":"auto" as const,"alert":"none" as const}}
         {...getCompositionMetadata(cutPasteZineBlock.defaultProps, cutPasteZineBlock.getLayout(cutPasteZineBlock.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof cutPasteZineBlock.defaultProps}) => metadataFor(cutPasteZineBlock.id, cutPasteZineBlock.schema.parse(props))}
+      />
+      <Composition
+        id="SunSurveyBlock"
+        component={sunSurveyBlock.component}
+        schema={sunSurveyBlock.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#CBC6B3","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"ornaments":true,"ornamentOpenSides":[],"shape":"rectangle" as const,"glow":0 as const,"halo":0 as const,"depth":0 as const}}
+        {...getCompositionMetadata(sunSurveyBlock.defaultProps, sunSurveyBlock.getLayout(sunSurveyBlock.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof sunSurveyBlock.defaultProps}) => metadataFor(sunSurveyBlock.id, sunSurveyBlock.schema.parse(props))}
+      />
+      <Composition
+        id="LateSignalBlock"
+        component={lateSignalBlock.component}
+        schema={lateSignalBlock.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#171A15","outputFormat":"webm" as const,"width":640,"height":360,"bleed":32,"guides":false,"ornaments":"radio" as const,"ornamentOpenSides":[],"shape":"rectangle" as const,"glow":0 as const,"halo":0 as const,"depth":0 as const}}
+        {...getCompositionMetadata(lateSignalBlock.defaultProps, lateSignalBlock.getLayout(lateSignalBlock.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof lateSignalBlock.defaultProps}) => metadataFor(lateSignalBlock.id, lateSignalBlock.schema.parse(props))}
       />
     </Folder>
     <Folder name={kindPolicies.border.folder}>
@@ -499,12 +589,36 @@ export const RemotionRoot = () => (
         calculateMetadata={({props}: {props: typeof sundayGrooveFrame.defaultProps}) => metadataFor(sundayGrooveFrame.id, sundayGrooveFrame.schema.parse(props))}
       />
       <Composition
+        id="TapeClubFrame"
+        component={tapeClubFrame.component}
+        schema={tapeClubFrame.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#171421","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"ornaments":"tape" as const,"ornamentOpenSides":[],"glow":0 as const,"halo":0 as const,"depth":0 as const,"fit":"window" as const,"shape":"rectangle" as const,"mask":false,"radius":0}}
+        {...getCompositionMetadata(tapeClubFrame.defaultProps, tapeClubFrame.getLayout(tapeClubFrame.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof tapeClubFrame.defaultProps}) => metadataFor(tapeClubFrame.id, tapeClubFrame.schema.parse(props))}
+      />
+      <Composition
         id="CutPasteZineFrame"
         component={cutPasteZineFrame.component}
         schema={cutPasteZineFrame.schema}
         defaultProps={{"durationSeconds":8,"transparent":true,"backgroundColor":"#1F4F43","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"copies":4 as const,"ornamentOpenSides":[],"fit":"window" as const,"shape":"rectangle" as const,"mask":false,"radius":0}}
         {...getCompositionMetadata(cutPasteZineFrame.defaultProps, cutPasteZineFrame.getLayout(cutPasteZineFrame.defaultProps).canvas)}
         calculateMetadata={({props}: {props: typeof cutPasteZineFrame.defaultProps}) => metadataFor(cutPasteZineFrame.id, cutPasteZineFrame.schema.parse(props))}
+      />
+      <Composition
+        id="SunSurveyFrame"
+        component={sunSurveyFrame.component}
+        schema={sunSurveyFrame.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#CBC6B3","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"ornaments":true,"ornamentOpenSides":[],"fit":"window" as const,"shape":"rectangle" as const,"mask":false,"radius":0}}
+        {...getCompositionMetadata(sunSurveyFrame.defaultProps, sunSurveyFrame.getLayout(sunSurveyFrame.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof sunSurveyFrame.defaultProps}) => metadataFor(sunSurveyFrame.id, sunSurveyFrame.schema.parse(props))}
+      />
+      <Composition
+        id="LateSignalFrame"
+        component={lateSignalFrame.component}
+        schema={lateSignalFrame.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#171A15","outputFormat":"webm" as const,"width":640,"height":360,"bleed":48,"guides":false,"ornaments":"radio" as const,"ornamentOpenSides":[],"fit":"window" as const,"shape":"rectangle" as const,"radius":0,"mask":false}}
+        {...getCompositionMetadata(lateSignalFrame.defaultProps, lateSignalFrame.getLayout(lateSignalFrame.defaultProps).canvas)}
+        calculateMetadata={({props}: {props: typeof lateSignalFrame.defaultProps}) => metadataFor(lateSignalFrame.id, lateSignalFrame.schema.parse(props))}
       />
     </Folder>
     {/* Vertical overlays: the kind's fixed 1080×1920 screen, passed explicitly (the default is 1920×1080). */}
@@ -583,6 +697,14 @@ export const RemotionRoot = () => (
         defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#F1AE2B","outputFormat":"webm" as const,"scheme":"orange-teal" as const,"item":"flower" as const}}
         {...getCompositionMetadata(sundayGrooveSticker.defaultProps, stickerCanvas)}
         calculateMetadata={({props}: {props: typeof sundayGrooveSticker.defaultProps}) => ({...metadataFor(sundayGrooveSticker.id, sundayGrooveSticker.schema.parse(props)), ...stickerCanvas})}
+      />
+      <Composition
+        id="TapeClubSticker"
+        component={tapeClubSticker.component}
+        schema={tapeClubSticker.schema}
+        defaultProps={{"durationSeconds":12,"transparent":true,"backgroundColor":"#171421","outputFormat":"webm" as const,"item":"cassette" as const}}
+        {...getCompositionMetadata(tapeClubSticker.defaultProps, stickerCanvas)}
+        calculateMetadata={({props}: {props: typeof tapeClubSticker.defaultProps}) => ({...metadataFor(tapeClubSticker.id, tapeClubSticker.schema.parse(props)), ...stickerCanvas})}
       />
     </Folder>
   </>

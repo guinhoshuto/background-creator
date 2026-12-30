@@ -4,7 +4,8 @@ import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {projectRoot} from './export';
 import {PackContentsError, checkPackContents} from './pack-contents';
-import {existingManifestFile, parsePackManifest, planPack, realPackDeps} from './pack-plan';
+import {drawnCompositions, existingManifestFile, parsePackManifest, planPack, realPackDeps} from './pack-plan';
+import {openSources} from './pack-sources';
 import {byteTotals, validatePackFile} from './pack-validate';
 import {assertFullFfmpeg} from './process';
 import {DEFAULT_VALIDATION_OUT} from './validate-args';
@@ -12,7 +13,7 @@ import {DEFAULT_VALIDATION_OUT} from './validate-args';
 const HELP_TEXT = `usage: npm run validate:pack -- <name|file.json> [--seams]
 
 Reads back every file of the finished pack in out/packs/<name>/ and compares it with the plan:
-first the zip checks (every planned file there, its format's bytes, the manifest and props hashes),
+first the zip checks (every planned file there, its format's bytes, the manifest, the props and source hashes),
 then each file with ffprobe and its first frame decoded: codec, width and height, FPS, frame count,
 duration, no audio, alpha (VP9 alpha tag and a transparent pixel, or fully opaque), a GIF that loops
 forever and a GIF or PNG Twitch panel under 2.9 MB. Renders nothing and does not wait for the render slot.
@@ -39,7 +40,7 @@ const main = async () => {
 
   const problems: string[] = [];
   try {
-    const {warnings} = await checkPackContents({pack: manifest.name, plan, packDirectory, packLabel});
+    const {warnings} = await checkPackContents({pack: manifest.name, plan, packDirectory, packLabel, sourcesHash: openSources(projectRoot, drawnCompositions(plan))});
     for (const line of warnings) console.log(line);
   } catch (error) {
     if (!(error instanceof PackContentsError)) throw error;

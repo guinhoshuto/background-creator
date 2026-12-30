@@ -39,17 +39,21 @@ export const watchSignalLine = ({
   target = process,
   startParent = {pid: target.ppid, command: commandOf(target.ppid)},
   write = (line: string) => { writeSync(2, line); },
+  resumeCommand,
   ps = readPs,
   now = () => new Date(),
 }: {
   target?: SignalTarget;
   startParent?: {pid: number; command: string};
   write?: (line: string) => void;
+  resumeCommand?: () => string | undefined;
   ps?: () => string;
   now?: () => Date;
 } = {}) => {
   const onSignal = (signal: NodeJS.Signals) => {
     write(`${signalReport({signal, pid: target.pid, ppid: target.ppid, startParent, rows: parsePs(ps()), at: stamp(now())})}\n`);
+    const command = signal === 'SIGHUP' ? undefined : resumeCommand?.();
+    if (command !== undefined) write(`To keep the pack's place in the render queue, run:\n${command}\n`);
     // Without another handler, Node would keep running once this one returns.
     if (target.listenerCount(signal as WatchedSignal) === 0) target.exit(128 + os.constants.signals[signal]);
   };

@@ -6,7 +6,10 @@ import {getCheckerboardScene, checkerboardLoopSchema} from '../src/backgrounds/C
 import {christmasLoopSchema, getChristmasScene} from '../src/backgrounds/ChristmasLoop';
 import {getCobwebScene, cobwebLoopSchema} from '../src/backgrounds/CobwebLoop';
 import {cornerStoreLoopSchema} from '../src/backgrounds/CornerStoreLoop';
+import {getLateSignalScene, lateSignalLoopSchema} from '../src/backgrounds/LateSignalLoop';
 import {getCornerStoreScene} from '../src/backgrounds/corner-store/scene';
+import {sunSurveyLoopSchema} from '../src/backgrounds/SunSurveyLoop';
+import {surveyScene} from '../src/overlays/sun-survey/horizon';
 import {cutPasteZineLoopSchema} from '../src/backgrounds/CutPasteZineLoop';
 import {getCutPasteZineScene} from '../src/backgrounds/cut-paste-zine/scene';
 import {getDotGridScene, dotGridLoopSchema} from '../src/backgrounds/DotGridLoop';
@@ -68,6 +71,11 @@ const scenes: {
     seamExempt: (element, key) => element.type === 'belt' && key === 'x',
   },
   {
+    id: 'LateSignalLoop',
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      getLateSignalScene(lateSignalLoopSchema.parse(input), frame, length),
+  },
+  {
     // The seal turns once a loop, so its angle starts over; its speed is checked with the belt's.
     id: 'CornerStoreLoop (waiting)',
     sample: (input: unknown, frame: number, length: number): Scene =>
@@ -83,6 +91,11 @@ const scenes: {
     id: 'CornerStoreLoop (ending)',
     sample: (input: unknown, frame: number, length: number): Scene =>
       getCornerStoreScene(cornerStoreLoopSchema.parse({scene: 'ending', ...(input as object)}), frame, length),
+  },
+  {
+    id: 'SunSurveyLoop',
+    sample: (input: unknown, frame: number, length: number): Scene =>
+      surveyScene(sunSurveyLoopSchema.parse(input), frame, length),
   },
   {
     id: 'CutPasteZineLoop',
@@ -653,7 +666,14 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['WildfireSmokeLoop', 'wildfire-smoke-sparks-corner.json'],
     ['WildfireSmokeLoop', 'wildfire-smoke-sparks-bottom.json'],
     ['TokyoFutureLoop', 'tokyo-after-rain.json'],
+    ['TapeClubLoop', 'tape-club-signal.json'],
+    ['TapeClubLoop', 'tape-club-feature.json'],
+    ['TapeClubLoop', 'tape-club-waiting.json'],
+    ['TapeClubLoop', 'tape-club-break.json'],
+    ['TapeClubLoop', 'tape-club-ending.json'],
     ['CornerStoreLoop', 'corner-store-background.json'],
+    ['LateSignalLoop', 'late-signal-desk.json'],
+    ['LateSignalLoop', 'late-signal-station.json'],
     ['CornerStoreLoop', 'corner-store-waiting.json'],
     ['CornerStoreLoop', 'corner-store-break.json'],
     ['SundayGrooveLoop', 'sunday-groove-waiting.json'],
@@ -662,6 +682,8 @@ test('catalog defaults and shipped presets pass the same schemas used by Studio 
     ['CornerStoreLoop', 'corner-store-ending.json'],
     ['CutPasteZineLoop', 'cut-paste-zine-table.json'],
     ['CutPasteZineLoop', 'cut-paste-zine-waiting.json'],
+    ['SunSurveyLoop', 'paper-dunes-field.json'],
+    ['SunSurveyLoop', 'paper-dunes-horizon.json'],
   ];
   for (const entry of Object.values(backgroundCatalog)) {
     assert.deepEqual(entry.schema.parse(entry.defaultProps), entry.defaultProps);

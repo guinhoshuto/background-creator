@@ -368,12 +368,15 @@ const bareScene = ({out, layers}: StreamScene): StreamScene => ({out, layers: la
  * 16:9 cam, the 4:3 one, the one-look kits', the color schemes' and the legacy scenes, so a new kit gets the 16:9 cam and
  * a pack sold with the 4:3 cam, or before the grid, keeps its scenes. With no scene whole, the legacy one.
  */
-export const mockLayoutsFor = (has: (size: string, variant: string | undefined) => boolean): StreamScene[] =>
-  MOCK_LAYOUTS.map((layout) => [...GRID_SCENES_BAR_COLORS, layout, ...GRID_SCENES, ...ONE_LOOK_SCENES, ONE_LOOK_SCREEN, ...PAPER_BAR_SCENES, PAPER_BAR_SCREEN,
+export const mockLayoutsFor = (has: (size: string, variant: string | undefined) => boolean): StreamScene[] => {
+  // Tape Club has both plain and printed bars. Show its three printed recordings together.
+  const tape = has('layout-bar', 'sky-plain') && !has('layout-bar', 'green-plain');
+  return MOCK_LAYOUTS.map((layout) => [...GRID_SCENES_BAR_COLORS, ...(tape ? ONE_LOOK_SCENES : []), layout, ...GRID_SCENES, ...ONE_LOOK_SCENES, ONE_LOOK_SCREEN, ...PAPER_BAR_SCENES, PAPER_BAR_SCREEN,
     ...SCHEME_SCENES, SCHEME_SCREEN, ...(has('layout-cam-16x9', undefined) ? [bareScene(layout)] : [])]
     .filter((scene) => scene.out === layout.out)
     .find((scene) => scene.layers.every((layer) => has(layer.size, layer.variant)))
     ?? LEGACY_MOCK_LAYOUTS.find((legacy) => legacy.out === layout.out) ?? layout);
+};
 
 const SHEETS: {out: string; kind: string; cols: number; width: number; bg: string}[] = [
   {out: 'sheet-chat', kind: 'chat', cols: 5, width: 320, bg: 'dark'},

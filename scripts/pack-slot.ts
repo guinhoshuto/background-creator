@@ -8,6 +8,7 @@
 // times and took the slot 28 times, and three never took it. A pack that has waited PACK_CEDE_LIMIT_MS for the slot
 // stops ceding: its ticket, in the same place, goes ahead of the product jobs that came after it, for one window of
 // PACK_WINDOW_MS and at least one file. Then it cedes again, and the next wait counts from zero.
+import type {parseArgs} from 'node:util';
 import {RenderSlotError, acquireRenderSlot, currentCommand, renderSlotQueue, slotDir, slotHistory, type QueueTicket, type SlotHandle} from './render-slot';
 import {ownBrowsersFirst} from './render-turn';
 
@@ -59,6 +60,22 @@ export const parseSince = (text: string, now = Date.now()) => {
   if (Number.isNaN(at)) throw new Error(`--since takes the ISO date and time of the first attempt, like ${new Date(now).toISOString()}, not "${text}".`);
   if (at > now) throw new Error(`--since ${text} is in the future; it takes when the first attempt started.`);
   return at;
+};
+
+const shellWord = (word: string) => /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
+
+type PackTokens = ReturnType<typeof parseArgs<{tokens: true; strict: false}>>['tokens'];
+
+/** Keep the full argv (currentCommand truncates it), with one --since before any option terminator. */
+export const packResumeCommand = (args: readonly string[], tokens: Readonly<PackTokens>, since: number) => {
+  const words = [...args];
+  const end = tokens.find((token) => token.kind === 'option-terminator')?.index ?? args.length;
+  words.splice(end, 0, '--since', new Date(since).toISOString());
+  // Work backwards so removing --since or --since=... never shifts the next index.
+  for (const token of [...tokens].reverse()) {
+    if (token.kind === 'option' && token.name === 'since') words.splice(token.index, token.inlineValue ? 1 : 2);
+  }
+  return `npm run render:pack -- ${words.map(shellWord).join(' ')}`;
 };
 
 const minutes = (ms: number) => `${Math.round(ms / 60_000)} min`;

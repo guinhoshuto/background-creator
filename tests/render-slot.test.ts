@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
-import {HELD_ENV, acquireRenderSlot, clearStaleMutex, markMutex, ownMutexInode, releaseMutex, releaseRenderSlot, takeMutex} from '../scripts/render-slot';
+import {HELD_ENV, acquireRenderSlot, clearStaleMutex, markMutex, ownMutexInode, releaseMutex, releaseRenderSlot, renderSlotHolder, takeMutex} from '../scripts/render-slot';
 
 // Every test uses its own temporary slot (RENDER_SLOT_DIR / `dir`), never ~/.cache/render-slot.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -170,6 +170,25 @@ test('SIGINT releases the slot', async (t) => {
   const {code} = await holder.exited;
   assert.equal(existsSync(dir), false);
   assert.equal(code, 130);
+});
+
+// Issue #46: a test killed by SIGKILL runs no t.after, and what it had started stayed alive until the next boot.
+test('the forever holder ends and frees the slot once the process that started it is killed', async (t) => {
+  const dir = tempSlot(t);
+  const parent = spawn('/bin/sh', ['-c', '"$0" --import tsx "$1" forever & wait', process.execPath, holderScript], {
+    cwd: root, stdio: 'ignore', env: {...process.env, RENDER_SLOT_DIR: dir, [HELD_ENV]: ''},
+  });
+  let holder: number | undefined;
+  const running = () => { try { process.kill(holder!, 0); return true; } catch { return false; } };
+  t.after(() => { parent.kill('SIGKILL'); if (holder !== undefined && running()) process.kill(holder, 'SIGKILL'); });
+  const until = async (condition: () => boolean, what: string) => {
+    for (const started = Date.now(); !condition(); await new Promise((resolve) => setTimeout(resolve, 50))) assert.ok(Date.now() - started < 20_000, what);
+  };
+  await until(() => (holder = renderSlotHolder(dir)?.owner?.pid) !== undefined, 'the holder never took the slot');
+  assert.notEqual(holder, parent.pid);
+  parent.kill('SIGKILL');
+  await until(() => !running(), 'the holder outlived the process that started it');
+  assert.equal(existsSync(dir), false, 'the slot stayed held');
 });
 
 // Takeover mutex: a mutex is its directory's inode. The sightings below are what a process saw at

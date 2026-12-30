@@ -39,11 +39,13 @@ const NAMES = PLAN.map((entry) => entry.output.slice('out/packs/test/'.length));
 const SORTED = [...NAMES].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
 
 const relativeOf = (entry: PlannedFile) => entry.output.slice('out/packs/test/'.length);
+/** The code that draws each composition, as the checkout has it now. */
+const sourcesHash = (composition: string) => `${composition} as it is now`;
 const manifestOf = (plan: readonly PlannedFile[]) => ({
   name: 'test',
   files: plan.map((entry) => ({
     file: relativeOf(entry), composition: entry.composition, kind: entry.kind, size: entry.size ?? null,
-    format: entry.format, propsHash: packPropsHash(entry),
+    format: entry.format, propsHash: packPropsHash(entry), sourcesHash: sourcesHash(entry.composition),
     ...(entry.role ? {role: entry.role} : {}), ...(entry.mask ? {mask: entry.mask.slice('out/packs/test/'.length)} : {}),
   })),
 });
@@ -68,7 +70,7 @@ const run = (pack: Pack, options: {check?: boolean; plan?: readonly PlannedFile[
   const logs: string[] = [];
   const result = zipPack({
     pack: 'test', version: 3, plan: options.plan ?? PLAN, packDirectory: pack.packDirectory,
-    deliveriesDirectory: pack.deliveriesDirectory, check: options.check ?? false,
+    deliveriesDirectory: pack.deliveriesDirectory, check: options.check ?? false, sourcesHash,
     effects: {freeBytes: async () => 100 * GiB, log: (message) => logs.push(message), ...options.effects},
   });
   return {result, logs};
@@ -130,6 +132,58 @@ test('refuses a missing or stale props hash', () => withPack(async (pack) => {
     return true;
   });
 }));
+
+/** Rewrites what the manifest says of the code that drew each file; undefined leaves the hash out. */
+const recordSources = async (pack: Pack, sources: Record<string, string | undefined>, plan = PLAN) => {
+  const manifest = manifestOf(plan);
+  for (const [name, hash] of Object.entries(sources)) Object.assign(manifest.files.find((entry) => entry.file === name)!, {sourcesHash: hash});
+  await writeFile(path.join(pack.packDirectory, 'manifest.json'), JSON.stringify(manifest));
+};
+
+test('refuses the files whose drawing code changed since the render, naming them and not the others (BGC-69)', () => withPack(async (pack) => {
+  await run(pack).result;
+  const before = await readFile(zipPath(pack));
+  // The zip on disk is up to date with the folder: only the code that draws two of its files changed.
+  await recordSources(pack, {'text-boxes/test-card.png': 'FakeLoop before', [MASK]: 'FakeLoop before'});
+  for (const check of [true, false]) {
+    await assert.rejects(run(pack, {check}).result, {message: [
+      'The code that draws 2 finished files changed after the render, with the same props:',
+      '  text-boxes/test-card.png', `  ${MASK}`,
+      'Render again with npm run render:pack -- test --overwrite --only <file>, or keep them all as they are with npm run render:pack -- test --accept-stale.',
+    ].join('\n')});
+  }
+  assert.deepEqual(await readFile(zipPath(pack)), before);
+}));
+
+test('a missing file, or one of other props, is never called stale too', () => withPack(async (pack) => {
+  const manifest = manifestOf(PLAN);
+  for (const entry of manifest.files) entry.sourcesHash = 'FakeLoop before';
+  manifest.files[1]!.propsHash = packPropsHash({...PLAN[1]!, exportProps: {other: true}});
+  await writeFile(path.join(pack.packDirectory, 'manifest.json'), JSON.stringify(manifest));
+  await rm(path.join(pack.packDirectory, NAMES[0]!));
+  await assert.rejects(run(pack).result, (error: Error) => {
+    assert.match(error.message, /The code that draws 3 finished files changed/);
+    for (const [index, name] of NAMES.entries()) assert.equal(error.message.split(`\n  ${name}\n`).length - 1, index === 1 ? 0 : 1, name);
+    return true;
+  });
+}));
+
+test('a file with no source hash only warns, and one from a master has no code to compare', async () => {
+  await withPack(async (pack) => {
+    await recordSources(pack, {[NAMES[0]!]: undefined, [NAMES[2]!]: undefined});
+    const {result, logs} = run(pack);
+    assert.equal((await result).code, 0);
+    assert.equal(logs[0], 'Warning: no source hash is recorded for 2 finished files, so nothing says whether the code that draws them changed since.');
+    assert.deepEqual(await entryNames(pack), SORTED);
+  });
+  const fromMaster = [{...PLAN[0]!, master: {file: 'master.mp4', sha256: 'a'.repeat(64)}}, ...PLAN.slice(1)];
+  await withPack(async (pack) => {
+    await recordSources(pack, {[NAMES[0]!]: undefined}, fromMaster);
+    const {result, logs} = run(pack, {plan: fromMaster});
+    assert.equal((await result).code, 0);
+    assert.doesNotMatch(logs.join('\n'), /source hash/);
+  }, fromMaster);
+});
 
 test('refuses a border whose mask is not a recorded mask output', async () => {
   const BORDER = 'borders/test-webcam-round.webm';
@@ -297,7 +351,7 @@ test('magic bytes must match the extension', async () => {
   for (const [name, format] of [['backgrounds/test-background.webm', 'webm'], ['text-boxes/test-card.png', 'png'], ['twitch-panels/test-twitch-panel.gif', 'gif']] as const) {
     await withPack(async (pack) => {
       await writeFile(path.join(pack.packDirectory, name), Buffer.concat([wrong[format], Buffer.from('payload')]));
-      await assert.rejects(checkPackContents({pack: 'test', plan: PLAN, packDirectory: pack.packDirectory}),
+      await assert.rejects(checkPackContents({pack: 'test', plan: PLAN, packDirectory: pack.packDirectory, sourcesHash}),
         new RegExp(`${name.replace(/\./g, '\\.')}: its first bytes are not those of a ${format} file`));
     });
   }

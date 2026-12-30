@@ -12,7 +12,8 @@ import {watchSignalLine} from '../scripts/signal-line';
 
 // The signal line of render:pack (BGC-38): the helper against a fake process, then the real script, stopped
 // in the render slot's queue while a SIGTERM waits for it. The same stop for every script that queues for the
-// slot (BGC-39): run as node --import tsx, each one's own handlers leave the queue.
+// slot (BGC-39): run as node --import tsx, each one's own handlers leave the queue. And the stop right after the
+// ticket is written (issue #48), the gap a loaded machine hits by chance.
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const holderScript = path.join(root, 'tests', 'helpers', 'render-slot-holder.ts');
@@ -83,7 +84,21 @@ type QueueProbe = {
   signalLine?: boolean;
   /** A folder of its fixture, deleted at the end. */
   fixture?: (name: string) => string;
+  /** The script stops for 1.5 s right after it writes its ticket, so the signal finds it there (issue #48). */
+  gap?: boolean;
 };
+
+// Loaded before the script. The handlers have to be on before the ticket is on the disk: a SIGTERM that finds none ends
+// the process by the signal, with code null, and its ticket stays in the queue.
+const GAP_AFTER_TICKET = `--import=data:text/javascript,${encodeURIComponent(`
+import fs from 'node:fs';
+import {syncBuiltinESMExports} from 'node:module';
+const real = fs.renameSync;
+fs.renameSync = (from, to) => {
+  real(from, to);
+  if (/\\d{15}-\\d{7}\\.json$/.test(String(to))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
+};
+syncBuiltinESMExports();`)}`;
 
 const review = path.join(root, 'out', 'review');
 // A plan's files must sit inside the checkout: here, in a folder git ignores, so a plan that skipped the queue touches nothing tracked.
@@ -110,6 +125,7 @@ const PROBES: QueueProbe[] = [
     fixture: mutateFixture,
   },
   {script: 'render:png', args: (scratch) => ['ChatLoop', '--out', path.join(scratch, 'chat.png')], written: (scratch) => [path.join(scratch, 'chat.png')]},
+  {script: 'render:png', gap: true, args: (scratch) => ['ChatLoop', '--out', path.join(scratch, 'chat.png')], written: (scratch) => [path.join(scratch, 'chat.png')]},
   {
     script: 'render:proof',
     args: (scratch) => {
@@ -135,7 +151,7 @@ const PROBES: QueueProbe[] = [
 ];
 
 for (const probe of PROBES) {
-  test(`${probe.script} stopped 200 ms in the queue under a SIGTERM: ${probe.signalLine ? 'logs the signal, ' : ''}leaves the queue, ends with 143`, async () => {
+  test(`${probe.script} stopped 200 ms ${probe.gap ? 'right after it wrote its ticket' : 'in the queue'} under a SIGTERM: ${probe.signalLine ? 'logs the signal, ' : ''}leaves the queue, ends with 143`, async () => {
     const scratch = mkdtempSync(path.join(os.tmpdir(), 'queue-signal-'));
     const dir = path.join(scratch, 'render-slot');
     const queue = queueDir(dir);
@@ -168,7 +184,8 @@ for (const probe of PROBES) {
       // 30 + 30 ms: its handlers never ran, and its ticket stayed in the queue.
       const [program, ...line] = packageScripts()[probe.script]!.split(' ');
       const command = program === 'node' ? process.execPath : path.join(root, 'node_modules', '.bin', program!);
-      child = spawn(command, [...line, ...probe.args(scratch, name)], {cwd: root, env, stdio: ['ignore', 'ignore', 'pipe']});
+      const childEnv = probe.gap ? {...env, NODE_OPTIONS: [env.NODE_OPTIONS, GAP_AFTER_TICKET].filter(Boolean).join(' ')} : env;
+      child = spawn(command, [...line, ...probe.args(scratch, name)], {cwd: root, env: childEnv, stdio: ['ignore', 'ignore', 'pipe']});
       let errors = '';
       child.stderr!.on('data', (chunk: Buffer) => { errors += chunk.toString(); });
       const exited = exitOf(child);

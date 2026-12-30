@@ -1,0 +1,334 @@
+{
+  "name": "tape-club",
+  "version": 1,
+  "archiveFolder": "Tape Club",
+  "profile": "delivery",
+  "items": [
+    {
+      "composition": "TapeClubLoop",
+      "preset": "tape-club-signal",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "signal"
+    },
+    {
+      "composition": "TapeClubLoop",
+      "preset": "tape-club-feature",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "feature"
+    },
+    {
+      "composition": "TapeClubLoop",
+      "preset": "tape-club-waiting",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "waiting"
+    },
+    {
+      "composition": "TapeClubLoop",
+      "preset": "tape-club-break",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "break"
+    },
+    {
+      "composition": "TapeClubLoop",
+      "preset": "tape-club-ending",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "ending"
+    },
+    {
+      "composition": "TapeClubChat",
+      "preset": "tape-club-chat",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "sizes": [
+        "chat-compact",
+        "chat-standard",
+        "chat-tall",
+        "chat-column",
+        "chat-vertical",
+        "layout-chat-lg",
+        "layout-chat-tall"
+      ]
+    },
+    {
+      "composition": "TapeClubChat",
+      "preset": "tape-club-chat",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "sizes": [
+        "chat-compact",
+        "chat-standard",
+        "chat-tall",
+        "chat-column",
+        "chat-vertical",
+        "layout-chat-lg",
+        "layout-chat-tall"
+      ],
+      "variant": "plain",
+      "props": {
+        "ornaments": "none"
+      }
+    },
+    {
+      "composition": "TapeClubBlock",
+      "preset": "tape-club-block",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "sizes": [
+        "label-sm",
+        "label",
+        "lower-third",
+        "title",
+        "card",
+        "square",
+        "list",
+        "circle-sm",
+        "circle",
+        "circle-lg",
+        "layout-bar"
+      ]
+    },
+    {
+      "composition": "TapeClubBlock",
+      "preset": "tape-club-block",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "sizes": [
+        "label-sm",
+        "label",
+        "lower-third",
+        "title",
+        "card",
+        "square",
+        "list",
+        "circle-sm",
+        "circle",
+        "circle-lg",
+        "layout-bar"
+      ],
+      "variant": "plain",
+      "props": {
+        "ornaments": "none"
+      }
+    },
+    {
+      "composition": "TapeClubFrame",
+      "preset": "tape-club-frame",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "sizes": [
+        "webcam-16x9",
+        "webcam-16x9-lg",
+        "webcam-4x3",
+        "webcam-square",
+        "webcam-round-sm",
+        "webcam-round",
+        "webcam-round-lg",
+        "webcam-vertical",
+        "gameplay",
+        "layout-game",
+        "layout-cam-16x9"
+      ]
+    },
+    {
+      "composition": "TapeClubFrame",
+      "preset": "tape-club-frame",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "sizes": [
+        "webcam-16x9",
+        "webcam-16x9-lg",
+        "webcam-4x3",
+        "webcam-square",
+        "webcam-round-sm",
+        "webcam-round",
+        "webcam-round-lg",
+        "webcam-vertical",
+        "gameplay",
+        "fullscreen",
+        "fullscreen-vertical",
+        "layout-game",
+        "layout-cam-16x9"
+      ],
+      "variant": "plain",
+      "props": {
+        "ornaments": "none"
+      }
+    },
+    {
+      "composition": "TapeClubBlock",
+      "preset": "tape-club-block",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "sizes": [
+        "layout-bar"
+      ],
+      "variant": "gold",
+      "props": {
+        "tone": "gold"
+      }
+    },
+    {
+      "composition": "TapeClubBlock",
+      "preset": "tape-club-block",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "sizes": [
+        "layout-bar"
+      ],
+      "variant": "gold-plain",
+      "props": {
+        "tone": "gold",
+        "ornaments": "none"
+      }
+    },
+    {
+      "composition": "TapeClubBlock",
+      "preset": "tape-club-block",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "sizes": [
+        "layout-bar"
+      ],
+      "variant": "sky",
+      "props": {
+        "tone": "sky"
+      }
+    },
+    {
+      "composition": "TapeClubBlock",
+      "preset": "tape-club-block",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "sizes": [
+        "layout-bar"
+      ],
+      "variant": "sky-plain",
+      "props": {
+        "tone": "sky",
+        "ornaments": "none"
+      }
+    },
+    {
+      "composition": "TapeClubBlock",
+      "preset": "tape-club-block",
+      "formats": [
+        "webm"
+      ],
+      "sizes": [
+        "layout-bar",
+        "lower-third"
+      ],
+      "variant": "alert-pink",
+      "props": {
+        "tone": "pink",
+        "durationSeconds": 5,
+        "alert": true
+      }
+    },
+    {
+      "composition": "TapeClubBlock",
+      "preset": "tape-club-block",
+      "formats": [
+        "webm"
+      ],
+      "sizes": [
+        "layout-bar",
+        "lower-third"
+      ],
+      "variant": "alert-gold",
+      "props": {
+        "tone": "gold",
+        "durationSeconds": 5,
+        "alert": true
+      }
+    },
+    {
+      "composition": "TapeClubBlock",
+      "preset": "tape-club-block",
+      "formats": [
+        "webm"
+      ],
+      "sizes": [
+        "layout-bar",
+        "lower-third"
+      ],
+      "variant": "alert-sky",
+      "props": {
+        "tone": "sky",
+        "durationSeconds": 5,
+        "alert": true
+      }
+    },
+    {
+      "composition": "TapeClubSticker",
+      "preset": "tape-club-sticker",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "cassette",
+      "props": {
+        "item": "cassette"
+      }
+    },
+    {
+      "composition": "TapeClubSticker",
+      "preset": "tape-club-sticker",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "mark",
+      "props": {
+        "item": "mark"
+      }
+    },
+    {
+      "composition": "TapeClubSticker",
+      "preset": "tape-club-sticker",
+      "formats": [
+        "webm",
+        "png"
+      ],
+      "variant": "transport",
+      "props": {
+        "item": "transport"
+      }
+    }
+  ]
+}

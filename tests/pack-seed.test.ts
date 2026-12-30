@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn, spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {existsSync, rmSync} from 'node:fs';
 import {copyFile, mkdir, mkdtemp, open, readFile, readdir, rm, stat, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -41,6 +42,8 @@ const plan1 = planPack(V1, deps);
 const plan2 = planPack(V2, deps);
 const relative = (file: PlannedFile) => path.posix.relative('out/packs/test', file.output);
 
+const sourcesHash = (composition: string) => `sources of ${composition}`;
+
 /** A run loop over a real temporary project folder: "rendering" writes bytes that name the file. */
 const fsRun = (projectRoot: string, seed?: OpenSeed) => {
   const at = (file: string) => path.join(projectRoot, file);
@@ -62,11 +65,12 @@ const fsRun = (projectRoot: string, seed?: OpenSeed) => {
       await writeFile(at(file), `${JSON.stringify(data, null, 2)}\n`);
     },
     sweepScratch: async () => [],
+    sourcesHash,
     log: (message) => logs.push(message),
     ...(seed === undefined ? {} : {seedFile: (file, entry) => seed.copy(entry, at(file.output))}),
   };
-  const go = (manifest: PackManifest, plan: readonly PlannedFile[]) =>
-    runPack({manifest, plan, fullPlan: plan, overwrite: false, deps, effects, diskLabel: 'out', ...(seed === undefined ? {} : {seed})});
+  const go = (manifest: PackManifest, plan: readonly PlannedFile[], acceptStale = false) =>
+    runPack({manifest, plan, fullPlan: plan, overwrite: false, acceptStale, deps, effects, diskLabel: 'out', ...(seed === undefined ? {} : {seed})});
   return {exported, logs, effects, go, at};
 };
 
@@ -108,13 +112,32 @@ const editManifest = async (file: string, change: (files: Record<string, unknown
 };
 
 for (const kind of ['zip', 'folder'] as const) {
+  test(`pack --seed (${kind}): a rename copies only matching props and identifies each remaining render`, async () => {
+    await withShipped(async (shipped) => {
+      const source = kind === 'zip' ? shipped.zip : shipped.folder;
+      const manifest = {name: 'new-test', items: [item('aa', 1), item('bb', 9), item('cc', 3)]};
+      const plan = planPack(manifest, deps);
+      await assert.rejects(openSeed(source, manifest.name, kind, 'wrong'), /manifest of pack "test", not "wrong"/);
+      const seed = await openSeed(source, manifest.name, kind, V1.name);
+      const run = fsRun(path.join(shipped.dir, 'renamed'), seed);
+      const dry = dryRunReport({plan, existing: new Set(), seed, sourcesHash}).split('\n');
+      const remaining = plan.slice(1).map((file) => file.output);
+      assert.deepEqual(dry.filter((line) => line.endsWith(' (to render)')).map((line) => line.split('  ')[0]), remaining);
+      const result = await run.go(manifest, plan);
+      assert.equal(result.copied, 1);
+      assert.deepEqual(run.exported, remaining);
+      for (const file of remaining) assert.ok(run.logs.some((line) => line.endsWith(` ${file}`)));
+      assert.deepEqual(await readFile(run.at(plan[0]!.output)), await readFile(path.join(shipped.folder, relative(plan1[0]!))));
+    });
+  });
+
   test(`pack --seed (${kind}): v2 renders only the new file, copies the two shipped ones, and the dry run says so`, async () => {
     await withShipped(async (shipped) => {
       const seedPath = kind === 'zip' ? shipped.zip : shipped.folder;
       const seed = await openSeed(seedPath, 'test', 'the-seed');
       const run = fsRun(path.join(shipped.dir, 'v2'), seed);
 
-      const dry = dryRunReport({plan: plan2, existing: new Set(), seed}).split('\n');
+      const dry = dryRunReport({plan: plan2, existing: new Set(), seed, sourcesHash}).split('\n');
       assert.ok(dry.includes('seed the-seed: 2 files reused, 1 to render'), dry.join('\n'));
       assert.deepEqual(dry.filter((line) => line.endsWith(' (from seed)')).map((line) => line.split('  ')[0]), plan1.map((file) => file.output));
       assert.ok(dry.some((line) => /^ {2}left to render: 1 file, .*\(2 copied from the seed\)$/.test(line)), dry.join('\n'));
@@ -144,7 +167,7 @@ test('pack --seed: an entry with another hash or without one renders; a file alr
     });
     const seed = await openSeed(shipped.folder, 'test');
     const run = fsRun(path.join(shipped.dir, 'v2'), seed);
-    const dry = dryRunReport({plan: plan2, existing: new Set(), seed});
+    const dry = dryRunReport({plan: plan2, existing: new Set(), seed, sourcesHash});
     assert.match(dry, /: 0 files reused, 3 to render$/m);
     const result = await run.go(V2, plan2);
     assert.deepEqual(run.exported, plan2.map((file) => file.output));
@@ -157,8 +180,50 @@ test('pack --seed: an entry with another hash or without one renders; a file alr
     const again = await onDisk.go(V2, plan2);
     assert.equal(await readFile(onDisk.at(plan2[0]!.output), 'utf8'), 'mine');
     assert.deepEqual([again.rendered, again.skipped, again.copied], [1, 1, 1]);
-    assert.match(dryRunReport({plan: plan2, existing: new Set([plan2[0]!.output]), seed: await openSeed(shipped.zip, 'test')}),
+    assert.match(dryRunReport({plan: plan2, existing: new Set([plan2[0]!.output]), seed: await openSeed(shipped.zip, 'test'), sourcesHash}),
       /: 1 file reused, 1 to render, 1 already on disk$/m);
+  });
+});
+
+test('pack --seed: a file drawn by other code is rendered, not copied, and --accept-stale copies it as current', async () => {
+  await withShipped(async (shipped) => {
+    const [first, second] = plan1 as [PlannedFile, PlannedFile];
+    await editManifest(shipped.manifest, (files) => {files.find((entry) => entry.file === relative(first))!.sourcesHash = 'other code';});
+    const seed = await openSeed(shipped.zip, 'test', 'v1');
+    const dry = dryRunReport({plan: plan2, existing: new Set(), seed, sourcesHash});
+    assert.match(dry, /^seed v1: 1 file reused, 2 to render, 1 not reused because the code that draws it changed$/m);
+    assert.deepEqual(dry.split('\n').filter((line) => line.endsWith(' (to render, stale in the seed)')).map((line) => line.split('  ')[0]), [first.output]);
+    const run = fsRun(path.join(shipped.dir, 'v2'), seed);
+    const result = await run.go(V2, plan2);
+    assert.deepEqual(run.exported, [first.output, plan2[2]!.output]);
+    assert.deepEqual([result.rendered, result.copied], [2, 1]);
+    assert.ok(run.logs.includes(`[1/3] ${first.output}: Warning: the code that draws it changed since the seed's was rendered; rendering it again.`), run.logs.join('\n'));
+
+    const kept = `--accept-stale keeps 1 file drawn by other code than the checkout's, and records it as current:\n  ${first.output}`;
+    const accepted = dryRunReport({plan: plan2, existing: new Set(), seed, sourcesHash, acceptStale: true});
+    assert.match(accepted, /^seed v1: 2 files reused, 1 to render$/m);
+    assert.ok(accepted.endsWith(kept), accepted);
+    const taken = fsRun(path.join(shipped.dir, 'accepted'), seed);
+    assert.equal((await taken.go(V2, plan2, true)).copied, 2);
+    assert.deepEqual(taken.exported, [plan2[2]!.output]);
+    assert.ok(taken.logs.includes(kept), taken.logs.join('\n'));
+    const written = JSON.parse(await readFile(taken.at('out/packs/test/manifest.json'), 'utf8')) as {files: PackFileEntry[]};
+    assert.deepEqual(written.files.map((entry) => entry.sourcesHash), plan2.map((file) => sourcesHash(file.composition)));
+    assert.equal(relative(second), written.files[1]!.file);
+  });
+});
+
+test('pack --seed: a seed with no source hash is copied with one warning, and its files stay without a hash', async () => {
+  await withShipped(async (shipped) => {
+    await editManifest(shipped.manifest, (files) => {for (const entry of files) delete entry.sourcesHash;});
+    const seed = await openSeed(shipped.zip, 'test', 'v1');
+    const warning = 'Warning: no source hash is recorded for 2 seed files, so nothing says whether the code that draws them changed since.';
+    assert.ok(dryRunReport({plan: plan2, existing: new Set(), seed, sourcesHash}).split('\n').includes(warning));
+    const run = fsRun(path.join(shipped.dir, 'v2'), seed);
+    assert.equal((await run.go(V2, plan2)).copied, 2);
+    assert.equal(run.logs.filter((line) => line === warning).length, 1, run.logs.join('\n'));
+    const written = JSON.parse(await readFile(run.at('out/packs/test/manifest.json'), 'utf8')) as {files: PackFileEntry[]};
+    assert.deepEqual(written.files.map((entry) => entry.sourcesHash), [undefined, undefined, sourcesHash('FakeLoop')]);
   });
 });
 
@@ -181,7 +246,7 @@ test('pack --seed: a video from before BT.709 is rendered, not copied, on disk o
     });
 
     const seed = await openSeed(folder, 'test', 'before');
-    assert.match(dryRunReport({plan, existing: new Set(), seed}), /^seed before: 1 file reused, 2 to render$/m);
+    assert.match(dryRunReport({plan, existing: new Set(), seed, sourcesHash}), /^seed before: 1 file reused, 2 to render$/m);
     const next = fsRun(path.join(dir, 'next'), seed);
     const result = await next.go(manifest, plan);
     assert.deepEqual(next.exported, [webm, mp4]);
@@ -266,6 +331,8 @@ test('pack --seed: refusals at start (missing path, no manifest, another pack, w
     await assert.rejects(openSeed(shipped.zip, 'test'), /manifest of pack "other", not "test"/);
   });
   assert.throws(() => checkSeedOptions('x.zip', true), /--seed copies .* Drop one of them/);
+  assert.throws(() => checkSeedOptions(undefined, false, 'old'), /--seed-name needs --seed/);
+  assert.throws(() => checkSeedOptions('x.zip', false, '../old'), /--seed-name takes the old pack name/);
   assert.doesNotThrow(() => checkSeedOptions('x.zip', false));
   assert.doesNotThrow(() => checkSeedOptions(undefined, true));
   const seed: PackSeed = {label: 'x', entries: new Map()};
@@ -308,36 +375,40 @@ test('pack --seed: a seeded file keeps the disk floor against the seed entry\'s 
 // here, so the run renders nothing; a render line ends the test at once, before the bundle.
 const RENDER_LINE = /^\[\d+\/\d+\] out\/packs\/\S+$/m;
 
-const cliSeed = async (t: {after: (fn: () => void) => void}, name: string, seeded: number) => {
+const cliSeed = async (t: {after: (fn: () => void) => void}, name: string, seeded: number, sourceName = name) => {
   // A new worktree has no .cache yet.
   await mkdir(path.join(root, '.cache'), {recursive: true});
   const scratch = await mkdtemp(path.join(root, '.cache', 'pack-seed-cli-'));
   t.after(() => {
     for (const dir of [scratch, path.join(root, 'out', 'packs', name), path.join(root, 'out', '.scratch', 'packs', name)]) rmSync(dir, {recursive: true, force: true});
   });
-  const manifest = {name, items: [{composition: 'ChatLoop', formats: ['png', 'webm']}]};
+  const manifest = {name, items: sourceName === name
+    ? [{composition: 'ChatLoop', formats: ['png', 'webm']}]
+    : [{composition: 'BorderLoop', sizes: ['webcam-16x9'], formats: ['webm'], variant: 'old-kit'}]};
   const manifestFile = path.join(scratch, `${name}.json`);
   await writeFile(manifestFile, JSON.stringify(manifest));
   const plan = planPack(parsePackManifest(manifest), realPackDeps);
   assert.equal(plan.length, 2);
   const seedDir = path.join(scratch, 'seed');
   const files = [];
-  for (const file of plan.slice(0, seeded)) {
-    const relativeFile = path.posix.relative(`out/packs/${name}`, file.output);
+  const original = planPack(parsePackManifest({...manifest, name: sourceName}), realPackDeps);
+  for (const file of original.slice(0, seeded)) {
+    const relativeFile = path.posix.relative(`out/packs/${sourceName}`, file.output);
     const bytes = Buffer.from(`seeded ${relativeFile} `.repeat(200));
     await mkdir(path.dirname(path.join(seedDir, relativeFile)), {recursive: true});
     await writeFile(path.join(seedDir, relativeFile), bytes);
-    files.push({file: relativeFile, propsHash: packPropsHash(file), bytes: bytes.length});
+    const mask = file.mask && path.posix.relative(`out/packs/${sourceName}`, file.mask);
+    files.push({file: relativeFile, propsHash: packPropsHash(file), bytes: bytes.length, mask});
   }
-  await writeFile(path.join(seedDir, 'manifest.json'), JSON.stringify({name, profile: 'master', files}));
+  await writeFile(path.join(seedDir, 'manifest.json'), JSON.stringify({name: sourceName, profile: 'master', files}));
   const freeFile = path.join(scratch, 'free');
   await writeFile(freeFile, String(100 * 1024 ** 3));
   const env: NodeJS.ProcessEnv = {...process.env, RENDER_SLOT_DIR: path.join(scratch, 'render-slot'), FAKE_FREE_FILE: freeFile};
   delete env[HELD_ENV];
   // Relative to the repo, as typed: the label the output repeats.
   const label = path.relative(root, seedDir);
-  const run = async (args: string[]) => {
-    const child = spawn(process.execPath, ['--import', 'tsx', '--import', path.join(root, 'tests/helpers/fake-disk.ts'), 'scripts/pack.ts', manifestFile, '--seed', label, ...args],
+  const run = async (args: string[], useSeed = true) => {
+    const child = spawn(process.execPath, ['--import', 'tsx', '--import', path.join(root, 'tests/helpers/fake-disk.ts'), 'scripts/pack.ts', manifestFile, ...(useSeed ? ['--seed', label] : []), ...args],
       {cwd: root, env, stdio: ['ignore', 'pipe', 'pipe']});
     t.after(() => {child.kill('SIGKILL');});
     let stdout = '';
@@ -355,8 +426,30 @@ const cliSeed = async (t: {after: (fn: () => void) => void}, name: string, seede
     assert.equal(rendering, false, `it started a render:\n${stdout}`);
     return {code, stdout, stderr};
   };
-  return {plan, label, seedDir, run};
+  return {plan, label, seedDir, files, run};
 };
+
+test('render:pack --seed-name preserves every SHA, rewrites the mask link and leaves nothing to render without the seed', async (t) => {
+  const name = 'bgc-seed-cli-rename';
+  const cli = await cliSeed(t, name, 2, 'old-kit');
+  const result = await cli.run(['--seed-name', 'old-kit']);
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout, /0 exported, 0 skipped, 2 copied/);
+  const folder = path.join(root, 'out', 'packs', name);
+  const written = JSON.parse(await readFile(path.join(folder, 'manifest.json'), 'utf8')) as {name: string; files: PackFileEntry[]};
+  assert.equal(written.name, name);
+  assert.equal(written.files[0]!.mask, `masks/${name}-webcam-16x9-mask.png`);
+  const sha = async (file: string) => createHash('sha256').update(await readFile(file)).digest('hex');
+  for (const [index, file] of cli.plan.entries()) {
+    const entry = written.files[index]!;
+    assert.equal(entry.file, path.posix.relative(`out/packs/${name}`, file.output));
+    assert.equal(entry.propsHash, packPropsHash(file));
+    assert.equal(await sha(path.join(folder, entry.file)), await sha(path.join(cli.seedDir, cli.files[index]!.file)));
+  }
+  const dry = await cli.run(['--dry-run'], false);
+  assert.equal(dry.code, 0, dry.stderr);
+  assert.match(dry.stdout, /left to render: 0 files/);
+});
 
 test('render:pack --dry-run --seed: the CLI hands the seed to the dry run, which says what is reused', async (t) => {
   const cli = await cliSeed(t, 'bgc-seed-cli-dry', 1);
