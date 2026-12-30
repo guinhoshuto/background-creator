@@ -4,10 +4,14 @@ import {parseArgs} from 'node:util';
 import {freeBytes as diskFreeBytes, existingAncestor, realWaitClock, type DiskWait} from './disk';
 import {createBundle, exportAsset, findScratchDirectories, projectRoot, removeScratchDirectories} from './export';
 import {watchPackCode} from './pack-code';
-import {dryRunReport, existingManifestFile, filterPlan, parsePackManifest, planPack, realPackDeps, runPack, scratchText} from './pack-plan';
+import {
+  ACCEPT_WITH_OVERWRITE, drawnCompositions, dryRunReport, existingManifestFile, filterPlan, finishedFiles, parsePackManifest, planPack, realPackDeps, recordedFiles,
+  runPack, scratchText, staleText,
+} from './pack-plan';
 import {transcodeFromMaster} from './pack-master';
 import {checkSeedOptions, openSeed} from './pack-seed';
 import {packExitCode, packResumeCommand, parseSince, takePackSlot} from './pack-slot';
+import {openSources} from './pack-sources';
 import {runToEnd} from './process';
 import {watchSignalLine} from './signal-line';
 
@@ -22,8 +26,12 @@ Options:
                    and render time per variant and for the whole plan, without rendering
   --only <text>    exports only the files whose path contains the text
   --overwrite      replaces existing files (without it, finished files are skipped)
+  --accept-stale   keeps the finished files drawn by other code than the checkout's, and copies the
+                   seed's, recording them as current. Without it, a finished file whose drawing code
+                   changed after its render stops the run, which names it, and a seed's is rendered.
+                   Not with --overwrite
   --seed <path>    copies the missing files that an earlier build of the pack rendered from the same
-                   props instead of rendering them: its folder (out/packs/<name>/ with manifest.json)
+                   props and drawing code instead of rendering them: its folder (out/packs/<name>/ with manifest.json)
                    or its delivery zip (with <zip name>.manifest.json beside it, or a manifest.json
                    inside); every copy is checked (size, CRC-32 from a zip), and a failed one renders.
                    --dry-run marks those files (from seed) and prints how many are reused and rendered.
@@ -61,6 +69,12 @@ const exists = async (file: string) => {
   }
 };
 
+const readJson = async (relative: string) => {
+  const target = fromRoot(relative);
+  if (!await exists(target)) return null;
+  return JSON.parse(await readFile(target, 'utf8')) as unknown;
+};
+
 const main = async () => {
   // The first signal listener, before the slot's and the queue's: an outside signal is logged, then they exit.
   let resumeCommand: string | undefined;
@@ -74,6 +88,7 @@ const main = async () => {
       'dry-run': {type: 'boolean', default: false},
       only: {type: 'string'},
       overwrite: {type: 'boolean', default: false},
+      'accept-stale': {type: 'boolean', default: false},
       'wait-disk': {type: 'boolean', default: false},
       seed: {type: 'string'},
       'seed-name': {type: 'string'},
@@ -84,6 +99,7 @@ const main = async () => {
   if (values.help) {console.log(PACK_HELP_TEXT); return;}
   if (positionals.length !== 1) throw new Error('Name one pack: npm run render:pack -- <name|file.json>. Use --help.');
   checkSeedOptions(values.seed, values.overwrite, values['seed-name']);
+  if (values['accept-stale'] && values.overwrite) throw new Error(ACCEPT_WITH_OVERWRITE);
   const since = values.since === undefined ? undefined : parseSince(values.since);
   const file = existingManifestFile(positionals[0]!);
   const manifest = parsePackManifest(JSON.parse(await readFile(file, 'utf8')));
@@ -93,22 +109,35 @@ const main = async () => {
   // Check the source name before taking the slot, even for an explicit rename.
   const seed = values.seed === undefined ? undefined : await openSeed(path.resolve(values.seed), manifest.name, values.seed, values['seed-name']);
 
-  const packDirectory = fromRoot(path.posix.join('out', 'packs', manifest.name));
+  const packRoot = path.posix.join('out', 'packs', manifest.name);
+  const packDirectory = fromRoot(packRoot);
   // Scratch directories live outside the pack folder, on the same disk (out/) so results link or rename.
   const scratchDirectory = fromRoot(path.posix.join('out', '.scratch', 'packs', manifest.name));
   // Older runs put them inside the pack itself: both places are swept.
   const scratchRoots = [packDirectory, scratchDirectory];
 
+  const compositions = drawnCompositions(plan);
+  let sourcesHash = openSources(projectRoot, compositions);
+  const acceptStale = values['accept-stale'];
+  const existing = new Set<string>();
+  for (const entry of plan) if (await exists(fromRoot(entry.output))) existing.add(entry.output);
+  const recorded = recordedFiles(await readJson(path.posix.join(packRoot, 'manifest.json')), packRoot);
+  // Before the wait for the slot, which can last hours; runPack looks again when it starts.
+  const refuseStale = () => {
+    const {stale} = finishedFiles({plan, existing, recorded, sourcesHash});
+    if (stale.length > 0 && !acceptStale && !values.overwrite) throw new Error(staleText(stale));
+  };
+
   if (values['dry-run']) {
-    const existing = new Set<string>();
-    for (const entry of plan) if (await exists(fromRoot(entry.output))) existing.add(entry.output);
     console.log(`Pack: ${manifest.name} (profile ${manifest.profile ?? 'master'})`);
-    console.log(dryRunReport({plan, existing, ...(seed === undefined ? {} : {seed})}));
+    console.log(dryRunReport({plan, existing, recorded, sourcesHash, acceptStale, ...(seed === undefined ? {} : {seed})}));
     // A dry run changes nothing: it only says what the real run will clean up.
     const leftovers = (await Promise.all(scratchRoots.map(findScratchDirectories))).flat();
     if (leftovers.length > 0) console.log(scratchText(leftovers.length, 'will-be-removed'));
+    refuseStale();
     return;
   }
+  refuseStale();
 
   const statTarget = () => existingAncestor(packDirectory);
   // One bundle for the whole pack; exportAsset reuses its serveUrl for every file.
@@ -131,9 +160,16 @@ const main = async () => {
       packCode.compare();
     },
   };
+  const bundleNow = () => {
+    // Read before the bundle: an edit between the two leaves a hash that says stale, never one that hides it.
+    sourcesHash = openSources(projectRoot, compositions);
+    return createBundle();
+  };
   try {
+    // The wait for the slot may have been long: the code that counts is the one there is now.
+    sourcesHash = openSources(projectRoot, compositions);
     await runPack({
-      manifest, plan, fullPlan, overwrite: values.overwrite, deps: realPackDeps, target: positionals[0]!,
+      manifest, plan, fullPlan, overwrite: values.overwrite, acceptStale, deps: realPackDeps, target: positionals[0]!,
       ...(values['wait-disk'] ? {diskWait} : {}),
       ...(seed === undefined ? {} : {seed}),
       diskLabel: path.relative(process.cwd(), statTarget()) || '.',
@@ -149,7 +185,7 @@ const main = async () => {
             });
             return;
           }
-          serveUrl ??= await createBundle();
+          serveUrl ??= await bundleNow();
           // The parsed props, every key spelled out: the Studio's saved defaults never leak into a pack.
           await exportAsset({
             compositionId: entry.composition, format: entry.format, props: entry.exportProps,
@@ -159,11 +195,8 @@ const main = async () => {
             onProgress: (message) => console.log(`  ${message}`),
           });
         },
-        readJson: async (relative) => {
-          const target = fromRoot(relative);
-          if (!await exists(target)) return null;
-          return JSON.parse(await readFile(target, 'utf8')) as unknown;
-        },
+        readJson,
+        sourcesHash: (composition) => sourcesHash(composition),
         fileBytes: async (relative) => (await stat(fromRoot(relative))).size,
         remove: (relative) => rm(fromRoot(relative), {force: true}),
         writeManifest: async (relative, data) => {

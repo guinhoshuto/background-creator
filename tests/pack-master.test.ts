@@ -87,7 +87,7 @@ test('pack master: a master that does not match the plan says where', () => {
 test('render:pack sends a file with a master to the transcoder, without a bundle', () => {
   const source = readFileSync(path.join(root, 'scripts/pack.ts'), 'utf8');
   assert.match(source, /if \(entry\.master !== undefined\) \{\n\s+\/\/[^\n]*\n\s+await transcodeFromMaster\(\{\n\s+file: entry, masterPath: path\.resolve\(projectRoot, entry\.master\.file\)/);
-  assert.match(source, /\n\s+return;\n\s+\}\n\s+serveUrl \?\?= await createBundle\(\);/);
+  assert.match(source, /\n\s+return;\n\s+\}\n\s+serveUrl \?\?= await bundleNow\(\);/);
 });
 
 const ffmpeg = (args: string[]) => {

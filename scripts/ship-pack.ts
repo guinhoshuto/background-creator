@@ -23,7 +23,9 @@ The first failure, a failing link included, stops the chain and keeps every loca
 resume: each step skips what is done, and a zip already on R2 with the same bytes is not uploaded twice.
 When the version's zip is already on disk and zip:pack --check finds it up to date with the pack folder,
 nothing is left to render: the machine wait, render:pack and zip:pack are skipped, and only validate:pack
-runs before the upload, so a disk below the render's floor never holds it back.
+runs before the upload, so a disk below the render's floor never holds it back. A finished file whose drawing
+code changed after its render is never shipped: the check refuses it, zip or no zip, and render:pack stops
+and names it (render it again, or keep it with render:pack --accept-stale, then run this again).
 
 N is "version" in packs/<name>.json. A version already shipped, with nothing local left, is skipped; to
 ship a changed pack, raise the version. The same version on R2 with other content is refused. A version

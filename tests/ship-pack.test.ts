@@ -349,7 +349,7 @@ test('an up-to-date zip whose pack fails validate:pack stops before the upload',
 });
 
 test('a zip on disk with files left to render, or a pack that fails the check, still waits for the machine and renders', async () => {
-  // 2: the zip differs from what the pack makes now; 1: a check failed (a planned file missing, other props).
+  // 2: the zip differs from what the pack makes now; 1: a check failed (a planned file missing, other props or other code).
   for (const check of [2, 1]) {
     const w = world({busy: [[LOW_DISK]], npmCodes: {'zip:pack --check': check}});
     w.local.set(ZIP, {bytes: 1000, sha256: SHA});
@@ -357,6 +357,14 @@ test('a zip on disk with files left to render, or a pack that fails the check, s
     assert.deepEqual(w.calls, ['npm zip:pack kit --check', 'npm render:pack kit --wait-disk', 'npm validate:pack kit', 'npm zip:pack kit', `upload ${ZIP} ${KEY}`], `check exit ${check}`);
     assert.deepEqual(w.logs.filter((line) => line.startsWith('waiting')), [`waiting before kit: ${LOW_DISK}`], `check exit ${check}`);
   }
+});
+
+test('a zip on disk whose artwork changed since is never uploaded: the check refuses it and render:pack stops the chain (BGC-69)', async () => {
+  const w = world({npmCodes: {'zip:pack --check': 1, 'render:pack': 1}});
+  w.local.set(ZIP, {bytes: 1000, sha256: SHA});
+  assert.equal((await shipPacks([KIT, NEXT], options, w.effects)).code, 1);
+  assert.deepEqual(w.calls, ['npm zip:pack kit --check', 'npm render:pack kit --wait-disk']);
+  assert.equal(w.state.kit, undefined);
 });
 
 test('a version shipped before with nothing local left is skipped', async () => {

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
+import {execFile} from 'node:child_process';
 import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {test} from 'node:test';
+import {test, type TestContext} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {PNG} from 'pngjs';
 import {packPropsHash, parsePackManifest, planPack, realPackDeps, type PlannedFile} from '../scripts/pack-plan';
+import {openSources} from '../scripts/pack-sources';
 import {TWITCH_PANEL_MAX_BYTES, mediaIssues, probeMedia, validatePackFile, type MediaProbe} from '../scripts/pack-validate';
 import {assertFullFfmpeg, ffmpegPath, missingCodecs, runProcess} from '../scripts/process';
 
@@ -164,19 +165,26 @@ test('encoded seams compare a continuous MP4 and a broken WebM with their own in
   });
 });
 
-// The real command on a finished pack of one short video made by ffmpeg: only the script has the flag and its line.
-test('validate:pack saves the seams and says so only with --seams', async (t) => {
-  const root = fileURLToPath(new URL('../', import.meta.url));
-  const name = 'bgc-validate-seams';
+const root = fileURLToPath(new URL('../', import.meta.url));
+const validation = path.join(root, 'out', '.scratch', 'validation');
+
+/** A repo script run for real on a pack manifest: its exit code and what it printed. */
+const runScript = (script: string, ...args: string[]) => new Promise<{status: number; stdout: string; stderr: string}>((resolve) => {
+  execFile(process.execPath, ['--import', 'tsx', `scripts/${script}`, ...args], {cwd: root, encoding: 'utf8'}, (error, stdout, stderr) => {
+    resolve({status: error === null ? 0 : Number(error.code), stdout, stderr});
+  });
+});
+
+/** A finished pack of one short video made by ffmpeg, in out/packs/<name>/; `record` writes its manifest.json. */
+const finishedPack = async (t: TestContext, name: string) => {
   const packFolder = path.join(root, 'out', 'packs', name);
-  const validation = path.join(root, 'out', '.scratch', 'validation');
   const reportFile = path.join(validation, `${name}-pack.json`);
   const scratch = await mkdtemp(path.join(tmpdir(), 'validate-pack-cli-'));
-  const seamFolders: string[] = [];
+  const leftovers = [scratch, packFolder, reportFile];
   t.after(async () => {
-    for (const target of [scratch, packFolder, reportFile, ...seamFolders]) await rm(target, {recursive: true, force: true});
+    for (const target of leftovers) await rm(target, {recursive: true, force: true});
   });
-  const manifest = {name, items: [{composition: 'ParticleLoop', formats: ['mp4'], props: {durationSeconds: 0.2}}]};
+  const manifest = {name, version: 1, items: [{composition: 'ParticleLoop', formats: ['mp4'], props: {durationSeconds: 0.2}}]};
   const manifestFile = path.join(scratch, `${name}.json`);
   await writeFile(manifestFile, JSON.stringify(manifest));
   const [file, ...others] = planPack(parsePackManifest(manifest), realPackDeps);
@@ -187,12 +195,18 @@ test('validate:pack saves the seams and says so only with --seams', async (t) =>
   await mkdir(path.dirname(path.join(root, file.output)), {recursive: true});
   await ffmpeg(['-f', 'lavfi', '-i', `color=gray:s=${width}x${height}:r=${file.fps}`, '-frames:v', String(file.frames),
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(root, file.output)]);
-  await writeFile(path.join(packFolder, 'manifest.json'), JSON.stringify({
-    name, files: [{file: relative, composition: file.composition, kind: file.kind, size: file.size ?? null, format: file.format, propsHash: packPropsHash(file)}],
+  const record = (sourcesHash?: string) => writeFile(path.join(packFolder, 'manifest.json'), JSON.stringify({
+    name, files: [{file: relative, composition: file.composition, kind: file.kind, size: file.size ?? null, format: file.format, propsHash: packPropsHash(file), sourcesHash}],
   }));
+  return {manifestFile, reportFile, leftovers, file, relative, width, record};
+};
 
+// The real command on a finished pack: only the script has the flag and its line.
+test('validate:pack saves the seams and says so only with --seams', async (t) => {
+  const {manifestFile, reportFile, leftovers, file, relative, width, record} = await finishedPack(t, 'bgc-validate-seams');
+  await record();
   const validate = async (...args: string[]) => {
-    const run = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/validate-pack.ts', manifestFile, ...args], {cwd: root, encoding: 'utf8'});
+    const run = await runScript('validate-pack.ts', manifestFile, ...args);
     assert.equal(run.status, 0, run.stderr);
     const report = JSON.parse(await readFile(reportFile, 'utf8')) as {files: {file: string; seams?: {boundary: {from: {index: number; png: string}}}}[]};
     assert.deepEqual(report.files.map((row) => row.file), [relative]);
@@ -204,8 +218,28 @@ test('validate:pack saves the seams and says so only with --seams', async (t) =>
 
   const {stdout, seams} = await validate('--seams');
   assert.ok(seams);
-  seamFolders.push(path.join(validation, path.dirname(seams.boundary.from.png)));
+  leftovers.push(path.join(validation, path.dirname(seams.boundary.from.png)));
   assert.equal(seams.boundary.from.index, file.frames - 1);
   assert.equal(PNG.sync.read(await readFile(path.join(validation, seams.boundary.from.png))).width, width);
   assert.match(stdout, /^Loop seams: 1 video\(s\) with frame pairs to review; compare boundary with internal in files\[\]\.seams of the report\.$/m);
+});
+
+// The two commands read the checkout's own sources: the hash of ParticleLoop's module, and of no other.
+test('validate:pack and zip:pack refuse a file drawn by other code than the checkout\'s, and pass it once recorded as current (BGC-69)', async (t) => {
+  const {manifestFile, relative, record} = await finishedPack(t, 'bgc-stale-delivery');
+  const both = () => Promise.all([runScript('validate-pack.ts', manifestFile), runScript('zip-pack.ts', manifestFile, '--check')]);
+
+  await record('the code of another day');
+  const stale = new RegExp(`The code that draws 1 finished file changed after the render, with the same props:\\n\\s+${relative.replace(/\./g, '\\.')}\\n`);
+  for (const {status, stderr} of await both()) {
+    assert.equal(status, 1, stderr);
+    assert.match(stderr, stale);
+  }
+
+  await record(openSources(root, ['ParticleLoop'])('ParticleLoop'));
+  const [validated, zipped] = await both();
+  assert.equal(validated!.status, 0, validated!.stderr);
+  // 2: every check passed, and there is no zip yet.
+  assert.equal(zipped!.status, 2, zipped!.stderr);
+  for (const {stdout} of [validated!, zipped!]) assert.doesNotMatch(stdout, /source hash/);
 });

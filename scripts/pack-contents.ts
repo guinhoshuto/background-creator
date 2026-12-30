@@ -6,7 +6,8 @@ import {crc32} from 'node:zlib';
 import {outputFormatSchema, type OutputFormat} from '../src/settings';
 import {SCRATCH_PREFIX} from './export';
 import {START_MIN_FREE_BYTES, gibibytes} from './disk';
-import {buyerPathIssues, packPropsHash, type PlannedFile} from './pack-plan';
+import {buyerPathIssues, finishedFiles, packPropsHash, recordedFiles, staleHeadline, unrecordedText, type PlannedFile} from './pack-plan';
+import type {SourcesHash} from './pack-sources';
 import {ZipReadError, findEndRecord, parseCentralDirectory, parseEndRecord} from './zip-read';
 // The buyer-name rule lives with the planner, which refuses a bad name first; zip:pack checks it again.
 export {MAX_BUYER_PATH, buyerPathIssues} from './pack-plan';
@@ -128,12 +129,14 @@ const listText = (items: readonly string[], limit = 10) =>
  * Checks a finished pack folder against the whole plan and returns what goes into the zip: exactly
  * the planned files, masks included, sorted by the bytes of their path. Refuses (PackContentsError,
  * every problem at once) a missing, empty or non-regular planned file, a file whose bytes are not
- * its format, a stale or incomplete manifest, a props hash that is not the plan's, a name outside
- * the buyer rule and any sign of an interrupted build (sidecars, .asset-render-*, manifest.json.tmp).
- * Loose files only warn and stay out; .DS_Store and ._* pass in silence.
+ * its format, a stale or incomplete manifest, a props hash that is not the plan's, a file drawn by
+ * other code than the checkout's (`sourcesHash`; render:pack --accept-stale records it as current), a
+ * name outside the buyer rule and any sign of an interrupted build (sidecars, .asset-render-*,
+ * manifest.json.tmp). Loose files only warn and stay out, a file with no source hash only warns;
+ * .DS_Store and ._* pass in silence.
  */
-export const checkPackContents = async ({pack, plan, packDirectory, packLabel = packDirectory}: {
-  pack: string; plan: readonly PlannedFile[]; packDirectory: string; packLabel?: string;
+export const checkPackContents = async ({pack, plan, packDirectory, packLabel = packDirectory, sourcesHash}: {
+  pack: string; plan: readonly PlannedFile[]; packDirectory: string; packLabel?: string; sourcesHash: SourcesHash;
 }): Promise<{entries: ZipSource[]; warnings: string[]}> => {
   const packRoot = path.posix.join('out', 'packs', pack);
   const relativeOf = (output: string) => path.posix.relative(packRoot, output);
@@ -225,6 +228,14 @@ export const checkPackContents = async ({pack, plan, packDirectory, packLabel = 
           issues.push(`${name}: rendered from other props than the plan. Run npm run render:pack -- ${pack} to render it again.`);
         }
       }
+      // The same rule as render:pack's: the props can match while the artwork changed (BGC-69).
+      const onDisk = new Set([...planned].filter(([name]) => !missing.includes(name)).map(([, file]) => file.output));
+      const finished = finishedFiles({plan, existing: onDisk, recorded: recordedFiles({files: [...entries.values()]}, packRoot), sourcesHash});
+      if (finished.stale.length > 0) {
+        issues.push(staleHeadline(finished.stale.length), ...listText(finished.stale.map((file) => relativeOf(file.output))),
+          `Render again with npm run render:pack -- ${pack} --overwrite --only <file>, or keep them all as they are with npm run render:pack -- ${pack} --accept-stale.`);
+      }
+      if (finished.unrecorded.length > 0) warnings.push(unrecordedText(finished.unrecorded.length, 'finished file'));
     }
   }
 
@@ -399,9 +410,9 @@ export type ZipPackEffects = {
  * 0 written or already up to date; with `check`, 0 up to date and 2 missing or different. Throws
  * PackContentsError when a check fails (exit 1): nothing is written then.
  */
-export const zipPack = async ({pack, version, plan, packDirectory, deliveriesDirectory, packLabel, zipLabel, check, effects}: {
+export const zipPack = async ({pack, version, plan, packDirectory, deliveriesDirectory, packLabel, zipLabel, sourcesHash, check, effects}: {
   pack: string; version: number; plan: readonly PlannedFile[]; packDirectory: string; deliveriesDirectory: string;
-  packLabel?: string; zipLabel?: string; check: boolean; effects: ZipPackEffects;
+  packLabel?: string; zipLabel?: string; sourcesHash: SourcesHash; check: boolean; effects: ZipPackEffects;
 }): Promise<{code: 0 | 2; sha256: string; zip: string}> => {
   const name = zipFileName(pack, version);
   assertZipName(name);
@@ -410,7 +421,7 @@ export const zipPack = async ({pack, version, plan, packDirectory, deliveriesDir
   const partial = path.join(deliveriesDirectory, partialFileName(pack, version));
   if (!check) await rm(partial, {force: true});
 
-  const {entries, warnings} = await checkPackContents({pack, plan, packDirectory, ...(packLabel === undefined ? {} : {packLabel})});
+  const {entries, warnings} = await checkPackContents({pack, plan, packDirectory, sourcesHash, ...(packLabel === undefined ? {} : {packLabel})});
   for (const warning of warnings) effects.log(warning);
   const measured = await measureSources(entries);
   const layout = assertZip32(measured);

@@ -61,6 +61,7 @@ test('packProgress counts a log written by runPack, at each of its lines', async
     writeManifest: async () => {},
     sweepScratch: async () => [],
     betweenFiles: async () => { mark('between'); },
+    sourcesHash: (composition) => composition,
     log: (line) => {
       log.push(...line.split('\n'));
       if (line.startsWith('waiting for disk')) { mark('disk'); free = 100; }
