@@ -46,7 +46,7 @@ A plan that fails its checks is refused at once. Past them a run whose tests ope
 no ffmpeg waits only for the other light mutations of the machine, and is judged in a copy of the checkout as it is
 when its turn comes (.cache/mutate/run-<pid>, removed at the end). Every other run, one with a test or a file that git
 ignores (it is not in the copy) and one whose test is red in the copy wait for their turn in the render slot's queue,
-up to 4 h, let product renders go ahead of them for up to 90 min, and hold the slot until they end. They read the
+up to 4 h, let product renders go ahead of them for up to 120 min, and hold the slot until they end. They read the
 files again with the slot in hand, so an edit made during the wait is what they judge and restore.
 A plan is a JSON array of {file, from, to, test, name?, occurrences?}, or {"mutations": [...]}: code with
 quotes, $ or backticks needs no shell quoting there.
