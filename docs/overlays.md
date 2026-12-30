@@ -12,6 +12,8 @@ The [Corner Store](themes/corner-store.md) kit draws its overlays with compositi
 
 The [Late Signal](themes/late-signal.md) kit uses `LateSignalChat`, `LateSignalBlock` and `LateSignalFrame` for receiver dials, station marks and plain cases. The browser sources share the drawing helpers.
 
+The [Tape Club](themes/tape-club.md) compositions share one video cassette, its read head and printed index with the matching browser sources.
+
 ## Controls
 
 The three overlays share the vocabulary below, plus `durationSeconds`, `seed`, `transparent`, `backgroundColor`, `outputFormat`, `width`, `height`, `bleed`, `guides` and `radius` (0–1920 px). Every measure is in fixed pixels. Each composition's initial values make up the neon look; the [themes](#themes) bring the others.
