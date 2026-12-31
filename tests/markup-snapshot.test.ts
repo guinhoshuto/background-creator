@@ -62,6 +62,16 @@ const baseline: Record<string, string> = existsSync(BASELINE_FILE)
   : {};
 const current: Record<string, string> = {};
 
+// A skipped or failed drawing must never look like an entry that was deliberately removed.
+let pendingSnapshots = 0;
+const snapshotTest = (name: string, draw: () => void) => {
+  pendingSnapshots++;
+  test(name, () => {
+    draw();
+    pendingSnapshots--;
+  });
+};
+
 type AnyProps = Record<string, unknown>;
 type Schema = {parse: (input: unknown) => AnyProps};
 type SceneFn = (props: AnyProps, frame: number, durationInFrames: number) => unknown;
@@ -114,7 +124,7 @@ const HALLOWEEN_BACKGROUNDS: {name: string; schema: Schema; scene: SceneFn; pres
 ];
 
 for (const background of HALLOWEEN_BACKGROUNDS) {
-  test(`markup snapshot: ${background.name}`, () => {
+  snapshotTest(`markup snapshot: ${background.name}`, () => {
     const entries: [string, () => string][] = [];
     for (const [label, input] of [['defaults', {}], ['preset', readJson(background.preset)]] as const) {
       const props = background.schema.parse(input);
@@ -150,7 +160,7 @@ const OVERLAY_FRAMES: Record<string, ComponentType<{props: never; frame: number;
 
 // The vertical kind before any pack ships it: every layout and chat mode of the look-neutral
 // frame (defaults and a moving fill), the guide in both views, and the two QA mocks.
-test('markup snapshot: vertical frames, safe-zone guides and UI mocks', () => {
+snapshotTest('markup snapshot: vertical frames, safe-zone guides and UI mocks', () => {
   const entries: [string, () => string][] = [];
   const markup = (element: Parameters<typeof renderToStaticMarkup>[0]) => () => renderToStaticMarkup(element);
   for (const {layout, chatMode} of layoutModes()) {
@@ -171,22 +181,22 @@ test('markup snapshot: vertical frames, safe-zone guides and UI mocks', () => {
 });
 
 // The Pen Pal Post frame before any pack ships it: it stands still, so one drawing per border size.
-test('markup snapshot: the Pen Pal Post frame at every border size', () => {
+snapshotTest('markup snapshot: the Pen Pal Post frame at every border size', () => {
   check(sizesForKind('border').map((size) => [`post StampFrameLoop ${size.id}`,
     () => renderToStaticMarkup(createElement(StampFrame, {props: stampFrameLoopSchema.parse(sizeProps(size))}))]));
 });
 
-test('markup snapshot: the Pen Pal Post letter at every chat size, with and without its extras', () => {
+snapshotTest('markup snapshot: the Pen Pal Post letter at every chat size, with and without its extras', () => {
   check(sizesForKind('chat').flatMap((size) => [true, false].map((extras): [string, () => string] => [`post AirmailLoop ${size.id}${extras ? '' : ' plain'}`,
     () => renderToStaticMarkup(createElement(Airmail, {props: airmailLoopSchema.parse({...sizeProps(size), extras})}))])));
 });
 
-test('markup snapshot: the Pen Pal Post tag at every block size', () => {
+snapshotTest('markup snapshot: the Pen Pal Post tag at every block size', () => {
   check(sizesForKind('block').map((size) => [`post ParcelTagLoop ${size.id}`,
     () => renderToStaticMarkup(createElement(ParcelTag, {props: parcelTagLoopSchema.parse(sizeProps(size))}))]));
 });
 
-test('markup snapshot: the loose Pen Pal Post stamps', () => {
+snapshotTest('markup snapshot: the loose Pen Pal Post stamps', () => {
   check(STAMP_NAMES.map((name) => [`post LooseStampLoop ${name}`,
     () => renderToStaticMarkup(createElement(LooseStamp, {props: looseStampLoopSchema.parse({stamp: name})}))]));
 });
@@ -202,7 +212,7 @@ const renderPlanned = (file: PlannedFile, frame: number) => {
 const PACKS = readdirSync(path.join(ROOT, 'packs')).filter((name) => name.endsWith('.json')).sort();
 
 for (const packFile of PACKS) {
-  test(`markup snapshot: pack ${packFile}`, () => {
+  snapshotTest(`markup snapshot: pack ${packFile}`, () => {
     const manifest = parsePackManifest(readJson(`packs/${packFile}`));
     const entries: [string, () => string][] = [];
     const seen = new Set<string>();
@@ -227,6 +237,9 @@ test('markup snapshot: the baseline has no stale entries', () => {
 
 after(() => {
   if (!UPDATE) return;
+  if (pendingSnapshots > 0) {
+    throw new Error(`Incomplete markup snapshot run. Baseline unchanged. Run the full suite: ${UPDATE_COMMAND}`);
+  }
   mkdirSync(path.dirname(BASELINE_FILE), {recursive: true});
   const sorted = Object.fromEntries(Object.entries(current).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
   writeFileSync(BASELINE_FILE, `${JSON.stringify(sorted, null, 1)}\n`);
