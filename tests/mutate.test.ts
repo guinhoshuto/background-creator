@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {execFileSync, spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync} from 'node:fs';
-import {appendFile, copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile} from 'node:fs/promises';
+import {appendFile, copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {test, type TestContext} from 'node:test';
@@ -149,7 +149,7 @@ test('mutate: a name that matches no test is refused before any swap, and one th
   await assert.rejects(mutate([{file: 'lib/math.mjs', from: 'a + b', to: 'a - b', test: 'tests/math.test.mjs', name: 'M1 sum flipped'}], {root, timeoutMs: 5000, log: quiet}),
     /tests\/math\.test\.mjs \(--name M1 sum flipped\) ran none of its tests, so a kill would prove nothing: the pattern matches no test name/);
   assert.equal(await read('lib/math.mjs'), math);
-  const {code, results} = await mutate([{file: 'lib/math.mjs', from: 'a + b', to: 'a - b', test: 'tests/math.test.mjs', name: 'adds'}], {root, timeoutMs: 5000, log: quiet});
+  const {code, results} = await mutate([{file: 'lib/math.mjs', from: 'a + b', to: 'a - b', test: 'tests/math.test.mjs', name: '^ad+s$'}], {root, timeoutMs: 5000, log: quiet});
   assert.equal(code, 0, 'the one test named "adds" ran and caught the swap');
   assert.equal(results[0]!.fail, 1);
 });
@@ -164,7 +164,8 @@ test('mutate: a test that writes to a tracked file fails the run, even with ever
 const cliCheckout = async (t: TestContext) => {
   const box = await checkout(t);
   for (const script of ['mutate.ts', 'mutate-run.ts', 'render-slot.ts', 'light-queue.ts', 'machine-check.ts']) await copyFile(join(REPO, 'scripts', script), join(box.root, 'scripts', script));
-  await writeFile(join(box.root, '.git/info/exclude'), '.cache/\n.slot/\n');
+  await symlink(join(REPO, 'node_modules'), join(box.root, 'node_modules'));
+  await writeFile(join(box.root, '.git/info/exclude'), '.cache/\n.slot/\nnode_modules\n');
   execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'base'], {cwd: box.root, stdio: 'ignore'});
   const dir = join(box.root, '.slot', 'render-slot');
   const heldLog = join(box.root, '.slot', 'held.log');
@@ -262,6 +263,34 @@ test('mutate CLI: what runs no mutation stays outside the slot: --help and a ref
     assert.doesNotMatch(run.output(), /Waiting for the render slot/);
   }
   assert.equal(existsSync(box.heldLog), false);
+});
+
+test('mutate CLI: a later name matching no literal test is refused before joining the queue', async (t) => {
+  const box = await cliCheckout(t);
+  await box.holdSlot();
+  await appendFile(join(box.root, SUM.test), `// test('label', () => {})
+const text = "test('label', () => {})";
+const re = /x/;
+re.test(text);
+`);
+  const run = box.start(await box.writePlan([{...SUM, name: '/^RUNS under/i'}, {...SUM, name: 'label'}]));
+  await box.until(() => run.child.exitCode !== null || renderSlotQueue(box.dir).length > 0, run, 'it never answered');
+  assert.deepEqual(renderSlotQueue(box.dir), []);
+  assert.equal(await run.exited, EXIT.usage, run.output());
+  assert.match(run.output(), /tests\/held\.test\.mjs \(--name label\) ran none of its tests/);
+});
+
+test('mutate CLI: an interpolated test title leaves the name check to the run after the queue', async (t) => {
+  const box = await cliCheckout(t);
+  await appendFile(join(box.root, SUM.test), "const value = 1; test(`case ${value}`, () => assert.equal(sum(2, 3), 5));\n");
+  for (const [name, code] of [['case 1', EXIT.killed], ['case 2', EXIT.usage]] as const) {
+    const slot = await box.holdSlot();
+    const run = box.start(await box.writePlan([{...SUM, name}]));
+    await box.queued(run);
+    slot.release();
+    assert.equal(await run.exited, code, run.output());
+    if (code === EXIT.usage) assert.match(run.output(), /\(--name case 2\) ran none of its tests/);
+  }
 });
 
 test('mutate CLI: an edit made during the wait is kept: the run reads the file with the slot in hand, and judges and restores that', async (t) => {

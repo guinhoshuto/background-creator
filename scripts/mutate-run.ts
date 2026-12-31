@@ -40,7 +40,8 @@ Swaps a literal (split/join, so $ patterns stay literal), checks the swap landed
 --test-timeout and --test-force-exit, and restores the file, checked byte for byte, and git diff. The backup
 sits in .cache/mutate/ while the file is mutated. The named test must be green before the swap, and run at
 least one of its tests: --name (a plan's "name") is a --test-name-pattern, never a label, and one that matches
-no test is refused. A mutation is killed when the run is not green: a failure, a cancellation (a timeout),
+no test is refused before queuing for literal test titles, or at run time for dynamic ones.
+A mutation is killed when the run is not green: a failure, a cancellation (a timeout),
 a crash or a hang.
 A plan that fails its checks is refused at once. Past them a run whose tests open no Chrome, render nothing and call
 no ffmpeg waits only for the other light mutations of the machine, and is judged in a copy of the checkout as it is
@@ -276,6 +277,45 @@ function describe(result: TestRun) {
 
 export type MutationResult = Checked & {killed: boolean} & Omit<TestRun, 'output'>;
 
+const noTestsMessage = (test: string, name?: string) =>
+  `${test}${name ? ` (--name ${name})` : ''} ran none of its tests, so a kill would prove nothing${
+    name ? ': the pattern matches no test name ("name" is a test name pattern, not a label)' : ''}.`;
+
+/** Only rule out a pattern when all the test titles are known. Node also matches full names inside suites. */
+async function literalTitles(path: string): Promise<string[] | undefined> {
+  const ts = await import('typescript');
+  const source = ts.createSourceFile(path, await readFile(path, 'utf8'), ts.ScriptTarget.Latest);
+  const titles: string[] = [];
+  function uncertain(node: import('typescript').Node): boolean {
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      if (ts.isIdentifier(callee) && callee.text === 'test') {
+        const title = node.arguments[0];
+        if (!title || !ts.isStringLiteralLike(title)) return true;
+        titles.push(title.text);
+      } else if (ts.isIdentifier(callee) && ['describe', 'suite', 'it'].includes(callee.text)) {
+        return true;
+      } else if (ts.isPropertyAccessExpression(callee) &&
+        ((callee.name.text === 'test' && node.arguments.length >= 2) ||
+         (ts.isIdentifier(callee.expression) && callee.expression.text === 'test'))) {
+        return true;
+      }
+    }
+    return ts.forEachChild(node, uncertain) ?? false;
+  }
+  return uncertain(source) || !titles.length ? undefined : titles;
+}
+
+function matchesTitle(name: string, titles: string[]) {
+  const literal = /^\/(.*)\/([a-z]*)$/.exec(name);
+  try {
+    const pattern = literal ? new RegExp(literal[1]!, literal[2]) : new RegExp(name);
+    return titles.some((title) => pattern.test(title));
+  } catch {
+    throw new UsageError(`Invalid test name pattern: ${name}`);
+  }
+}
+
 /**
  * Every refusal that runs no test: the plan's shape, the live checkout, a backup left behind, a `from` that does not
  * occur, a folder that is not a git checkout. Returns the checked plan, the bytes to restore and the hash of git diff.
@@ -303,6 +343,13 @@ export async function checkPlan(mutations: readonly unknown[], {root, allowLiveC
       throw new UsageError(`${file}: ${(error as Error).message}`);
     }
   }
+  const titlesByTest = new Map<string, string[] | undefined>();
+  for (const {test, name} of checked) {
+    if (!name) continue;
+    if (!titlesByTest.has(test)) titlesByTest.set(test, await literalTitles(resolve(root, test)));
+    const titles = titlesByTest.get(test);
+    usage(!titles || matchesTitle(name, titles), noTestsMessage(test, name));
+  }
   return {checked, originals, diff: gitDiff(root)};
 }
 
@@ -327,8 +374,7 @@ export async function mutate(mutations: readonly unknown[], {
     }
     // In a copy, a test may skip for want of a file git ignores: a mutation it would catch would survive.
     if (!allowSkips && run.skipped) throw new BaselineError(`${test} skipped ${run.skipped} test(s) before any mutation.`);
-    usage(!ranNoTest(run, test), `${test}${name ? ` (--name ${name})` : ''} ran none of its tests, so a kill would prove nothing${
-      name ? ': the pattern matches no test name ("name" is a test name pattern, not a label)' : ''}.`);
+    usage(!ranNoTest(run, test), noTestsMessage(test, name));
     baselines.add(key);
   }
   for (const mutation of checked) {
