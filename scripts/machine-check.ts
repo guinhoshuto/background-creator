@@ -31,24 +31,34 @@ export const parseVerdict = (text: string): MachineVerdict | null => {
   return {free: false, reasons: reasons.length > 0 ? reasons : ['the machine check says to wait, without a reason']};
 };
 
+/** How long the check has to answer before its caller goes on without it. */
+export const CHECK_TIMEOUT_MS = 60_000;
+
 export type VerdictOptions = {
   /** Only what the render slot does not cover (--fora-da-trava), for a run that waits for the slot in its queue. */
   outsideSlot?: boolean;
+  timeoutMs?: number;
 };
 
-/**
- * The machine check's verdict, with `familyPid` and everything it started counted as this run's own
- * work, never as another render. Null when the check is not on this machine or gave no answer.
- */
-export const machineVerdict = (familyPid = process.pid, script = machineCheckScript(), {outsideSlot = false}: VerdictOptions = {}): MachineVerdict | null => {
-  if (!existsSync(script)) return null;
+/** `timedOut` tells a check that ran out of time from one that gave no answer: the verdict is null for both. */
+export type CheckRun = {verdict: MachineVerdict | null; timedOut: boolean};
+
+/** Runs the machine check, with `familyPid` and everything it started counted as this run's own work, never as another render. */
+export const runMachineCheck = (familyPid = process.pid, script = machineCheckScript(), {outsideSlot = false, timeoutMs = CHECK_TIMEOUT_MS}: VerdictOptions = {}): CheckRun => {
+  if (!existsSync(script)) return {verdict: null, timedOut: false};
   const args = [script, '--json', '--familia', String(familyPid), ...(outsideSlot ? ['--fora-da-trava'] : [])];
   let output: string;
+  let timedOut = false;
   try {
-    output = execFileSync('python3', args, {encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'ignore']});
+    output = execFileSync('python3', args, {encoding: 'utf8', timeout: timeoutMs, stdio: ['ignore', 'pipe', 'ignore']});
   } catch (error) {
     // Exit 3 is the busy answer, with the JSON on stdout.
     output = String((error as {stdout?: unknown}).stdout ?? '');
+    timedOut = (error as NodeJS.ErrnoException).code === 'ETIMEDOUT';
   }
-  return parseVerdict(output);
+  return {verdict: parseVerdict(output), timedOut};
 };
+
+/** The machine check's verdict. Null when the check is not on this machine or gave no answer in time. */
+export const machineVerdict = (familyPid = process.pid, script = machineCheckScript(), options: VerdictOptions = {}): MachineVerdict | null =>
+  runMachineCheck(familyPid, script, options).verdict;

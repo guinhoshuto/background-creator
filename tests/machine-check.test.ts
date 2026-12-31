@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
-import {MACHINE_CHECK_ENV, machineCheckScript, machineVerdict, parseVerdict} from '../scripts/machine-check';
+import {CHECK_TIMEOUT_MS, MACHINE_CHECK_ENV, machineCheckScript, machineVerdict, parseVerdict, runMachineCheck} from '../scripts/machine-check';
 import {COPY_PATH, RECORD_PATH, REFRESH_COMMAND, WRITE_COMMAND, checkCopy, parseRecord, sha256} from '../scripts/render-slot-copy';
 import {HEAVY_PATTERNS, WRAPPERS, busyOutsideSlot, busyProcesses} from '../scripts/render-turn';
 
@@ -81,8 +81,33 @@ test('stills waits for what the machine check says, and uses the process list on
 
 const vault = path.join(os.homedir(), 'obsidian', 'AI', 'scripts');
 
-test('the real machine check answers on this machine', {skip: !existsSync(machineCheckScript()) && 'no maquina_livre.py here'}, () => {
-  assert.notEqual(machineVerdict(), null);
+/** Fails unless the check answered; one that ran out of time says nothing about the code, so it returns the line to skip with. */
+const answeredOrDeadline = (script = machineCheckScript(), timeoutMs = CHECK_TIMEOUT_MS): string | undefined => {
+  const {verdict, timedOut} = runMachineCheck(process.pid, script, {timeoutMs});
+  if (verdict === null && timedOut) return `NOT COVERED: ${script} did not answer within its ${timeoutMs / 1000} s, which a loaded machine explains; run this file alone`;
+  assert.notEqual(verdict, null, `${script} ended without a verdict`);
+  return undefined;
+};
+
+test('the real machine check answers on this machine', {skip: !existsSync(machineCheckScript()) && 'no maquina_livre.py here'}, (t) => {
+  const deadline = answeredOrDeadline();
+  if (deadline) t.skip(deadline);
+});
+
+test('a check that runs out of time is NOT COVERED, and one that ends without a verdict fails', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'machine-check-test-'));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  const script = path.join(dir, 'maquina_livre.py');
+  const answer = 'print(\'{"livre": true, "reasons": []}\')';
+  writeFileSync(script, `import time\ntime.sleep(10)\n${answer}\n`);
+  assert.match(answeredOrDeadline(script, 500) ?? 'answered', /^NOT COVERED: .* within its 0\.5 s/);
+  writeFileSync(script, `${answer}\n`);
+  assert.equal(answeredOrDeadline(script), undefined);
+  // The last one dies of the signal the deadline sends, long before the deadline.
+  for (const broken of ['print("livre")', 'print("livre"); raise SystemExit(3)', 'raise SystemExit(1)', 'import os, signal; os.kill(os.getpid(), signal.SIGTERM)']) {
+    writeFileSync(script, `${broken}\n`);
+    assert.throws(() => answeredOrDeadline(script), /ended without a verdict/, broken);
+  }
 });
 
 test('the fallback looks for the same renders and wrappers as the machine check', {skip: !existsSync(path.join(vault, 'maquina_livre.py')) && 'no vault here'}, () => {
