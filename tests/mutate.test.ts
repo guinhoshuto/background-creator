@@ -265,7 +265,7 @@ test('mutate CLI: what runs no mutation stays outside the slot: --help and a ref
   assert.equal(existsSync(box.heldLog), false);
 });
 
-test('mutate CLI: a later name matching no literal test is refused before joining the queue', async (t) => {
+test('mutate CLI: an invalid pattern or a later name matching no literal test is refused before joining the queue', async (t) => {
   const box = await cliCheckout(t);
   await box.holdSlot();
   await appendFile(join(box.root, SUM.test), `// test('label', () => {})
@@ -273,11 +273,16 @@ const text = "test('label', () => {})";
 const re = /x/;
 re.test(text);
 `);
-  const run = box.start(await box.writePlan([{...SUM, name: '/^RUNS under/i'}, {...SUM, name: 'label'}]));
-  await box.until(() => run.child.exitCode !== null || renderSlotQueue(box.dir).length > 0, run, 'it never answered');
-  assert.deepEqual(renderSlotQueue(box.dir), []);
-  assert.equal(await run.exited, EXIT.usage, run.output());
-  assert.match(run.output(), /tests\/held\.test\.mjs \(--name label\) ran none of its tests/);
+  for (const [name, message] of [
+    ['[', /Invalid test name pattern: \[/],
+    ['label', /tests\/held\.test\.mjs \(--name label\) ran none of its tests/],
+  ] as const) {
+    const run = box.start(await box.writePlan([{...SUM, name: '/^RUNS under/i'}, {...SUM, name}]));
+    await box.until(() => run.child.exitCode !== null || renderSlotQueue(box.dir).length > 0, run, 'it never answered');
+    assert.deepEqual(renderSlotQueue(box.dir), []);
+    assert.equal(await run.exited, EXIT.usage, run.output());
+    assert.match(run.output(), message);
+  }
 });
 
 test('mutate CLI: an interpolated test title leaves the name check to the run after the queue', async (t) => {
