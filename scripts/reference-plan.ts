@@ -6,6 +6,7 @@
 import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
+import {BlockedError, HttpError, PAUSE_MS, inTurn} from './reference-turn';
 
 /**
  * Wikimedia asks every client for a User-Agent with a way to reach whoever runs it
@@ -24,8 +25,8 @@ export const DEFAULT_LICENSES: readonly License[] = ['cc0', 'pdm', 'by', 'by-sa'
 export const SOURCES = ['commons', 'openverse'] as const;
 export type Source = typeof SOURCES[number];
 
-/** Between two requests to the same service, as the case did by hand; the APIs ask for serial requests. */
-export const PAUSE_MS = 1000;
+/** Before each new try of a query Commons was too busy to answer, which happened four times in eight minutes on 2027-01-01. */
+export const BUSY_WAITS_MS: readonly number[] = [5_000, 15_000, 30_000];
 /** At most this many results per query and service. */
 export const MAX_LIMIT = 50;
 
@@ -108,6 +109,40 @@ export const commonsError = (data: unknown): string | null => {
   return error ? error.info || error.code || 'unknown error' : null;
 };
 
+/** The one Commons error worth asking again: its search is overloaded for a moment. */
+const commonsTooBusy = (data: unknown) => (data as {error?: {code?: string}} | null)?.error?.code === 'cirrussearch-too-busy-error';
+
+/**
+ * `http` for one run: PAUSE_MS between its requests, outside the turn (inTurn), which is when another session gets in, and
+ * a few more tries for a Commons too busy to answer. A 429 is never asked again.
+ */
+const paced = (http: Http, pause: (ms: number) => Promise<void>): Http => {
+  let asked = false;
+  const spaced = async <T>(send: () => Promise<T>): Promise<T> => {
+    if (asked) await pause(PAUSE_MS);
+    asked = true;
+    try {
+      return await send();
+    } catch (error) {
+      // A list of blocked items sends nothing, so it has nothing to space out.
+      if (error instanceof BlockedError) asked = false;
+      throw error;
+    }
+  };
+  return {
+    getJson: async (url) => {
+      let data = await spaced(() => http.getJson(url));
+      for (const wait of BUSY_WAITS_MS) {
+        if (!commonsTooBusy(data)) break;
+        await pause(wait);
+        data = await http.getJson(url);
+      }
+      return data;
+    },
+    getBytes: (url) => spaced(() => http.getBytes(url)),
+  };
+};
+
 /** Every file of a Commons query response, in the search's own order. */
 export const parseCommons = (data: unknown): Reference[] => {
   const pages = Object.values(((data as {query?: {pages?: Record<string, CommonsPage>}})?.query?.pages) ?? {});
@@ -164,23 +199,33 @@ export const parseOpenverse = (data: unknown): Reference[] =>
   ((data as {results?: OpenverseImage[]})?.results ?? []).map(parseOpenverseImage);
 
 export type SearchOptions = {sources: readonly Source[]; limit: number; width: number; licenses: readonly License[]};
-/** `error` is the service's own message: the query was not answered, which is not the same as finding nothing. */
-export type SearchResult = {query: string; source: Source; kept: Reference[]; dropped: Reference[]; error?: string};
+/**
+ * `error` says why the query was not answered, which is not the same as finding nothing: the service's own message or,
+ * with `blockedUntil` (ISO), the block of this machine.
+ */
+export type SearchResult = {query: string; source: Source; kept: Reference[]; dropped: Reference[]; error?: string; blockedUntil?: string};
 
 const allowed = (reference: Reference, licenses: readonly License[]) =>
   reference.license !== null && licenses.includes(reference.license);
 
-/** One request per query and service, in order, with PAUSE_MS between them. */
+/** One request per query and service, in order, with PAUSE_MS between them. A blocked service does not stop the other. */
 export const searchReferences = async (
   queries: readonly string[], options: SearchOptions, http: Http, pause: (ms: number) => Promise<void>,
 ): Promise<SearchResult[]> => {
   const results: SearchResult[] = [];
+  const {getJson} = paced(http, pause);
   for (const query of queries) {
     for (const source of options.sources) {
-      if (results.length > 0) await pause(PAUSE_MS);
-      const data = await http.getJson(source === 'commons'
-        ? commonsSearchUrl(query, options.limit, options.width)
-        : openverseSearchUrl(query, options.limit, options.licenses));
+      let data: unknown;
+      try {
+        data = await getJson(source === 'commons'
+          ? commonsSearchUrl(query, options.limit, options.width)
+          : openverseSearchUrl(query, options.limit, options.licenses));
+      } catch (blocked) {
+        if (!(blocked instanceof BlockedError)) throw blocked;
+        results.push({query, source, kept: [], dropped: [], error: blocked.message, blockedUntil: blocked.until});
+        continue;
+      }
       const error = source === 'commons' ? commonsError(data) : null;
       if (error !== null) {
         results.push({query, source, kept: [], dropped: [], error});
@@ -197,11 +242,18 @@ export const searchReferences = async (
   return results;
 };
 
+/**
+ * Whether a query is left to run again: a service failed to answer it, or every service asked is blocked. A block beside an
+ * answer from the other service is not a failure, or the default --source both would fail for as long as the block lasts.
+ */
+export const searchFailed = (results: readonly SearchResult[]): boolean => results.some(({query, error, blockedUntil}) => error !== undefined
+  && (blockedUntil === undefined || !results.some((other) => other.query === query && other.error === undefined)));
+
 const short = (text: string, size: number) => text.length > size ? `${text.slice(0, size - 1)}…` : text;
 
-export const formatSearch = (results: readonly SearchResult[], licenses: readonly License[]): string => results.map(({query, source, kept, dropped, error}) => {
+export const formatSearch = (results: readonly SearchResult[], licenses: readonly License[]): string => results.map(({query, source, kept, dropped, error, blockedUntil}) => {
   const lines = [`== ${query} (${source})`];
-  if (error !== undefined) return [...lines, `  (not answered: ${error} Run this query again.)`].join('\n');
+  if (error !== undefined) return [...lines, `  (not answered: ${error}${blockedUntil === undefined ? ' Run this query again.' : ''})`].join('\n');
   for (const item of kept) {
     const size = item.width && item.height ? `${item.width}x${item.height}` : '?';
     lines.push(`  ${item.id} | ${size} | ${item.licenseLabel} (${item.license}) | ${short(item.creator || item.credit, 70)} | ${item.page}`);
@@ -244,49 +296,38 @@ export type FetchEffects = Http & {
 
 /**
  * Downloads every item whose licence is allowed into `outDir` as `<name><ext>`, one request at a time.
- * An item without an allowed licence, or whose download is not an image, is refused and nothing of it is written.
+ * An item without an allowed licence, whose download is not an image, or whose service is blocked, is refused and nothing
+ * of it is written; the others go on.
  */
 export const fetchReferences = async (
   items: readonly FetchItem[], options: {outDir: string; width: number; licenses: readonly License[]; overwrite: boolean}, effects: FetchEffects,
 ): Promise<FetchOutcome> => {
   const outcome: FetchOutcome = {written: [], refused: []};
-  let requests = 0;
-  const get = async <T>(call: () => Promise<T>) => {
-    if (requests++ > 0) await effects.pause(PAUSE_MS);
-    return call();
-  };
-  for (const item of items) {
+  const {getJson, getBytes} = paced(effects, effects.pause);
+  /** Why the item was refused, or null once it is written. */
+  const fetchItem = async (item: FetchItem): Promise<string | null> => {
     const width = item.width ?? options.width;
-    const data = await get(() => effects.getJson(item.commons !== undefined
-      ? commonsFileUrl(item.commons, width)
-      : openverseImageUrl(item.openverse!)));
+    const data = await getJson(item.commons !== undefined ? commonsFileUrl(item.commons, width) : openverseImageUrl(item.openverse!));
     const error = item.commons !== undefined ? commonsError(data) : null;
-    if (error !== null) {
-      outcome.refused.push({name: item.name, why: `Commons did not answer: ${error}`});
-      continue;
-    }
+    if (error !== null) return `Commons did not answer: ${error}`;
     const found = item.commons !== undefined ? parseCommons(data)[0] : parseOpenverseImage(data as OpenverseImage);
-    if (!found?.download) {
-      outcome.refused.push({name: item.name, why: `nothing to download on ${item.commons !== undefined ? 'Commons' : 'Openverse'}`});
-      continue;
-    }
-    if (!allowed(found, options.licenses)) {
-      outcome.refused.push({name: item.name, why: `licence ${found.licenseLabel || 'missing'} is outside ${options.licenses.join(',')}`});
-      continue;
-    }
-    const {bytes, type} = await get(() => effects.getBytes(found.download!));
+    if (!found?.download) return `nothing to download on ${item.commons !== undefined ? 'Commons' : 'Openverse'}`;
+    if (!allowed(found, options.licenses)) return `licence ${found.licenseLabel || 'missing'} is outside ${options.licenses.join(',')}`;
+    const {bytes, type} = await getBytes(found.download);
     const ext = IMAGE_TYPES[type.split(';')[0].trim().toLowerCase()];
-    if (!ext) {
-      outcome.refused.push({name: item.name, why: `the download is ${type || 'untyped'}, not an image`});
-      continue;
-    }
+    if (!ext) return `the download is ${type || 'untyped'}, not an image`;
     const file = path.join(options.outDir, `${item.name}${ext}`);
-    if (effects.exists(file) && !options.overwrite) {
-      outcome.refused.push({name: item.name, why: `${file} exists (pass --overwrite)`});
-      continue;
-    }
+    if (effects.exists(file) && !options.overwrite) return `${file} exists (pass --overwrite)`;
     effects.writeFile(file, bytes);
     outcome.written.push({...found, name: item.name, file: path.basename(file), bytes: bytes.length});
+    return null;
+  };
+  for (const item of items) {
+    const why = await fetchItem(item).catch((error: unknown) => {
+      if (error instanceof BlockedError) return error.message;
+      throw error;
+    });
+    if (why !== null) outcome.refused.push({name: item.name, why});
   }
   return outcome;
 };
@@ -339,7 +380,7 @@ export const httpWith = (fetchImpl: typeof fetch): Http => {
     const response = await fetchImpl(url, {headers: {'User-Agent': USER_AGENT}, signal: AbortSignal.timeout(120_000)});
     if (!response.ok) {
       const retry = response.headers.get('retry-after');
-      throw new Error(`${response.status} ${response.statusText} from ${url}${retry ? ` (retry after ${retry} s)` : ''}`);
+      throw new HttpError(`${response.status} ${response.statusText} from ${url}${retry ? ` (retry after ${retry} s)` : ''}`, response.status, retry);
     }
     return response;
   };
@@ -353,7 +394,7 @@ export const httpWith = (fetchImpl: typeof fetch): Http => {
 };
 
 export const realFetchEffects = (): FetchEffects => ({
-  ...httpWith(fetch),
+  ...inTurn(httpWith(fetch)),
   pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   exists: existsSync,
   writeFile: (file, bytes) => {

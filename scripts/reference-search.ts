@@ -3,8 +3,8 @@
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import path from 'node:path';
 import {
-  DEFAULT_LICENSES, LICENSES, MAX_LIMIT, SOURCES, checkOutDir, fetchReferences, formatSearch, httpWith, mergeSources,
-  parseFetchList, readSources, realFetchEffects, realGit, searchReferences, type License, type Source,
+  BUSY_WAITS_MS, DEFAULT_LICENSES, LICENSES, MAX_LIMIT, SOURCES, checkOutDir, fetchReferences, formatSearch, mergeSources,
+  parseFetchList, readSources, realFetchEffects, realGit, searchFailed, searchReferences, type License, type Source,
 } from './reference-plan';
 
 const HELP = `Usage:
@@ -21,6 +21,10 @@ fetch   downloads the files a list names, one request at a time, into <dir>/<nam
   --license   allowed licences, from ${LICENSES.join(', ')} (default ${DEFAULT_LICENSES.join(',')}, free for commercial use)
   --limit     results per query and service (default 8, at most ${MAX_LIMIT})
   --width     Commons thumbnail width in px (default 1600); Openverse downloads the original
+
+One request at a time on this machine, across sessions. After a 429 with a retry-after no session asks that service until it
+ends: search says when and goes on with the other service, fetch refuses only that service's items. A Commons too busy to
+answer is asked again ${BUSY_WAITS_MS.length} times. What the sessions share is in ~/.cache/reference.
 
 Every request carries the store's contact in the User-Agent (Wikimedia's policy), never a personal e-mail.`;
 
@@ -84,9 +88,9 @@ const main = async () => {
     const effects = realFetchEffects();
     const results = await searchReferences(positional, {
       sources: sourcesOf(flags.get('--source')), limit: positiveInt(flags.get('--limit'), 8, '--limit', MAX_LIMIT), width, licenses,
-    }, httpWith(fetch), effects.pause);
+    }, effects, effects.pause);
     console.log(flags.has('--json') ? JSON.stringify(results, null, 2) : formatSearch(results, licenses));
-    if (results.some((result) => result.error !== undefined)) process.exitCode = 1;
+    if (searchFailed(results)) process.exitCode = 1;
     return;
   }
   if (command === 'fetch') {
