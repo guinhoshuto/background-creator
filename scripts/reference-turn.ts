@@ -10,6 +10,8 @@ import type {Http, Source} from './reference-plan';
 /** Between two requests, as the case did by hand; the APIs ask for serial requests. */
 export const PAUSE_MS = 1000;
 const POLL_MS = 100;
+/** A request lasts up to 120 s, and others may be ahead: past this, whoever has the turn is stuck, as a suspended process is. */
+const TURN_LIMITS = {noticeMs: 5_000, limitMs: 10 * 60_000};
 
 /**
  * open(2)'s O_EXLOCK on macOS, which fs.constants does not list: the kernel holds the lock for the open file and drops it
@@ -27,12 +29,17 @@ export class HttpError extends Error {
 
 const NAMES: Record<Source, string> = {commons: 'Commons', openverse: 'Openverse'};
 
+/** Every part is asked for: with only the time zone, sv-SE drops the zero of 09:05. */
+const LOCAL_TIME: Intl.DateTimeFormatOptions = {
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short',
+};
+
 /** The service refuses this machine until `until` (ISO): the request was not sent, or was the one that got the 429. */
 export class BlockedError extends Error {
   readonly until: string;
   constructor(service: Source, end: number) {
     // sv-SE writes the date as ISO does, in local time.
-    super(`${NAMES[service]} refuses this machine until ${new Date(end).toLocaleString('sv-SE', {timeZoneName: 'short'})}; no search or fetch asks it before that.`);
+    super(`${NAMES[service]} refuses this machine until ${new Date(end).toLocaleString('sv-SE', LOCAL_TIME)}; no search or fetch asks it before that.`);
     this.until = new Date(end).toISOString();
   }
 }
@@ -47,8 +54,9 @@ const SERVICES = new Map<string, Source>([
 /** When a retry-after ends, from its seconds or its HTTP date; null when it says neither. */
 const blockEnd = (retryAfter: string | null): number | null => {
   const text = retryAfter?.trim() ?? '';
-  const end = new Date(/^\d+$/.test(text) ? Date.now() + Number(text) * 1000 : text).getTime();
-  return Number.isNaN(end) ? null : end;
+  // An HTTP date starts with the day of the week; Date also reads "3600.5", as the year 3600.
+  const end = /^\d+$/.test(text) ? Date.now() + Number(text) * 1000 : /^[A-Z][a-z]+, /.test(text) ? Date.parse(text) : NaN;
+  return Number.isNaN(new Date(end).getTime()) ? null : end;
 };
 
 const blocksFile = (dir: string) => path.join(dir, 'blocks.json');
@@ -69,18 +77,34 @@ const writeBlock = (dir: string, service: Source, end: number) => {
   renameSync(draft, blocksFile(dir));
 };
 
+/** A full disk must not take the place of the service's answer: what could not be kept is said, and the run goes on. */
+const keep = (what: string, write: () => void) => {
+  try {
+    write();
+  } catch (error) {
+    console.error(`Could not keep ${what} for the other sessions: ${(error as Error).message}`);
+  }
+};
+
 /** Waits for the turn and returns its open file; closing it gives the turn back. */
-const takeTurn = async (dir: string): Promise<number> => {
+const takeTurn = async (dir: string, {noticeMs, limitMs}: typeof TURN_LIMITS): Promise<number> => {
   // Elsewhere the bit means nothing, and the file would open without locking.
   if (process.platform !== 'darwin') throw new Error('npm run reference takes its turn with a macOS file lock (O_EXLOCK): run it on macOS.');
   mkdirSync(dir, {recursive: true});
-  for (;;) {
+  const file = path.join(dir, 'turn.lock');
+  let noticed = false;
+  for (const started = Date.now(); ; await sleep(POLL_MS)) {
     try {
-      return openSync(path.join(dir, 'turn.lock'), constants.O_RDWR | constants.O_CREAT | constants.O_NONBLOCK | O_EXLOCK, 0o644);
+      return openSync(file, constants.O_RDWR | constants.O_CREAT | constants.O_NONBLOCK | O_EXLOCK, 0o644);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EAGAIN') throw error;
     }
-    await sleep(POLL_MS);
+    const waited = Date.now() - started;
+    if (waited >= limitMs) throw new Error(`No turn to ask in ${Math.round(limitMs / 60_000)} min: another npm run reference is stuck. lsof ${file} names it.`);
+    if (waited >= noticeMs && !noticed) {
+      noticed = true;
+      console.error('Waiting for the request of another session to end.');
+    }
   }
 };
 
@@ -100,10 +124,10 @@ const recordRequest = (turn: number) => {
  * remembered, and until it ends that service gets no request from anyone: both throw BlockedError. The turn is held for one
  * request, never for a whole run, so two sessions alternate.
  */
-export const inTurn = (http: Http, dir = cacheDir()): Http => {
+export const inTurn = (http: Http, dir = cacheDir(), limits = TURN_LIMITS): Http => {
   const request = async <T>(url: string, send: () => Promise<T>): Promise<T> => {
     const service = SERVICES.get(new URL(url).hostname);
-    const turn = await takeTurn(dir);
+    const turn = await takeTurn(dir, limits);
     try {
       // Read with the turn in hand: whoever had it may have got the 429.
       const end = service ? Date.parse(readBlocks(dir)[service] ?? '') : NaN;
@@ -114,10 +138,10 @@ export const inTurn = (http: Http, dir = cacheDir()): Http => {
       } catch (error) {
         const blocked = error instanceof HttpError && error.status === 429 ? blockEnd(error.retryAfter) : null;
         if (!service || blocked === null) throw error;
-        writeBlock(dir, service, blocked);
+        keep('the block', () => writeBlock(dir, service, blocked));
         throw new BlockedError(service, blocked);
       } finally {
-        recordRequest(turn);
+        keep('the time of this request', () => recordRequest(turn));
       }
     } finally {
       closeSync(turn);

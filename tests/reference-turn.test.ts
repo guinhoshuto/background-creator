@@ -3,7 +3,7 @@ import {spawn} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {after, describe, test} from 'node:test';
+import {after, describe, test, type TestContext} from 'node:test';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {formatSearch, httpWith, searchFailed, searchReferences, type Http} from '../scripts/reference-plan';
@@ -149,13 +149,25 @@ describe('npm run reference, across processes', {concurrency: 3}, () => {
     const {code, output, hosts, waits} = await run(['search', 'galaxy', '--source', 'commons'], {dir: newDir(), answers: {'commons.wikimedia.org': [BUSY, ON_COMMONS]}});
     assert.deepEqual([code, hosts.length, waits], [0, 2, [5_000]], output);
     assert.match(output, /File:Synthetic\.jpg/);
-    assert.doesNotMatch(output, /too busy/);
+    assert.doesNotMatch(output, /not answered/);
   });
 
-  test('a Commons always too busy fails after three more tries', async () => {
-    const {code, output, hosts, waits} = await run(['search', 'galaxy', '--source', 'commons'], {dir: newDir(), answers: {'commons.wikimedia.org': [BUSY]}});
-    assert.deepEqual([code, hosts.length, waits], [1, 4, [5_000, 15_000, 30_000]], output);
-    assert.match(output, /too busy.*Run this query again\./);
+  test('a Commons always too busy fails after three more tries, and the next query gets one', async () => {
+    const {code, output, hosts, waits} = await run(['search', 'galaxy', 'nebula', '--source', 'commons'], {dir: newDir(), answers: {'commons.wikimedia.org': [BUSY]}});
+    assert.deepEqual([code, hosts.length, waits], [1, 5, [5_000, 15_000, 30_000]], output);
+    assert.match(output, /^Commons is too busy: asking again in 15 s\.$/m);
+    assert.equal(output.match(/not answered: .*too busy.*Run this query again\./g)?.length, 2);
+  });
+
+  test('a run tries again after a query that was answered', async () => {
+    const {code, output, hosts} = await run(['search', 'galaxy', 'nebula', 'comet', '--source', 'commons'], {dir: newDir(), answers: {'commons.wikimedia.org': [BUSY, BUSY, BUSY, ON_COMMONS, ON_COMMONS, BUSY, ON_COMMONS]}});
+    assert.deepEqual([code, hosts.length], [0, 7], output);
+  });
+
+  test('a 429 in the place of a second try is not asked again', async () => {
+    const {code, output, hosts} = await run(['search', 'galaxy', '--source', 'commons'], {dir: newDir(), answers: {'commons.wikimedia.org': [BUSY, {status: 429}, ON_COMMONS]}});
+    assert.deepEqual([code, hosts.length], [1, 2], output);
+    assert.match(output, /^429 Too Many Requests from/m);
   });
 
   test('a 429 without a retry-after stops the run and is not remembered', async () => {
@@ -179,13 +191,25 @@ describe('npm run reference, across processes', {concurrency: 3}, () => {
     const sources = JSON.parse(readFileSync(path.join(dir, 'refs', 'sources.json'), 'utf8')) as Array<{name: string}>;
     assert.deepEqual(sources.map(({name}) => name), ['three']);
   });
+
+  test('an error that is not a block stops a fetch', async () => {
+    const dir = newDir();
+    const list = path.join(dir, 'list.json');
+    writeFileSync(list, JSON.stringify([{name: 'one', openverse: 'a'}, {name: 'two', commons: 'File:Synthetic.jpg'}]));
+    const {code, output, hosts} = await run(['fetch', list, '--out', path.join(dir, 'refs')], {
+      dir: path.join(dir, 'cache'), answers: {'api.openverse.org': [{status: 429}], 'commons.wikimedia.org': [ON_COMMONS], 'upload.wikimedia.org': [IMAGE]},
+    });
+    assert.deepEqual([code, hosts], [1, ['api.openverse.org']], output);
+    assert.match(output, /^429 Too Many Requests from/m);
+  });
 });
 
 /** Requests in this process; each inTurn opens the lock by itself, so two of them exclude each other as two processes do. */
-const fakeHttp = (answer: Answer) => {
+const fakeHttp = (planned: Answer | ((url: string) => Answer)) => {
   const sent: Logged[] = [];
   const http = httpWith((async (url: string) => {
     const pid = sent.length;
+    const answer = typeof planned === 'function' ? planned(url) : planned;
     sent.push({pid, at: Date.now(), event: 'start', host: new URL(url).hostname});
     await sleep(answer.ms ?? 0);
     sent.push({pid, at: Date.now(), event: 'end'});
@@ -203,6 +227,15 @@ describe('the turn and the block', {concurrency: true}, () => {
     assertOneAtATime(sent);
   });
 
+  test('the pause also follows a request that failed', async () => {
+    const {http, sent} = fakeHttp((url) => url === OPENVERSE ? BLOCK : ON_COMMONS);
+    const turn = inTurn(http, newDir());
+    await assert.rejects(turn.getJson(OPENVERSE), BlockedError);
+    await turn.getJson(COMMONS);
+    assert.equal(sent.length, 4);
+    assertOneAtATime(sent);
+  });
+
   test('whoever waited while another got the 429 sends nothing', async () => {
     const dir = newDir();
     const {http, sent} = fakeHttp({...BLOCK, ms: 250});
@@ -216,6 +249,14 @@ describe('the turn and the block', {concurrency: true}, () => {
     const error = await inTurn(fakeHttp({status: 429, headers: {'retry-after': date}}).http, newDir()).getJson(OPENVERSE).catch((reason: unknown) => reason);
     assert.ok(error instanceof BlockedError, String(error));
     assert.equal(Date.parse(error.until), Date.parse(date));
+  });
+
+  test('a retry-after that is neither seconds nor an HTTP date is no block', async () => {
+    const dir = newDir();
+    for (const value of ['3600.5', '-5', 'soon']) {
+      await assert.rejects(inTurn(fakeHttp({status: 429, headers: {'retry-after': value}}).http, dir).getJson(OPENVERSE), HttpError, value);
+    }
+    assert.deepEqual(readdirSync(dir), ['turn.lock']);
   });
 
   test('only a 429 of a service blocks it, and only that service', async () => {
@@ -270,6 +311,40 @@ test('a search fails for a query no service answered, never for a block beside a
   assert.equal(searchFailed([result('a', 'commons', blocked), result('a', 'openverse', blocked)]), true);
   assert.equal(searchFailed([result('a', 'commons'), result('a', 'openverse', blocked), result('b', 'commons', blocked), result('b', 'openverse', blocked)]), true);
   assert.equal(searchFailed([result('a', 'commons', {error: 'busy'}), result('a', 'openverse')]), true);
+});
+
+test('the end of a block has two digits at every hour', () => {
+  for (let hour = 0; hour < 24; hour++) {
+    const {message} = new BlockedError('openverse', Date.parse('2027-01-02T00:05:06Z') + hour * HOUR_MS);
+    assert.match(message, /until 2027-01-0\d \d\d:\d\d:06 /);
+  }
+});
+
+/** What the run says on stderr. Node prints its own warnings, "(node:<pid>) …", through the same console.error. */
+const messagesOf = (t: TestContext) => {
+  const {mock} = t.mock.method(console, 'error', () => {});
+  return () => mock.calls.map(({arguments: [message]}) => String(message)).filter((message) => !message.startsWith('(node:'));
+};
+
+test('a block that cannot be written down is still the answer', async (t) => {
+  const messages = messagesOf(t);
+  const dir = newDir();
+  mkdirSync(path.join(dir, 'blocks.json'));
+  await assert.rejects(inTurn(fakeHttp(BLOCK).http, dir).getJson(OPENVERSE), BlockedError);
+  assert.equal(messages().length, 1);
+  assert.match(messages()[0], /^Could not keep the block for the other sessions: /);
+});
+
+test('a turn that does not come is said once, and then given up', async (t) => {
+  const messages = messagesOf(t);
+  const dir = newDir();
+  const {http, sent} = fakeHttp({ms: 1_500});
+  const holder = inTurn(http, dir).getJson(COMMONS);
+  while (sent.length === 0) await sleep(10);
+  await assert.rejects(inTurn(http, dir, {noticeMs: 200, limitMs: 700}).getJson(COMMONS), /No turn to ask .*turn\.lock names it/);
+  await holder;
+  assert.deepEqual(messages(), ['Waiting for the request of another session to end.']);
+  assert.equal(sent.length, 2);
 });
 
 test('outside macOS the turn is refused, for the lock would not lock', async () => {

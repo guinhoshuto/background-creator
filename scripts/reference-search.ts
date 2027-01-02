@@ -24,7 +24,7 @@ fetch   downloads the files a list names, one request at a time, into <dir>/<nam
 
 One request at a time on this machine, across sessions. After a 429 with a retry-after no session asks that service until it
 ends: search says when and goes on with the other service, fetch refuses only that service's items. A Commons too busy to
-answer is asked again ${BUSY_WAITS_MS.length} times. What the sessions share is in ~/.cache/reference.
+answer is asked again up to ${BUSY_WAITS_MS.length} times. What the sessions share is in ~/.cache/reference.
 
 Every request carries the store's contact in the User-Agent (Wikimedia's policy), never a personal e-mail.`;
 

@@ -114,10 +114,12 @@ const commonsTooBusy = (data: unknown) => (data as {error?: {code?: string}} | n
 
 /**
  * `http` for one run: PAUSE_MS between its requests, outside the turn (inTurn), which is when another session gets in, and
- * a few more tries for a Commons too busy to answer. A 429 is never asked again.
+ * a few more tries for a Commons too busy to answer. Once it stays busy through them all, its next queries get one try
+ * each: six queries would wait five minutes. A 429 is never asked again.
  */
 const paced = (http: Http, pause: (ms: number) => Promise<void>): Http => {
   let asked = false;
+  let stillBusy = false;
   const spaced = async <T>(send: () => Promise<T>): Promise<T> => {
     if (asked) await pause(PAUSE_MS);
     asked = true;
@@ -132,11 +134,13 @@ const paced = (http: Http, pause: (ms: number) => Promise<void>): Http => {
   return {
     getJson: async (url) => {
       let data = await spaced(() => http.getJson(url));
-      for (const wait of BUSY_WAITS_MS) {
-        if (!commonsTooBusy(data)) break;
+      for (const wait of stillBusy ? [] : BUSY_WAITS_MS) {
+        if (!commonsTooBusy(data)) return data;
+        console.error(`Commons is too busy: asking again in ${wait / 1000} s.`);
         await pause(wait);
         data = await http.getJson(url);
       }
+      stillBusy ||= commonsTooBusy(data);
       return data;
     },
     getBytes: (url) => spaced(() => http.getBytes(url)),
